@@ -48,7 +48,7 @@ export function CoachBooking() {
       .catch(() => setBusy([]))
   }, [date]);
   useEffect(() => {
-    if (coaches.length && !selected) setSelected(coaches[0])
+    if (coaches.length) setSelected((previous: any) => previous || coaches[0])
   }, [coaches]);
   const available = (c: any, t: string) => !bookingHasStarted(date, t, now) && !busy.some(b => b.coachId === c.id && b.time === t);
   const confirm = async () => {

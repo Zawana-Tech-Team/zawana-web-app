@@ -194,8 +194,8 @@ const configs: Record<Exclude<UserRole, "member">, RoleConfig> = {
     items: [
       { to: "/coach", label: "Dashboard", icon: LayoutDashboard },
       { to: "/coach/attendance", label: "Attendance", icon: CalendarDays },
-      { to: "/coach/schedule", label: "My Calendar", icon: CalendarDays },
-      { to: "/coach/bookings", label: "Bookings & Requests", icon: ClipboardList },
+      { to: "/coach/schedule", label: "My calendar", icon: CalendarDays },
+      { to: "/coach/bookings", label: "Bookings & requests", icon: ClipboardList },
       { to: "/coach/clients", label: "Customers", icon: Users },
     ],
   },

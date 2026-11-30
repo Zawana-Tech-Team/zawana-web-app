@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -21,7 +22,7 @@ try {
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 820, height: 1000 }, { width: 390, height: 844 }, { width: 740, height: 600 }]) {
     const mobile = viewport.width < 1100;
-    const context = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce' });
+    const context = await createRegressionContext(browser, { viewport, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce' });
     const page = await context.newPage(), errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await context.route(`${origin}/api/**`, route => {
@@ -69,5 +70,19 @@ try {
     assert.deepEqual(errors, []);
     console.log(`PASS ${viewport.width}x${viewport.height}: active navigation, route changes, coach search, achievement filters and articles; no overflow or browser errors.`);
     await context.close();
+  }
+  for (const [role,home] of Object.entries({member:'/member',coach:'/coach',admin:'/admin',owner:'/owner',gym_fo:'/gym-fo',clinic_fo:'/clinic-fo',badminton_fo:'/badminton-fo',store_fo:'/store-fo',cafe_fo:'/cafe',doctor:'/doctor'})) {
+    for(const width of [1440,320]) {
+      const context=await createRegressionContext(browser,{viewport:{width,height:900},reducedMotion:'reduce'});
+      await context.addInitScript(()=>{localStorage.setItem('zawana_access_token','homepage-test-session');localStorage.setItem('zawana_language','en');});
+      await context.route(`${origin}/api/**`,route=>{const path=new URL(route.request().url()).pathname;return route.fulfill({json:path==='/api/auth/me'?{id:'homepage-user',name:'Homepage QA',email:'home@test.local',role}:path==='/api/rescheduling/actions'?{items:[],counts:{total:0,coachRequests:0}}:path==='/api/notifications/push/config'?{configured:false}:[]});});
+      const page=await context.newPage();await page.goto(origin);
+      const dashboard=page.locator('.public-header').getByRole('link',{name:'Go to my dashboard',exact:true});await dashboard.waitFor();
+      assert.equal(await dashboard.getAttribute('href'),home);assert.equal(await page.locator('a[href="/signup"],a[href="/login"]').count(),0);
+      await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth);
+      if(width===320){await page.getByRole('button',{name:'Open menu',exact:true}).click();const menu=page.getByRole('dialog');await menu.getByRole('link',{name:'Go to my dashboard',exact:true}).waitFor();assert.equal(await menu.getByRole('link',{name:'Go to my dashboard',exact:true}).getAttribute('href'),home);await page.keyboard.press('Escape');await menu.waitFor({state:'hidden'});}
+      await dashboard.click();await page.waitForURL(url=>url.pathname===home);await context.close();
+    }
+    console.log(`PASS signed-in ${role}: dashboard replaces guest actions on desktop/mobile and opens ${home}`);
   }
 } finally { await browser?.close(); vite.kill(); }

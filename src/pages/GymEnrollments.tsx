@@ -1,13 +1,22 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, CreditCard, Plus, ReceiptText, RefreshCw, RotateCcw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CreditCard, Plus, ReceiptText, RefreshCw, RotateCcw, X } from 'lucide-react';
 import { get, post } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { Badge, Button, Card, Empty, Pagination } from '../components/UI';
 import { DialogSurface } from '../components/Interactions';
 import { Select } from '../components/Select';
 import GymReceipt from '../components/GymReceipt';
-import { gymKindLabels, gymMoney, gymToday, type GymCatalogPackage, type GymCoach, type GymEnrollment, type GymPage, type GymPerson } from '../types/gym';
+import {
+  gymKindLabels,
+  gymMoney,
+  gymToday,
+  type GymCatalogPackage,
+  type GymCoach,
+  type GymEnrollment,
+  type GymPage,
+  type GymPerson
+} from '../types/gym';
 
 type Policy = { today: string; timeZone: string; paymentMethods: string[] };
 export default function GymEnrollments({ memberView = false, trainingOnly = false }: { memberView?: boolean; trainingOnly?: boolean }) {

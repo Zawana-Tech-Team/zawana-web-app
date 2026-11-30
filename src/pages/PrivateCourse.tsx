@@ -6,7 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { motionTokens } from "../design/motion";
 import { normalizeBookingTime, courtBlockOccurs, bookingClock, bookingHasStarted } from "../utils/bookingTime";
 import { useBookingClock } from "../hooks/useBookingClock";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
@@ -123,8 +123,10 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
     [course],
   );
 
+  const isRescheduling = !!reschedule;
+  const calendarPath = reschedule?.calendarPath;
   useEffect(() => {
-    Promise.all([reschedule?Promise.resolve([]):get<any[]>("/private-courses"), get<any[]>("/courts")])
+    Promise.all([isRescheduling?Promise.resolve([]):get<any[]>("/private-courses"), get<any[]>("/courts")])
       .then(([c, ct]) => {
         setCourses(c);
         setCoaches([
@@ -140,7 +142,7 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
         setError(e.message || "Could not load private course options."),
       )
       .finally(() => setLoading(false));
-  }, [reschedule?.booking.id]);
+  }, [isRescheduling, reschedule?.booking.id]);
   const availability =
     availabilityResult?.date === date ? availabilityResult.data : null;
   const needsAvailability = step >= 2;
@@ -150,9 +152,9 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
     let active = true;
     setAvailabilityResult(null);
     setLoadingAvailability(true);
-    get<any>(reschedule?`${reschedule.calendarPath}?month=${date.slice(0,7)}`:`/bookings/availability?date=${date}`)
+    get<any>(isRescheduling?`${calendarPath}?month=${date.slice(0,7)}`:`/bookings/availability?date=${date}`)
       .then((data) => {
-        if (active) {const override=data.overrides?.find((o:{date:string})=>o.date===date);const result=reschedule?{...data,bookings:data.bookings.filter((b:{date:string})=>b.date===date),blocks:data.blocks.filter((b:Parameters<typeof courtBlockOccurs>[0])=>courtBlockOccurs(b,date,override)),closed:override?.type==='closed'}:data;setAvailabilityResult({ date, data:result }); setError(''); }
+        if (active) {const override=data.overrides?.find((o:{date:string})=>o.date===date);const result=isRescheduling?{...data,bookings:data.bookings.filter((b:{date:string})=>b.date===date),blocks:data.blocks.filter((b:Parameters<typeof courtBlockOccurs>[0])=>courtBlockOccurs(b,date,override)),closed:override?.type==='closed'}:data;setAvailabilityResult({ date, data:result }); setError(''); }
       })
       .catch((e: any) => {
         if (active) setError(e.message || "Could not load court availability.");
@@ -163,7 +165,7 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
     return () => {
       active = false;
     };
-  }, [date, needsAvailability, bookingRevision, reschedule?.calendarPath]);
+  }, [date, needsAvailability, bookingRevision, calendarPath, isRescheduling]);
 
   const courseOptions = courses;
   const eligibleCoaches = useMemo(
@@ -177,7 +179,7 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
     [coaches, course,reschedule?.booking.coach],
   );
   const coursePrice = Number(course?.price ?? 0);
-  const calculateCoachAt = (c: any, t: string) => {
+  const calculateCoachAt = useCallback((c: any, t: string) => {
     const wanted = span(t);
     return (
       !!wanted &&
@@ -192,8 +194,8 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
           })(),
       )
     );
-  };
-  const calculateFreeAt = (c: any, t: string) => {
+  }, [availability]);
+  const calculateFreeAt = useCallback((c: any, t: string) => {
     const wanted = span(t);
     if(reschedule&&date===reschedule.booking.date&&c.id===reschedule.booking.courtId&&normalizeBookingTime(t)===normalizeBookingTime(reschedule.booking.time))return false;
     if (
@@ -222,7 +224,7 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
         })(),
     );
     return !booked && !blocked;
-  };
+  }, [reschedule, date, availability, now]);
   const courtTimes = useMemo(
     () =>
       new Map<string, Map<string, boolean>>(
@@ -231,7 +233,7 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
           new Map(courseSlots.map((t) => [t, calculateFreeAt(c, t)])),
         ]),
       ),
-    [courts, courseSlots, availability, date, now],
+    [courts, courseSlots, calculateFreeAt],
   );
   const coachTimes = useMemo(
     () =>
@@ -241,7 +243,7 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
           new Map(courseSlots.map((t) => [t, calculateCoachAt(c, t)])),
         ]),
       ),
-    [eligibleCoaches, courseSlots, availability],
+    [eligibleCoaches, courseSlots, calculateCoachAt],
   );
   const freeAt = (c: any, t: string) => courtTimes.get(c.id)?.get(t) === true;
   const coachAt = (c: any, t: string) => coachTimes.get(c.id)?.get(t) === true;

@@ -5,9 +5,19 @@ import { z } from "zod";
 import { auth, roles } from "../middleware/auth.js";
 import { asyncRoute } from "../utils/asyncRoute.js";
 import type { AuthRequest } from "../types/auth.js";
-import { audit, businessNow, dateInput, enrollmentInclude, gymError, gymTransaction, lockEnrollment, packageInput, personSelect, today } from "../services/gymPolicy.js";
+import {
+  audit,
+  businessNow,
+  dateInput,
+  enrollmentInclude,
+  gymError,
+  gymTransaction,
+  packageInput,
+  personSelect,
+  today
+} from "../services/gymPolicy.js";
 import { saveGymPackage } from "../services/gymPackages.js";
-import { activateGymEnrollment, cancelGymEnrollment, createGymEnrollment } from "../services/gymEnrollments.js";
+import { cancelGymEnrollment, createGymEnrollment } from "../services/gymEnrollments.js";
 import { assertGymSchedule, readGymSchedule } from "../services/gymSessions.js";
 import { gymCheckIn } from "../services/gymCheckIn.js";
 

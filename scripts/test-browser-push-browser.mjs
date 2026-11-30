@@ -60,7 +60,8 @@ try {
    },{device,key:pushKeys.publicKey});
    const cdp=await context.newCDPSession(page),registrations=new Map();cdp.on('ServiceWorker.workerRegistrationUpdated',({registrations:rows})=>rows.forEach(row=>registrations.set(row.scopeURL,row.registrationId)));await cdp.send('ServiceWorker.enable');
    await page.goto(`${ui}${notificationPath}`);await page.getByRole('heading',{name:'Notifications',exact:true}).waitFor();assert.equal(await db.browserPushSubscription.count(),0);
-   await page.getByRole('button',{name:/^Notifications(?:,|$)/}).click();const panel=page.getByRole('region',{name:'Notifications',exact:true});await panel.getByRole('button',{name:'Enable browser alerts',exact:true}).click();
+   const optIn=page.getByRole('complementary',{name:'Enable notifications',exact:true});await optIn.waitFor();await optIn.getByRole('button',{name:'Enable notifications',exact:true}).click();
+   await optIn.waitFor({state:'hidden'});await page.getByRole('button',{name:/^Notifications(?:,|$)/}).click();const panel=page.getByRole('region',{name:'Notifications',exact:true});
    await panel.getByRole('button',{name:'Disable browser alerts',exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.qaPermissionGesture),true);
    const sub=await db.browserPushSubscription.findUniqueOrThrow({where:{endpoint:device.endpoint}}),recipient=await db.user.findUniqueOrThrow({where:{email:({admin:'desk@example.test',badminton_fo:'cashier@example.test',member:'member@example.test',coach:'coach@example.test'})[pushRole]}});assert.equal(sub.userId,recipient.id);assert.equal(sub.sound,true);
    assert.ok(registrations.get(`${ui}/`),'The actual notification service worker is registered');

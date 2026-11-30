@@ -31,7 +31,7 @@ test('admin overview uses daily financial records and actionable operational dat
    for(let i=0;i<2;i++)await db.bookingCancellationRequest.create({data:{bookingId:past.id,requestedById:member.id,reason:'Review cancellation',status:'requested',refundStatus:'manual_review'}});
    await db.bookingCancellationRequest.create({data:{bookingId:inProgress.id,requestedById:member.id,reason:'Already rejected',status:'rejected',refundStatus:'manual_review'}});
    const refunded=await booking('REFUNDED','5:00 PM — 6:00 PM','CANCELLED');await db.booking.update({where:{id:refunded.id},data:{paymentStatus:'refunded'}});await db.bookingCancellationRequest.create({data:{bookingId:refunded.id,requestedById:member.id,reason:'Historical completed refund',status:'requested',refundStatus:'REFUNDED'}});
-   const data=await adminDashboard(db,now);assert.deepEqual(data.attention.map(item=>[item.id,item.count]),[['assistance',1],['refunds',1]]);
+   const data=await adminDashboard(db,now);assert.deepEqual(data.attention.map(item=>[item.id,item.count]),[['assistance',1],['refunds',1]]);assert.deepEqual(data.attention.map(item=>new URL(item.href,'https://zawana.test').searchParams.get('activity')),['requests','refunds']);
   });
   await t.test('schedule is bounded, counts are complete and reads do not rewrite source records',async()=>{
    for(let i=0;i<6;i++)await booking(`AFTERNOON-${i}`,'2:00 PM — 3:00 PM');

@@ -14,7 +14,7 @@ import './coach-workspace.css';
 type Session={id:string;title:string;date:string;time:string;status:string;user?:{name:string};court?:{name:string};location:string};
 type Data={sessions:Session[]};
 export function CoachWorkspace(){
- const { counts, items } = useOperationalActions();
+ const { counts } = useOperationalActions();
  const revision=useBookingRevision(),date=bookingClock().date;
  const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  useEffect(()=>{
@@ -29,11 +29,11 @@ export function CoachWorkspace(){
  return <div className="coach-workspace">
   {error&&<p role="alert" className="coach-workspace-error">{error}<Button variant="secondary" onClick={()=>setRetry(value=>value+1)}>Retry</Button></p>}
   {!data&&!error&&<p role="status">Loading your schedule and requests…</p>}
-  <Card className="coach-workspace-today"><header><div><p className="coach-workspace-eyebrow">Your next priority</p><h2>Today’s schedule</h2></div><Link to="/coach/schedule">Open calendar <ArrowUpRight size={16} aria-hidden="true"/></Link></header>
+  <Card className="coach-workspace-today"><header><div><p className="coach-workspace-eyebrow">{new Date(`${date}T12:00:00`).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}</p><h2>Today’s schedule</h2></div><Link to="/coach/schedule">Open calendar <ArrowUpRight size={16} aria-hidden="true"/></Link></header>
    {data&&(today.length?<ul>{list(today)}</ul>:<p className="coach-workspace-empty">No sessions today. Your upcoming sessions appear below.</p>)}
   </Card>
-  <section className="coach-workspace-requests" aria-label="Pending coaching requests"><div><ClipboardList size={23} strokeWidth={1.5} aria-hidden="true"/><div><h2>Pending requests<PendingActionCounter count={counts.coachRequests} label="Coach requests"/></h2><p>{data?`${items.filter(item=>item.action==='coach-booking').length} new ${items.filter(item=>item.action==='coach-booking').length===1?'booking':'bookings'} · ${items.filter(item=>item.action==='coach-proposal').length} replacement ${items.filter(item=>item.action==='coach-proposal').length===1?'proposal':'proposals'}`:'Checking requests…'}</p></div></div><div><Link to="/coach/bookings?status=PENDING_COACH_CONFIRMATION"><Button>Review booking requests</Button></Link><Link to="/coach/bookings"><Button variant="secondary">View replacement proposals</Button></Link></div></section>
+  <section className="coach-workspace-requests" aria-label="Pending coaching requests"><div><ClipboardList size={23} strokeWidth={1.5} aria-hidden="true"/><div><h2>{counts.coachRequests?'Needs your review':'You’re up to date'}<PendingActionCounter count={counts.coachRequests} label="Coach requests"/></h2><p>{counts.coachRequests?'Review new bookings and replacement proposals.':'No coaching requests need a response.'}</p></div></div>{counts.coachRequests>0&&<Link to="/coach/bookings"><Button>Review requests</Button></Link>}</section>
   <Card className="coach-workspace-upcoming"><header><h2>Next seven days</h2><CalendarDays size={21} strokeWidth={1.5} aria-hidden="true"/></header>{data&&(upcoming.length?<ul>{list(upcoming)}</ul>:<p className="coach-workspace-empty">No upcoming confirmed sessions. Approved bookings will appear here.</p>)}</Card>
-  <nav className="coach-workspace-links" aria-label="Coach shortcuts"><Link to="/coach/clients"><Users size={18} aria-hidden="true"/>Your customers</Link><Link to="/coach/notifications">Notifications</Link></nav>
+  <nav className="coach-workspace-links" aria-label="Coach shortcuts"><Link to="/coach/clients"><Users size={18} aria-hidden="true"/>Your customers</Link></nav>
  </div>;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { Button, Card, Page } from '../components/UI';
@@ -26,7 +26,7 @@ export function Settings() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const load = async () => {
+  const load = useCallback(async () => {
     if (authMode === 'database') {
       setMfa({ enrolled: [], required: false });
       return }
@@ -35,10 +35,10 @@ export function Settings() {
     } catch (e: any) {
       setError(e.message || 'Could not load security status.')
     }
-  };
+  }, [authMode]);
   useEffect(() => {
     void load()
-  }, []);
+  }, [load]);
 
   const removeFactor = async () => {
     setBusy(true);

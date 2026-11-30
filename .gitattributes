@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Keep the retained local package cache and historical database out of release archives.
+.pnpm-store export-ignore

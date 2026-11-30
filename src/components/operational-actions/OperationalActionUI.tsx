@@ -1,3 +1,4 @@
+import { useBookingRequestCount } from '../../hooks/useBookingRequestCount';
 import { CircleAlert, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -28,8 +29,9 @@ export function OperationalActionHealth() {
   const { loading, generatedAt, error, refresh } = useOperationalActions();
   return error ? <button type="button" className="operational-action-health" aria-label="Pending actions could not refresh. Retry" title="Pending actions could not refresh. Showing last known counts. Retry" onClick={refresh}><CircleAlert size={17}/><span className="sr-only">Retry pending actions</span></button> : loading && !generatedAt ? <span className="operational-action-health" role="status"><RefreshCw size={15} aria-hidden="true"/><span className="sr-only">Checking pending actions…</span></span> : null;
 }
+function RequestNavigationCounter({fallback,label}:{fallback:number;label:string}){const requests=useBookingRequestCount();return <PendingActionCounter count={Math.max(requests,fallback)} label={label}/>;}
 export function NavigationActionCounter({ path, label }: { path: string; label: string }) {
   const { counts } = useOperationalActions();
   const count = ['/admin/court-rentals', '/badminton-fo/courts'].includes(path) ? counts.court : ['/admin/private-courses', '/badminton-fo/private-courses'].includes(path) ? counts.private_course : ['/coach/bookings', '/coach/schedule'].includes(path) ? counts.coachRequests : path === '/admin/badminton' ? counts.total : 0;
-  return <PendingActionCounter count={count} label={label}/>;
+  return ['/admin/court-rentals','/badminton-fo/courts','/admin/badminton'].includes(path)?<RequestNavigationCounter fallback={count} label={label}/>:<PendingActionCounter count={count} label={label}/>;
 }

@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
@@ -35,7 +36,7 @@ try {
   await Promise.all([ready(`${api}/health`), ready(ui)]);
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
+  const context = await createRegressionContext(browser, { viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
   await context.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: frontOffice ? data.foToken : data.token, origin: ui });
   const page = await context.newPage(); page.setDefaultTimeout(15000); page.on('pageerror', e => errors.push(e.message));
 
@@ -51,7 +52,7 @@ try {
     const response=await fetch(`${api}/bookings?page=1&limit=10&status=pending`,{headers:{Authorization:`Bearer ${token}`}}),body=await response.json();assert.equal(response.status,200);assert.ok(body.data.every(row=>row.status==='pending'));console.log('Pending bookings',response.status,body.pagination.total);
    }
    const bookingsBefore=await db.booking.findMany({orderBy:{id:'asc'}});
-   const memberContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+   const memberContext=await createRegressionContext(browser, {viewport:{width:390,height:844},reducedMotion:'reduce'});
    await memberContext.addInitScript(token=>{localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');},data.memberToken);
    const memberPage=await memberContext.newPage();memberPage.setDefaultTimeout(15000);memberPage.on('pageerror',e=>errors.push(e.message));
    const select=async(p,label,value)=>{const native=p.locator(`select[aria-label="${label}"]`);await native.selectOption(value,{force:true});};
@@ -62,7 +63,8 @@ try {
    assert.equal(await memberPage.getByRole('alert').count(),0);
    await memberPage.goto(`${ui}/book/court`);
    const dateLabel=new Intl.DateTimeFormat('en-US',{month:'long',day:'numeric',year:'numeric'}).format(new Date(`${data.date}T12:00:00Z`));
-   for(let attempt=0;attempt<3;attempt++){if(await memberPage.getByRole('button',{name:dateLabel,exact:true}).count())break;await memberPage.getByRole('button',{name:'Next month',exact:true}).click();}
+   await memberPage.getByRole('heading',{name:'Make time to play.',exact:true}).waitFor();
+   if(!await memberPage.getByRole('button',{name:dateLabel,exact:true}).count())await memberPage.getByRole('button',{name:'Next month',exact:true}).click();
    await memberPage.getByRole('button',{name:dateLabel,exact:true}).click();
    await memberPage.getByText('Preferred times (optional)',{exact:false}).click();
    await memberPage.getByRole('button',{name:'Preferred time 9:00 AM — 10:00 AM',exact:true}).click();
@@ -82,7 +84,7 @@ try {
    await memberPage.getByRole('button',{name:'Choose courts',exact:true}).click();
    assert.equal(await memberPage.locator('button[data-preferred-available="true"]').filter({hasText:'Court 1'}).isEnabled(),true);
    for(const role of ['admin','badminton_fo']){
-    const staff=role==='admin'?context:await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+    const staff=role==='admin'?context:await createRegressionContext(browser, {viewport:{width:390,height:844},reducedMotion:'reduce'});
     if(role!=='admin')await staff.addInitScript(token=>{localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');},data.foToken);
     const staffPage=role==='admin'?page:await staff.newPage();staffPage.setDefaultTimeout(15000);staffPage.on('pageerror',e=>errors.push(e.message));
     await staffPage.goto(`${ui}${role==='admin'?'/admin/court-rentals':'/badminton-fo/courts'}`);

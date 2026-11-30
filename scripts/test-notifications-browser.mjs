@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -35,7 +36,7 @@ try {
   const waitForRead=async id=>{for(let attempt=0;attempt<100;attempt++){if((await inbox()).find(row=>row.id===id)?.read===true)return;await new Promise(resolve=>setTimeout(resolve,100));}throw new Error(`Notification ${id} did not persist read state`);};
   const inbox = async () => (await fetch(api + '/notifications', { headers: { Authorization: `Bearer ${fo.token}` } })).json();
   let ids = seed();
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const context = await createRegressionContext(browser, { viewport: { width: 1440, height: 1000 } });
   await context.addInitScript(token => localStorage.setItem('zawana_access_token', token), fo.token);
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
   await page.goto(ui + '/badminton-fo/attendance');

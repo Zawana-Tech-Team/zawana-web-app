@@ -1,7 +1,20 @@
 import { spawnSync } from 'node:child_process';
 
-// Each browser journey owns a temporary database; never target configured app data.
-const commands=process.argv.includes('--browser-only')?[]:[['npm',['run','lint:stabilization']],['npm',['run','lint:rescheduling']],['npm',['--prefix','backend','run','build']],['npm',['run','build']],['npm',['--prefix','backend','test']]];
-if(process.argv.includes('--browser')||process.argv.includes('--browser-only'))for(const script of ['test-stabilization-browser','test-admin-dashboard-browser','test-badminton-fo-dashboard-browser','test-badminton-fo-check-in-browser','test-user-management-browser','test-coach-management-browser','test-private-course-management-browser','test-admin-finance-content-browser','test-admin-rental-reschedule-browser','test-admin-court-selection-browser','test-rental-move-availability-browser','test-admin-refund-ui-browser','test-admin-request-tabs-browser','test-badminton-fo-court-parity-browser','test-staff-booking-history-browser','test-staff-requests-browser','test-operational-actions-browser','test-browser-push-browser','test-member-coach-notification-actions-browser','test-persistent-inbox-finance-browser','test-required-rental-phone-browser','test-notifications-browser','test-badminton-notifications-browser','test-court-browser','test-member-booking-browser','test-member-history-pagination-browser','test-member-attendance-browser','test-attendance-cleanup-browser','test-membership-renewals-browser','test-court-package-browser','test-weekly-batch-browser','test-reviewed-rescheduling-browser','test-unified-rescheduling-browser','test-package-management-browser','test-package-modals-browser','test-holidays-browser'])commands.push([process.execPath,[`scripts/${script}.mjs`]]);
-if(process.argv.includes('--browser')||process.argv.includes('--browser-only'))for(const role of ['member','coach'])commands.push([process.execPath,['scripts/test-browser-push-browser.mjs',`--role=${role}`]]);
-for(const [command,args] of commands){process.stdout.write(`\n${command} ${args.join(' ')}\n`);const result=spawnSync(command,args,{stdio:'inherit'});if(result.status!==0)process.exit(result.status||1);}
+// Browser fixtures never target configured application data.
+const commands = process.argv.includes('--browser-only') ? [] : [
+  [process.execPath, ['scripts/verify-lint.mjs']],
+  [process.execPath, ['--test', 'scripts/test-deploy-release.mjs']],
+  ['npm', ['--prefix', 'backend', 'run', 'build']],
+  ['npm', ['run', 'build']],
+  ['npm', ['--prefix', 'backend', 'test']],
+];
+if (process.argv.includes('--browser') || process.argv.includes('--browser-only')) {
+  commands.push([process.execPath, ['scripts/run-browser-journeys.mjs']]);
+}
+let failed = false;
+for (const [command, args] of commands) {
+  process.stdout.write(`\n${command} ${args.join(' ')}\n`);
+  const result = spawnSync(command, args, { stdio: 'inherit' });
+  if (result.status !== 0) failed = true;
+}
+process.exitCode = failed ? 1 : 0;

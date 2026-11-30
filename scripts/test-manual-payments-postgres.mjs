@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, cpSync, mkdirSync, readdirSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -19,13 +19,35 @@ const password = randomUUID(), name = `manual_qa_${randomUUID().replaceAll('-', 
 const pg = new EmbeddedPostgres({ databaseDir: join(temp, 'data'), port, user: 'postgres', password, persistent: true, autoRehydrateSymlinks: true, postgresFlags: ['-h', '127.0.0.1'], onLog: () => {}, onError: () => {} });
 try {
   await pg.initialise(); await pg.start(); await pg.createDatabase(name);
-  const schema = readFileSync(join(root, 'prisma/postgresql/schema.prisma'), 'utf8').replace(/binaryTargets\s*=\s*\[[^\]]+\]/, 'binaryTargets = ["native"]').replace('provider = "prisma-client-js"', `provider = "prisma-client-js"\n  output = "${join(temp, 'pg-client').replaceAll('\\', '/')}"`);
-  const schemaPath = join(temp, 'schema.prisma'); writeFileSync(schemaPath, schema);
-  const env = { ...process.env, AUTH_MODE: "firebase", DATABASE_URL: `postgresql://postgres:${password}@127.0.0.1:${port}/${name}`, DIRECT_URL: `postgresql://postgres:${password}@127.0.0.1:${port}/${name}`, MANUAL_QA_DATABASE_URL: `postgresql://postgres:${password}@127.0.0.1:${port}/${name}` };
-  execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'generate', '--schema', schemaPath], { cwd: root, env, stdio: 'pipe', timeout: 45000 });
-  const loader = join(temp, 'pg-loader.mjs');
-  writeFileSync(loader, `import { registerHooks } from 'node:module';\nregisterHooks({ resolve(specifier, context, next) { if (specifier === '@prisma/client') return { url: ${JSON.stringify(pathToFileURL(join(temp, 'pg-client/index.js')).href)}, shortCircuit: true }; return next(specifier, context); } });`);
-  env.NODE_OPTIONS = `${process.env.NODE_OPTIONS || ''} --import=${pathToFileURL(loader).href}`;
-  const status = await new Promise(resolve => { const child = spawn(process.execPath, ['--import', 'tsx', '--test', '--test-isolation=none', 'tests/manual-payments.integration.test.ts'], { cwd: root, env, stdio: 'inherit' }); child.on('exit', resolve); });
+  // Generate into a disposable backend copy. Never replace the running app's
+  // SQLite client or depend on Node-version-specific module interception hooks.
+  const workspace = join(temp, 'backend'), modules = join(workspace, 'node_modules');
+  mkdirSync(modules, { recursive: true });
+  for (const directory of ['src', 'tests', 'scripts', 'prisma']) {
+    cpSync(join(root, directory), join(workspace, directory), {
+      recursive: true, filter: path => !/\.db(?:-journal|-wal|-shm)?$/.test(path)
+    });
+  }
+  cpSync(join(root, 'package.json'), join(workspace, 'package.json'));
+  for (const entry of readdirSync(join(root, 'node_modules'))) {
+    if (entry === '@prisma' || entry === '.prisma') continue;
+    symlinkSync(join(root, 'node_modules', entry), join(modules, entry), 'junction');
+  }
+  mkdirSync(join(modules, '@prisma'));
+  for (const entry of readdirSync(join(root, 'node_modules/@prisma'))) {
+    if (entry !== 'client') symlinkSync(join(root, 'node_modules/@prisma', entry), join(modules, '@prisma', entry), 'junction');
+  }
+  const generator = `node ${JSON.stringify(join(root, 'node_modules/@prisma/client/generator-build/index.js'))}`;
+  const schemaPath = join(workspace, 'prisma/postgresql/schema.prisma');
+  const schema = readFileSync(schemaPath, 'utf8')
+    .replace(/binaryTargets\s*=\s*\[[^\]]+\]/, 'binaryTargets = ["native"]')
+    .replace('provider = "prisma-client-js"', `provider = ${JSON.stringify(generator)}\n  output = ${JSON.stringify(join(modules, '@prisma/client').replaceAll('\\', '/'))}`);
+  writeFileSync(schemaPath, schema);
+  const env = { ...process.env, AUTH_MODE: 'firebase', DATABASE_URL: `postgresql://postgres:${password}@127.0.0.1:${port}/${name}`, DIRECT_URL: `postgresql://postgres:${password}@127.0.0.1:${port}/${name}`, MANUAL_QA_DATABASE_URL: `postgresql://postgres:${password}@127.0.0.1:${port}/${name}` };
+  execFileSync(process.execPath, [join(root, 'node_modules/prisma/build/index.js'), 'generate', '--schema', schemaPath], { cwd: workspace, env, stdio: 'pipe', timeout: 45000 });
+  const status = await new Promise(resolve => {
+    const child = spawn(process.execPath, ['--import', 'tsx', '--test', 'tests/manual-payments.integration.test.ts'], { cwd: workspace, env, stdio: 'inherit' });
+    child.on('exit', resolve);
+  });
   if (status !== 0) process.exitCode = 1;
 } finally { await pg.stop(); }

@@ -75,6 +75,7 @@ export function createAuthRouter(
         expires: new Date(result.sessionExpiresAt),
       });
       const { refreshToken: _refresh, ...safe } = result;
+      void _refresh; // Refresh tokens belong only in the HttpOnly cookie for browser sessions.
       res.status(status).json(safe);
     } else res.status(status).json(result);
   }

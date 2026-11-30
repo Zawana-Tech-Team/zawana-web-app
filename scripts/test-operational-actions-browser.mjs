@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
@@ -35,13 +36,13 @@ try {
   await Promise.all([ready(`${api}/health`), ready(ui)]);
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
+  const context = await createRegressionContext(browser, { viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
   await context.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: frontOffice ? data.foToken : data.token, origin: ui });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
 
   const {PrismaClient}=createRequire(new URL('../backend/package.json',import.meta.url))('@prisma/client');
   const db=new PrismaClient({datasources:{db:{url:env.DATABASE_URL}}});
-  const actorContext=async token=>{const c=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'});await c.addInitScript(({token,origin})=>{if(location.origin===origin){localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');}},{token,origin:ui});return c;};
+  const actorContext=async token=>{const c=await createRegressionContext(browser, {viewport:{width:1440,height:1000},reducedMotion:'reduce'});await c.addInitScript(({token,origin})=>{if(location.origin===origin){localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');}},{token,origin:ui});return c;};
   const json=async(token,path,body)=>{const response=await fetch(`${api}${path}`,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const result=await response.json();assert.ok(response.ok,`${path}: ${JSON.stringify(result)}`);return result;};
   const shift=(date,days)=>{const day=new Date(`${date}T12:00:00Z`);day.setUTCDate(day.getUTCDate()+days);return day.toISOString().slice(0,10);};
   page.setDefaultTimeout(20000);let foContext,coachContext;
@@ -95,10 +96,26 @@ try {
    const session=await json(data.memberToken,`/rescheduling/member/bookings/${privateBooking.id}/session`,{}),privateTarget={courtId:data.courts[3].id,date:privateBooking.date,time:'10:00 AM — 11:00 AM'},quote=await json(data.memberToken,`/rescheduling/requests/${session.id}/quote`,privateTarget);
    const response=await json(data.memberToken,`/rescheduling/requests/${session.id}/confirm`,{target:privateTarget,revision:quote.revision,acknowledged:false,paymentConfirmed:false});
    coachContext=await actorContext(data.coachToken);const coach=await coachContext.newPage();coach.on('pageerror',e=>errors.push(e.message));await coach.goto(`${ui}/coach/bookings?proposal=${response.privateProposalId}`);
-   const proposal=coach.locator(`#private-proposal-${response.privateProposalId}`);await proposal.getByRole('link',{name:'Coach Approval Required — open action',exact:true}).waitFor();
-   await proposal.getByRole('button',{name:'Approve new time',exact:true}).click();await proposal.getByText('APPROVED',{exact:true}).waitFor();await coach.waitForFunction(()=>!document.querySelector('a[href="/coach/bookings"] .pending-action-counter'));
-   assert.equal((await db.booking.findUniqueOrThrow({where:{id:privateBooking.id}})).time,privateTarget.time);assert.deepEqual(errors,[]);
+   const tabs=coach.getByRole('group',{name:'Coach booking sections',exact:true});
+   await tabs.getByRole('button',{name:/^Replacement requests/}).waitFor();
+   assert.equal(await tabs.getByRole('button',{name:/^Replacement requests/}).getAttribute('aria-pressed'),'true');
+   await tabs.getByRole('button',{name:/^Bookings & requests/}).click();
+   await coach.locator(`#private-proposal-${response.privateProposalId}`).waitFor({state:'hidden'});assert.equal(await coach.locator(`#private-proposal-${response.privateProposalId}`).count(),0);
+   await tabs.getByRole('button',{name:/^Replacement requests/}).click();
+   await tabs.locator('.pending-action-counter').getByText('+1',{exact:true}).waitFor();
+   const proposal=coach.locator(`#private-proposal-${response.privateProposalId}`);await proposal.getByText('Needs review',{exact:true}).waitFor();assert.ok(await proposal.getByRole('button',{name:'Keep original time',exact:true}).isDisabled());assert.ok(await proposal.getByRole('button',{name:'Approve new time',exact:true}).isEnabled());
+   for(const width of [1440,768,390,320]){await coach.setViewportSize({width,height:900});await coach.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth);await coach.screenshot({path:join(artifacts,`coach-replacement-${width}.png`)});}
+   assert.equal(await proposal.getByText('Original booking',{exact:true}).count(),1);assert.equal(await proposal.getByText('Requested booking',{exact:true}).count(),1);
+   await proposal.getByRole('button',{name:'Approve new time',exact:true}).click();await proposal.getByText('Approved',{exact:true}).waitFor();await coach.waitForFunction(()=>!document.querySelector('a[href="/coach/bookings"] .pending-action-counter'));
+   assert.equal((await db.booking.findUniqueOrThrow({where:{id:privateBooking.id}})).time,privateTarget.time);
+   await coach.goto(`${ui}/coach/schedule`);await coach.getByLabel('Calendar date',{exact:true}).fill(privateBooking.date);
+   await coach.getByRole('group',{name:'Calendar view'}).getByRole('button',{name:'Day',exact:true}).click();
+   await coach.locator('.coach-calendar-event-member').first().waitFor();
+   for(const width of [1440,768,390,320]){await coach.setViewportSize({width,height:900});await coach.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth);await coach.screenshot({path:join(artifacts,`coach-calendar-${width}.png`)});}
+   await coach.getByRole('group',{name:'Calendar view'}).getByRole('button',{name:'Month',exact:true}).click();await coach.locator('.coach-calendar-month-day').first().waitFor();
+   await coach.locator('.coach-calendar-month-day>button').first().click();assert.equal(await coach.getByRole('group',{name:'Calendar view'}).getByRole('button',{name:'Day',exact:true}).getAttribute('aria-pressed'),'true');
+   assert.deepEqual(errors,[]);
    console.log(JSON.stringify({ok:true,checks:['independent grouped response indicators and counters','no manual refresh across admin/FO sessions','notification reads preserve pending work','direct refund, grouped-request details and booking-specific reschedule links','refund duplicate guard and original ledger preservation','stale-read retention and retry','assigned coach response and counter removal','reduced motion and 1440/768/390/320 layouts'],artifacts}));
-  }catch(error){await page.screenshot({path:join(artifacts,'operational-actions-failure.png')}).catch(()=>{});throw error;}
+  }catch(error){if(foContext){for(const [index,view] of foContext.pages().entries()){await view.screenshot({path:join(artifacts,`fo-operational-failure-${index}.png`)}).catch(()=>{});console.error('FO failure state',JSON.stringify({url:view.url(),day:await view.getByLabel('Operating day',{exact:true}).inputValue().catch(()=>null),text:await view.locator('main').innerText().catch(()=>null)}));}}await page.screenshot({path:join(artifacts,'operational-actions-failure.png')}).catch(()=>{});throw error;}
   finally{await foContext?.close();await coachContext?.close();await db.$disconnect();}
 }finally{await browser?.close();children.forEach(child=>child.kill());}

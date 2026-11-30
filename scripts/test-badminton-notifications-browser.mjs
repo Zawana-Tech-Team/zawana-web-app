@@ -50,6 +50,7 @@ try {
     });
     await page.goto(`${origin}${base}/notifications`);
     await page.getByRole('heading', { name: /QA booking update/ }).waitFor({ timeout: 15000 }).catch(async error => { console.log(JSON.stringify({ errors, body: (await page.locator('body').innerText()).slice(0, 1800) })); throw error; });
+    const optIn=page.getByRole('button',{name:'Not now',exact:true});await optIn.click();
     const inbox = page.getByRole('region', { name: 'Notification inbox' });
     assert.equal(await inbox.getByRole('listitem').count(), 3);
     const unread = inbox.getByRole('button', { name: /^Unread / });

@@ -1,3 +1,5 @@
+import { showHolidayMonth } from './helpers/holiday-calendar.mjs';
+import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
@@ -33,7 +35,7 @@ try {
   await Promise.all([ready(`${api}/health`), ready(ui)]);
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
+  const context = await createRegressionContext(browser, { viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
   await context.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: data.token, origin: ui });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
 
@@ -45,7 +47,7 @@ try {
   assert.equal(await page.getByText('Special opening hours',{exact:true}).count(),0);
   await page.getByRole('button',{name:'Holiday',exact:true}).click();
   const manager=page.getByRole('region',{name:'Holiday Management',exact:true});await manager.waitFor();
-  await manager.getByRole('button',{name:`Holiday date ${data.date}`,exact:true}).click();
+  await showHolidayMonth(manager,data.date);await manager.getByRole('button',{name:`Holiday date ${data.date}`,exact:true}).click();
   await manager.getByRole('button',{name:'Override as Holiday',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Confirm holiday overrides',exact:true});
   await dialog.getByText(/weekly class sessions across 1 dates/).waitFor();
@@ -56,7 +58,7 @@ try {
   await page.getByText('Holiday / Overridden · 1 weekly classes',{exact:true}).waitFor();
   await page.getByRole('button',{name:`Court 1, ${data.date}, 1:00 PM — 2:00 PM, Available`,exact:true}).waitFor();
   await page.reload();await page.getByLabel('Operating day',{exact:true}).fill(data.date);await page.getByRole('button',{name:`Court 1, ${data.date}, 1:00 PM — 2:00 PM, Available`,exact:true}).waitFor();
-  await page.getByRole('button',{name:'Holiday',exact:true}).click();await page.getByRole('button',{name:`Holiday date ${data.date} configured`,exact:true}).waitFor();
+  await page.getByRole('button',{name:'Holiday',exact:true}).click();await showHolidayMonth(manager,data.date);await page.getByRole('button',{name:`Holiday date ${data.date} configured`,exact:true}).waitFor();
   await page.getByRole('button',{name:'Remove holiday',exact:true}).click();await page.getByRole('button',{name:'Confirm holiday removal',exact:true}).click();await page.getByRole('status').filter({hasText:'Weekly classes restored'}).waitFor();
   await page.getByRole('button',{name:'Back to Court Rental',exact:true}).click();await page.locator('.court-timetable__event').filter({hasText:'Junior Academy'}).waitFor();
   assert.deepEqual(errors,[]);console.log(JSON.stringify({ok:true,checks:['dedicated holiday view','confirmation and suspension count','weekly occupancy released','reload persistence','restoration','mobile layout'],artifacts},null,2));

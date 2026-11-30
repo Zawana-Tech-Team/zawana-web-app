@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Booking, BookingRefund, Prisma, PrismaClient } from '@prisma/client';
+import type { BookingRefund, Prisma, PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { bookingFailure as fail } from './courtBooking.js';
 import { digest, type Actor } from './deskMoves.js';

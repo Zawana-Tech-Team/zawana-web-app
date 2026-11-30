@@ -19,6 +19,8 @@ Operational indicators and unread notifications are separate. Reading a notifica
 
 The projection deduplicates by booking: an associated cancellation request and reschedule refund request count as one action. Each booking in a group remains independent. Modules without a genuine pending-action lifecycle, including packages and weekly classes, receive no invented counters.
 
+Navigation also shows active affected-booking requests, including those awaiting a customer response. Member navigation is named **Bookings & requests**; badges count grouped children independently and update with the booking reader.
+
 The same source drives navigation, booking-type and request/refund tabs, timetable cells, booking history, private-course booking records and coach screens. Links open the existing refund dialog, the specific grouped request or the correct rescheduling screen. Indicators do not nest links inside timetable selection buttons. Pulses stop after two cycles and are disabled for reduced motion.
 
 Successful local mutations invalidate the shared reader. Other open tabs receive a BroadcastChannel invalidation; separate staff sessions use the existing visible-page poll (15 seconds), plus automatic focus/reconnect refresh. Errors retain last known indicators and expose Retry. No optimistic financial completion is used.
@@ -43,7 +45,7 @@ The pending booking filter now derives accepted database enum values instead of 
 
 ## Browser alerts and sound
 
-Every authenticated role can opt in through the bell's **Enable browser alerts** button. Chrome permission is requested directly from that click. HTTPS is required outside localhost. The existing sound control also updates the device's push sound preference. Browser/OS mute, autoplay restrictions and notification permissions remain authoritative; a website cannot force audible alerts.
+Every authenticated role sees a notification opt-in card after login on supported browsers. **Not now** dismisses it for the current login session; an already enabled account is not prompted again. The same controls remain available through the bell's **Enable browser alerts** button. Chrome permission is requested directly from the Enable click, because native permission needs a user gesture. HTTPS is required outside localhost. The existing sound control also updates the device's push sound preference. Browser/OS mute, autoplay restrictions and notification permissions remain authoritative; a website cannot force audible alerts.
 
 The notification-only service worker handles background pushes and notification clicks. It intercepts no application fetches and caches no authenticated pages or tokens. It checks the current account binding, limits click navigation to the same origin, suppresses duplicate notification IDs and clears displayed alerts when the account changes. Logout disables the subscription, unbinds the account and unsubscribes the device.
 

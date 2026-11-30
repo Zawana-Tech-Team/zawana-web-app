@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import {chooseRentalReplacement,reviewRentalReplacement} from './helpers/member-rescheduling.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -34,14 +35,14 @@ try {
   await Promise.all([ready(`${api}/health`), ready(ui)]);
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
+  const context = await createRegressionContext(browser, { viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
   await context.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: data.token, origin: ui });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
 
   const { PrismaClient } = createRequire(new URL('../backend/package.json', import.meta.url))('@prisma/client');
   const db = new PrismaClient({ datasources: { db: { url: env.DATABASE_URL } } });
   try {
-    const memberContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+    const memberContext=await createRegressionContext(browser, {viewport:{width:390,height:844},reducedMotion:'reduce'});
     await memberContext.addInitScript(token=>{localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');},data.memberToken);
     const memberPage=await memberContext.newPage();memberPage.setDefaultTimeout(15000);memberPage.on('pageerror',e=>errors.push(e.message));
     await db.court.update({where:{id:data.courts[0].id},data:{price:30000}});

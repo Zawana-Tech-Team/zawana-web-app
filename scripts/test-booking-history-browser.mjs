@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
@@ -33,7 +34,7 @@ try {
   await Promise.all([ready(`${api}/health`), ready(ui)]);
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
+  const context = await createRegressionContext(browser, { viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
   await context.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: data.token, origin: ui });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
 
@@ -46,7 +47,7 @@ try {
     const auto=[];
     for(const [i,kind] of ['court','private_course'].entries())auto.push(await db.booking.create({data:{code:`HISTORY-AUTO-${kind}`,userId:data.memberId,kind,courtId:data.courts[i].id,coachId:kind==='private_course'?data.coachId:null,title:'Automatic completion',date:past.toISOString().slice(0,10),time:'6:00 AM — 7:00 AM',location:'Arena',status:'CONFIRMED',paymentStatus:i===0?'paid':'pending',price:20000}}));
     const receiptsBefore=await db.transaction.findMany();
-    const memberContext=await browser.newContext({viewport:{width:1440,height:1050},reducedMotion:'reduce'});
+    const memberContext=await createRegressionContext(browser, {viewport:{width:1440,height:1050},reducedMotion:'reduce'});
     await memberContext.addInitScript(token=>localStorage.setItem('zawana_access_token',token),data.memberToken);
     const memberPage=await memberContext.newPage();memberPage.on('pageerror',e=>errors.push(e.message));
     await memberPage.goto(`${ui}/bookings`);
@@ -85,7 +86,7 @@ try {
     assert.equal(await memberPage.locator('details.member-booking-row').count(),0);
     await memberPage.getByRole('group',{name:'Booking management',exact:true}).getByRole('button',{name:'Bookings',exact:true}).click();await card.waitFor();
     for(const [role,token,path] of [['admin',data.token,'/admin/court-rentals'],['badminton_fo',data.foToken,'/badminton-fo/courts']]){
-      const staffContext=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'});await staffContext.addInitScript(token=>localStorage.setItem('zawana_access_token',token),token);
+      const staffContext=await createRegressionContext(browser, {viewport:{width:1440,height:1000},reducedMotion:'reduce'});await staffContext.addInitScript(token=>localStorage.setItem('zawana_access_token',token),token);
       const staffPage=await staffContext.newPage();staffPage.on('pageerror',e=>errors.push(e.message));await staffPage.goto(ui+path);await staffPage.getByRole('button',{name:'Booking history',exact:true}).click();
       await staffPage.getByRole('textbox',{name:'Search bookings',exact:true}).fill('HISTORY-AUTO-court');await staffPage.locator('.desk-history .booking-status-badge[data-status="completed"]').first().waitFor();
       assert.equal(await staffPage.getByRole('button',{name:'Complete',exact:true}).count(),0);await staffPage.screenshot({path:`${shots}/${role}-completed.png`,fullPage:true});await staffContext.close();

@@ -1,5 +1,5 @@
-import { ArrowRight, Check, ShoppingBag, Search } from 'lucide-react';
-import { Button, Card, Badge, Page, Stat, Logo, Empty } from '../components/UI';
+import { Search } from 'lucide-react';
+import { Button, Card, Page } from '../components/UI';
 
 export function AdminTable({ title, items }: { title: string; items: string[] }) {
   return <Page title={title} eyebrow="Administration">

@@ -6,8 +6,8 @@ This version converts the existing Zawana UI from localStorage/demo state to a r
 ## Stack
 - Frontend: React + TypeScript + Vite + Tailwind
 - Backend: Node.js + Express + TypeScript
-- Database: Prisma + SQLite by default
-- Auth: JWT + bcrypt
+- Database: Prisma + SQLite for local development; PostgreSQL for production
+- Auth: Firebase by default. Database authentication with bcrypt is restricted to local SQLite development and tests. See `backend/src/config/env.ts` and `docs/FIREBASE_AUTH_PRODUCTION.md`.
 - Validation: Zod
 
 ## 1. Start backend
@@ -15,14 +15,16 @@ This version converts the existing Zawana UI from localStorage/demo state to a r
 ```bash
 cd backend
 cp .env.example .env
-npm install
+npm ci
 npx prisma generate
-npx prisma migrate dev --name init
+npx prisma migrate deploy
 npm run prisma:seed
 npm run dev
 ```
 
 API: `http://localhost:8000`
+
+The optional local seed creates demo accounts only. These are not Firebase production credentials.
 
 Demo accounts all use:
 
@@ -43,7 +45,7 @@ Demo accounts all use:
 From the project root:
 
 ```bash
-npm install
+npm ci
 cp .env.example .env
 npm run dev
 ```
@@ -97,3 +99,9 @@ Admin:
 - `CourtBlock` records reserve a court for academy classes or other facility use and prevent customer bookings.
 - Front Office court desk supports walk-in bookings and class/facility reservations.
 - Booking, court block, holiday-rate, badminton-package, and gym-package records expose edit/delete APIs where applicable.
+
+## Verification and release operations
+
+Use Node 22 and pnpm 10.30.3 for the CI/release environment. Run `node scripts/verify-stabilization.mjs` for source lint, deployment safeguards, builds and backend tests; add `--browser` for the full browser inventory. Database tests use disposable fixtures.
+
+See [the deployment runbook](docs/deployment-runbook.md) for successful-CI gating, trusted SSH setup, frozen installs, readiness checks, backups and rollback. See [the stabilization audit](docs/codebase-cleanup-audit-2026-11-30.md) for verified scope and remaining operational limits.

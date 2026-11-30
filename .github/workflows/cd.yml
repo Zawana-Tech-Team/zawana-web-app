@@ -1,48 +1,58 @@
 name: Continuous Deployment (CD)
 
 on:
-  push:
-    branches:
-      - main
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Deploy to Zeus Cloud Server
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    name: Deploy verified release to Zeus Cloud Server
     runs-on: ubuntu-latest
-
+    timeout-minutes: 30
+    environment: production
     steps:
-      - name: Execute Deployment Commands via SSH
-        uses: appleboy/ssh-action@v1.0.3
+      - uses: actions/checkout@v7
         with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SERVER_SSH_KEY }}
-          port: ${{ secrets.SERVER_PORT }}
-          script: |
-            set -e
-
-            # Navigate to project root
-            cd /var/www/zawana-app
-
-            # Pull latest changes from GitHub
-            git pull origin main
-
-            # Setup system binary paths
-            export PATH=$PATH:/usr/bin:/usr/local/bin
-
-            # --- 1. Backend Build & Migration ---
-            cd /var/www/zawana-app/backend
-            pnpm install
-            pnpm run prisma:generate:postgres
-            pnpm run prisma:migrate:postgres
-            pnpm run build
-
-            # --- 2. Frontend Build ---
-            cd /var/www/zawana-app
-            pnpm install
-            pnpm run build
-
-            # --- 3. Restart PM2 Process ---
-            pm2 restart zawana-backend --update-env
-
-            echo "🚀 Deployment successfully completed!"
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - name: Deploy exact verified revision over pinned SSH
+        env:
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SERVER_SSH_KNOWN_HOSTS: ${{ secrets.SERVER_SSH_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$DEPLOY_SHA" =~ ^[a-f0-9]{40}$ ]]
+          : "${SERVER_HOST:?Configure SERVER_HOST}"
+          : "${SERVER_USER:?Configure SERVER_USER}"
+          : "${SERVER_SSH_KEY:?Configure SERVER_SSH_KEY}"
+          : "${SERVER_SSH_KNOWN_HOSTS:?Configure trusted SERVER_SSH_KNOWN_HOSTS before deployment}"
+          [[ "${SERVER_PORT:-22}" =~ ^[0-9]+$ ]]
+          umask 077
+          printf '%s\n' "$SERVER_SSH_KEY" > "$RUNNER_TEMP/deploy-key"
+          printf '%s\n' "$SERVER_SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/deploy-known-hosts"
+          trap 'rm -f "$RUNNER_TEMP/deploy-key" "$RUNNER_TEMP/deploy-known-hosts"' EXIT
+          ssh -i "$RUNNER_TEMP/deploy-key" -p "${SERVER_PORT:-22}" \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/deploy-known-hosts" \
+            "$SERVER_USER@$SERVER_HOST" \
+            "flock -n /var/www/zawana-app/.deploy.lock node --input-type=module - '$DEPLOY_SHA' /var/www/zawana-app" \
+            < scripts/deploy-release.mjs

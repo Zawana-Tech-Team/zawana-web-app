@@ -336,7 +336,7 @@ router.patch(
   auth,
   manager,
   asyncRoute(async (req, res) => {
-    const { paymentMethod, confirmed } = z.object({ paymentMethod: z.enum(['CASH', 'ONLINE']), confirmed: z.literal(true) }).parse(req.body);
+    const { paymentMethod } = z.object({ paymentMethod: z.enum(['CASH', 'ONLINE']), confirmed: z.literal(true) }).parse(req.body);
     await confirmManualPayment(prisma, (req as AuthRequest).user!, 'cafe_order', String(req.params.id), paymentMethod === 'CASH' ? 'Cash' : 'Manual (simulated)');
     res.json(displayOrder(await prisma.cafeOrder.findUniqueOrThrow({ where: { id: String(req.params.id) }, include: { orderItems: true } })));
   })

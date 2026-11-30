@@ -252,7 +252,7 @@ export default function StaffPrivateCourses() {
     } finally {
       if (sequence === loadSequence.current) setLoading(false);
     }
-  }, [base,query]);
+  }, [query]);
   useEffect(() => {
     let active = true;
     get<typeof catalog>(`${base}/catalog`)

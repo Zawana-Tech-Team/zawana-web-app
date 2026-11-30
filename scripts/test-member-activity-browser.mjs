@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
@@ -33,7 +34,7 @@ try {
   await Promise.all([ready(`${api}/health`), ready(ui)]);
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
+  const context = await createRegressionContext(browser, { viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
   await context.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: data.token, origin: ui });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
 
@@ -41,10 +42,10 @@ try {
   const {PrismaClient}=createRequire(new URL('../backend/package.json',import.meta.url))('@prisma/client');
   const db=new PrismaClient({datasources:{db:{url:env.DATABASE_URL}}});
   try {
-    const memberContext=await browser.newContext({viewport:{width:1440,height:1050},reducedMotion:'reduce'});
+    const memberContext=await createRegressionContext(browser, {viewport:{width:1440,height:1050},reducedMotion:'reduce'});
     await memberContext.addInitScript(token=>localStorage.setItem('zawana_access_token',token),data.memberToken);
     const memberPage=await memberContext.newPage();memberPage.on('pageerror',e=>errors.push(e.message));
-    const tab=name=>memberPage.getByRole('group',{name:'Booking management',exact:true}).getByRole('button',{name,exact:true}).click();
+    const tab=name=>memberPage.getByRole('group',{name:'Booking management',exact:true}).getByRole('button',{name:new RegExp(`^${name}(?:\\s|$)`)}).click();
     await memberPage.goto(`${ui}/bookings`);await tab('Requests');await memberPage.getByText('You’re all caught up',{exact:true}).waitFor();
     await tab('Refunds');await memberPage.getByText('No completed refunds yet',{exact:true}).waitFor();
     const send=async(path,payload)=>{const r=await context.request.post(`${api}${path}`,{headers:{Authorization:`Bearer ${data.token}`},data:payload});assert.ok(r.ok(),await r.text());return r.json();};

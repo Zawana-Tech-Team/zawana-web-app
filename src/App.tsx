@@ -1,3 +1,4 @@
+import { homeByRole } from './services/roleHome';
 import { PackageReauthentication } from './components/PackageReauthentication';
 import { PageSkeleton } from './components/UI';
 import { lazy, Suspense, type ReactNode } from 'react';
@@ -93,18 +94,7 @@ const MemberTraining = lazy(() => import('./pages/MemberTraining'));
 
 function RouteLoading() { return <PageSkeleton />; }
 
-const homeByRole: Record<UserRole, string> = {
-  member: '/member',
-  coach: '/coach',
-  admin: '/admin',
-  owner: '/owner',
-  gym_fo: '/gym-fo',
-  clinic_fo: '/clinic-fo',
-  badminton_fo: '/badminton-fo',
-  store_fo: '/store-fo',
-  cafe_fo: '/cafe',
-  doctor: '/doctor',
-};
+
 
 function Guard({ role, children }: { role: UserRole; children: ReactNode }) {
   const { user, loading } = useAuth();

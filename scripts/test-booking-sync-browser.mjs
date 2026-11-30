@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
@@ -33,18 +34,21 @@ try {
   await Promise.all([ready(`${api}/health`), ready(ui)]);
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
+  const context = await createRegressionContext(browser, { viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
   await context.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: data.token, origin: ui });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
   await page.goto(`${ui}/admin/court-rentals`);
   await page.getByLabel('Operating day', { exact: true }).fill(data.date);
   const desk = page.getByRole('region', { name: 'Daily court timetable' });
   await desk.waitFor();
-  const foContext = await browser.newContext();
+  const foContext = await createRegressionContext(browser);
   await foContext.addInitScript(token => localStorage.setItem('zawana_access_token', token), data.foToken);
   const foPage = await foContext.newPage();
   await foPage.goto(`${ui}/badminton-fo/courts`);
   await foPage.getByLabel('Operating day', { exact: true }).fill(data.date);
+  // This journey verifies polling on the active desk; hidden tabs intentionally pause it.
+  await page.bringToFront();
+  await page.waitForFunction(() => document.visibilityState === 'visible');
   const rentals = () => desk.getByRole('button', { name: /Remote Sync Guest/ });
   assert.equal(await rentals().count(), 0);
   const response = await foContext.request.post(`${api}/staff/court-desk/rentals`, { headers: { Authorization: `Bearer ${data.foToken}` }, data: { courtId: data.courts[2].id, date: data.date, time: '9:00 AM — 10:00 AM', customer: 'Remote Sync Guest', customerPhone: '09912345678', expectedPrice: 20000, requestKey: randomUUID(), payment: { method: 'CASH' } } });

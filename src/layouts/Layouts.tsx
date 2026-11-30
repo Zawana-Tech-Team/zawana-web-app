@@ -1,3 +1,5 @@
+import { useBookingRequestCount } from '../hooks/useBookingRequestCount';
+import { PendingActionCounter } from '../components/operational-actions/OperationalActionUI';
 import { LayoutGroup } from 'framer-motion';
 import { WorkspaceNavLink } from '../components/Interactions';
 import { useId, useState } from 'react';
@@ -19,7 +21,6 @@ import {
   LogOut,
   Menu,
   Settings,
-  ShoppingBag,
   UserRound,
   Users,
   X,
@@ -38,7 +39,7 @@ const member: readonly SidebarItem[] = [
   ['/attendance', 'Attendance', CalendarDays],
   ['/book/court', 'Court rental', CalendarDays],
   ['/private-course', 'Private course', Dumbbell],
-  ['/bookings', 'Booking history', ClipboardList],
+  ['/bookings', 'Bookings & requests', ClipboardList],
   ['/membership', 'Packages', Users],
   ['/payments', 'Payments', CreditCard],
 ];
@@ -89,6 +90,7 @@ function SidebarLinks({
 }) {
   const { t } = useLanguage();
   const navigationId = useId();
+  const requestCount=useBookingRequestCount();
   return (
     <LayoutGroup id={navigationId}>
       {items.map(([to, label, Icon]) => (
@@ -98,13 +100,13 @@ function SidebarLinks({
           end={to === '/member' || to === '/coach' || to === '/admin'}
           onClick={onNavigate}
           title={collapsed ? t(label) : undefined}
-          aria-label={collapsed ? t(label) : undefined}
+          aria-label={collapsed ? `${t(label)}${to==='/bookings'&&requestCount?`, ${requestCount} pending requests`:''}` : undefined}
           className={({ isActive }) =>
             `group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zawana-gold ${isActive ? 'bg-zawana-gold-soft text-zawana-950 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-zawana-accent' : 'text-zawana-600 hover:bg-zawana-800 hover:text-zawana-950'}`
           }
         >
           <Icon size={18} strokeWidth={1.8} className="shrink-0" aria-hidden="true" />
-          <span className="workspace-nav-label truncate" data-collapsed={collapsed} aria-hidden={collapsed}>{t(label)}</span>
+          <span className="workspace-nav-label truncate" data-collapsed={collapsed} aria-hidden={collapsed}>{t(label)}</span>{to==='/bookings'&&<span className={collapsed?'absolute right-0 top-0':undefined}><PendingActionCounter count={requestCount} label="Bookings & requests"/></span>}
         </WorkspaceNavLink>
       ))}
     </LayoutGroup>

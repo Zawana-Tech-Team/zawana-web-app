@@ -249,7 +249,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
   const isRescheduling = !!reschedule;
   const originalSpan=reschedule?span(reschedule.detail.booking.time):null;
   const duration=originalSpan?originalSpan.end-originalSpan.start:60;
-  const sessionTimes=times.map(time=>{const start=span(time)!.start;const label=(n:number)=>`${Math.floor(n/60)%12||12}:${String(n%60).padStart(2,'0')} ${n>=720?'PM':'AM'}`;return {start,time:`${label(start)} — ${label(start+duration)}`};}).filter(s=>s.start+duration<=1260).map(s=>s.time);
+  const sessionTimes=useMemo(() => times.map(time=>{const start=span(time)!.start;const label=(n:number)=>`${Math.floor(n/60)%12||12}:${String(n%60).padStart(2,'0')} ${n>=720?'PM':'AM'}`;return {start,time:`${label(start)} — ${label(start+duration)}`};}).filter(s=>s.start+duration<=1260).map(s=>s.time), [duration]);
   const { locale } = useLanguage();
   const dateFormatter = useMemo(
     () =>
@@ -317,12 +317,13 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
 
   const bookingRevision = useBookingRevision();
   const availabilityRequest = useRef(0);
-  const loadMonth = async () => {
+  const calendarPath = reschedule?.calendarPath;
+  const loadMonth = useCallback(async () => {
     const request = ++availabilityRequest.current;
     setLoadingMonth(true);
     try {
       const data = await get<any>(
-        `${reschedule?.calendarPath||'/bookings/month-availability'}?month=${monthKey}`,
+        `${calendarPath||'/bookings/month-availability'}?month=${monthKey}`,
       );
       if (request === availabilityRequest.current) { setMonthData(data); setError(''); }
     } catch (e: any) {
@@ -332,45 +333,31 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
     } finally {
       if (request === availabilityRequest.current) setLoadingMonth(false);
     }
-  };
+  }, [monthKey, calendarPath]);
   useEffect(() => {
     void loadMonth();
-  }, [monthKey, reschedule?.availabilityVersion, reschedule?.calendarPath, bookingRevision]);
+  }, [loadMonth, reschedule?.availabilityVersion, bookingRevision]);
 
-  const courts = monthData?.courts || [];
-  const pickedDate = parseDate(date);
-  const dateOverride = (monthData?.overrides || []).find(
-    (x: any) => x.date === date,
-  );
+  const courts = useMemo(() => monthData?.courts || [], [monthData]);
+  const dateOverride = useMemo(() => (monthData?.overrides || []).find((x: any) => x.date === date), [monthData, date]);
   const holiday = (monthData?.holidays || []).find((x: any) => x.date === date);
-  const dayBookings = (monthData?.bookings || []).filter(
-    (x: any) => x.date === date,
-  );
-  const dayBlocks = (monthData?.blocks || []).filter(
-    (x: any) => courtBlockOccurs(x, date, dateOverride),
-  );
-  const blocksForDate =
-    dateOverride?.type === "open" && !dateOverride.weeklyOnly
-      ? dayBlocks.filter((x: any) => x.date === date)
-      : dayBlocks;
+  const dayBookings = useMemo(() => (monthData?.bookings || []).filter((x: any) => x.date === date), [monthData, date]);
+  const blocksForDate = useMemo(() => {
+    const dayBlocks = (monthData?.blocks || []).filter((x: any) => courtBlockOccurs(x, date, dateOverride));
+    return dateOverride?.type === "open" && !dateOverride.weeklyOnly ? dayBlocks.filter((x: any) => x.date === date) : dayBlocks;
+  }, [monthData, date, dateOverride]);
   const courtOf = (id: string) => courts.find((c: any) => c.id === id);
-  const dayBlocksFor = (courtId: string) =>
-    blocksForDate.filter(
-      (b: any) => b.courtId === courtId && b.active !== false,
-    );
   const now = useBookingClock();
-  const hasPassed = (day: string, time: string) => {
-    return bookingHasStarted(day, time, now);
-  };
+  const hasPassed = useCallback((day: string, time: string) => bookingHasStarted(day, time, now), [now]);
   const selectionChanged=reschedule?.onSelectionChange;
   useEffect(()=>{selectionChanged?.(selected[0]);},[selected,selectionChanged]);
-  const stateFor = (court: any, time: string) => {
+  const stateFor = useCallback((court: any, time: string) => {
     if(reschedule&&date===reschedule.detail.booking.date&&court.id===reschedule.detail.booking.courtId&&normalizeBookingTime(time)===normalizeBookingTime(reschedule.detail.booking.time))return 'Reserved';
     if (hasPassed(date, time)) return "Elapsed";
     if (dateOverride?.type === "closed") return "Closed";
     if (court.status !== "available") return "Unavailable";
     if (
-      dayBlocksFor(court.id).some((b: any) =>
+      blocksForDate.filter((b: any) => b.courtId === court.id && b.active !== false).some((b: any) =>
         overlaps(`${b.start} — ${b.end}`, time),
       )
     )
@@ -385,11 +372,11 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
         ? "Reserved"
         : "Booked";
     return "Available";
-  };
-  const priceFor = (court: any, time: string) => {
+  }, [reschedule, date, hasPassed, dateOverride, blocksForDate, dayBookings]);
+  const priceFor = useCallback((court: any, time: string) => {
     const start = span(time)?.start ?? 0;
     return Array.from({length:Math.ceil(duration/60)},(_,i)=>holiday?.active?Number(holiday.price):Number(court.price)+(start+i*60>=900?5000:0)).reduce((sum,value)=>sum+value,0);
-  };
+  }, [duration, holiday]);
   const toggle = (court: any, time: string, price: number) => {
     if (bookingHasStarted(date, time)||loadingMonth||!!error||stateFor(court,time)!=='Available') return;
     const candidate = {
@@ -492,7 +479,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
         };
       },
     );
-  }, [monthKey, monthData, now.date, now.minute]);
+  }, [month, monthData, courts, hasPassed, sessionTimes, now.date]);
   const slotsByCourt = useMemo(
     () =>
       new Map<string, { time: string; state: string; price: number }[]>(
@@ -505,7 +492,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
           })),
         ]),
       ),
-    [monthData, date, now.date, now.minute],
+    [courts, sessionTimes, stateFor, priceFor],
   );
   const preferredOpenCount=(court:any)=>(slotsByCourt.get(court.id)||[]).filter(slot=>slot.state==='Available'&&(!preferredTimes.length||preferredTimes.includes(slot.time))).length;
   const hasElapsedSelection = selected.some((pick) =>

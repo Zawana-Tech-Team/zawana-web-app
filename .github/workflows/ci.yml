@@ -11,55 +11,40 @@ jobs:
   stabilization-browser:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            tooling/gym/package-lock.json
       - run: npm ci --ignore-scripts
       - run: npm ci --prefix backend --ignore-scripts
       - run: npm ci --prefix tooling/gym
+      - name: Audit application dependencies
+        run: |
+          npm audit --audit-level=high
+          npm --prefix backend audit --audit-level=high
       - run: npm --prefix backend run prisma:generate
         env:
           DATABASE_URL: file:./dev.db
       - run: node tooling/gym/node_modules/playwright/cli.js install --with-deps chromium
-      - run: npm run lint:stabilization
-      - run: node scripts/test-stabilization-browser.mjs
-      - run: node scripts/test-member-attendance-browser.mjs
-      - run: node scripts/test-attendance-cleanup-browser.mjs
-      - run: node scripts/test-membership-renewals-browser.mjs
-      - run: node scripts/test-member-history-pagination-browser.mjs
-      - run: node scripts/test-admin-dashboard-browser.mjs
-      - run: node scripts/test-badminton-fo-dashboard-browser.mjs
-      - run: node scripts/test-badminton-fo-check-in-browser.mjs
-      - run: node scripts/test-user-management-browser.mjs
-      - run: node scripts/test-coach-management-browser.mjs
-      - run: node scripts/test-private-course-management-browser.mjs
-      - run: node scripts/test-admin-finance-content-browser.mjs
-      - run: node scripts/test-admin-rental-reschedule-browser.mjs
-      - run: node scripts/test-admin-court-selection-browser.mjs
-      - run: node scripts/test-rental-move-availability-browser.mjs
-      - run: node scripts/test-admin-refund-ui-browser.mjs
-      - run: node scripts/test-admin-request-tabs-browser.mjs
-      - run: node scripts/test-badminton-fo-court-parity-browser.mjs
-      - run: node scripts/test-operational-actions-browser.mjs
-      - run: node scripts/test-browser-push-browser.mjs
-      - run: node scripts/test-browser-push-browser.mjs --role=member
-      - run: node scripts/test-browser-push-browser.mjs --role=coach
-      - run: node scripts/test-badminton-notifications-browser.mjs
-      - run: node scripts/test-member-coach-notification-actions-browser.mjs
-      - run: node scripts/test-persistent-inbox-finance-browser.mjs
-      - run: node scripts/test-required-rental-phone-browser.mjs
-      - run: node scripts/test-staff-booking-history-browser.mjs
-      - run: node scripts/test-staff-requests-browser.mjs
-      - run: node scripts/test-court-package-browser.mjs
-      - run: node scripts/test-package-modals-browser.mjs
-      - uses: actions/upload-artifact@v4
+      - run: node scripts/verify-lint.mjs
+      - run: npm run build
+      - run: node scripts/run-browser-journeys.mjs
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: stabilization-browser
           path: |
             /tmp/zawana-court-desk-*/artifacts
             /tmp/zawana-attendance-browser-*/*.png
+            /tmp/zawana-*/artifacts/*.png
+            /tmp/zawana-responsive-qa-*/*.png
+            /tmp/zawana-cinematic-qa-*/*.png
+            artifacts/browser-journeys.json
   verify:
     runs-on: ubuntu-latest
 
@@ -69,15 +54,15 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
           version: 10.30.3
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -90,6 +75,9 @@ jobs:
 
       - name: Install backend dependencies
         run: pnpm --dir backend install --frozen-lockfile --prod=false
+
+      - name: Verify deployment failure and rollback safeguards
+        run: node --test scripts/test-deploy-release.mjs
 
       - name: Verify Prisma CLI
         working-directory: backend
@@ -155,11 +143,11 @@ jobs:
       AUTH_MODE: firebase
       NODE_ENV: test
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           version: 10.30.3
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Install backend dependencies
@@ -170,6 +158,16 @@ jobs:
         run: pnpm --dir backend run prisma:generate:postgres
       - name: Test real PostgreSQL court API and concurrency
         run: pnpm --dir backend run test:court:postgres
+      - name: Create isolated manual-payment test database
+        working-directory: backend
+        run: echo 'CREATE DATABASE manual_qa_ci;' | pnpm exec prisma db execute --stdin --url "$DATABASE_URL"
+      - name: Test PostgreSQL manual payments and receipt idempotency
+        working-directory: backend
+        run: pnpm exec tsx --test tests/manual-payments.integration.test.ts
+        env:
+          DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/manual_qa_ci
+          DIRECT_URL: postgresql://ci:ci@127.0.0.1:5432/manual_qa_ci
+          MANUAL_QA_DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/manual_qa_ci
 
   postgres-badminton:
     runs-on: ubuntu-latest
@@ -195,11 +193,11 @@ jobs:
       AUTH_MODE: firebase
       NODE_ENV: test
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           version: 10.30.3
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Install backend dependencies

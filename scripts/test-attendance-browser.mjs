@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import {chooseRentalReplacement,reviewRentalReplacement} from './helpers/member-rescheduling.mjs';
 import QRCode from 'qrcode';
 import assert from 'node:assert/strict';
@@ -35,7 +36,7 @@ try {
   const initialVisit=await fetch(`${api}/badminton/check-ins`,{method:'POST',headers:{Authorization:`Bearer ${staffToken}`,'Content-Type':'application/json'},body:JSON.stringify({enrollmentId:socialEnrollment.id})});
   assert.equal(initialVisit.status,201);
   for (const { role, token } of data.tokens) {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
+    const context = await createRegressionContext(browser, { viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
     await context.addInitScript(token => localStorage.setItem('zawana_access_token', token), token);
     const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
     page.on('console', message => { if (/Each child in a list|unique.*key.*prop/.test(message.text())) keyWarnings.push(message.text()); });
@@ -253,7 +254,7 @@ try {
   assert.equal(restoredSocial.expiresAt, issued.expiresAt, 'Restart cannot extend QR validity');
   assert.equal(restored.slots.length, 2);
   assert.equal(restored.slots.find(row => row.slot === 2).qr.categoryCode, 'PATHWAY');
-  const watchContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const watchContext = await createRegressionContext(browser, { viewport: { width: 1440, height: 1000 } });
   await watchContext.addInitScript(token => localStorage.setItem('zawana_access_token', token), fo.token);
   const watch = await watchContext.newPage(); watch.on('pageerror', e => errors.push(e.message));
   await watch.goto(ui + '/badminton-fo/check-in');
@@ -261,7 +262,7 @@ try {
   await liveSocial.getByText('0 check-ins', { exact: true }).waitFor();
   const png = join(temp, 'entry-qr.png');
   await QRCode.toFile(png, `${ui}/check-in#${issued.token}`);
-  const qrContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const qrContext = await createRegressionContext(browser, { viewport: { width: 390, height: 844 } });
   await qrContext.addInitScript(token => localStorage.setItem('zawana_access_token', token), member.token);
   const scan = await qrContext.newPage();
   scan.on('pageerror', e => errors.push(e.message));
@@ -312,7 +313,7 @@ try {
   await scan.locator('.member-attendance-calendar-layout').screenshot({path:join(temp,'attendance-calendar-package-desktop.png')});
   await qrContext.close();
   console.log('PASS two independent category QR slots across refresh/API restart, shared member scans, per-member duplicate protection, exact-category deduction and package reauthentication');
-  const publicContext = await browser.newContext();
+  const publicContext = await createRegressionContext(browser, );
   const publicPage = await publicContext.newPage();
   publicPage.on('console', message => { if (/Each child in a list|unique.*key.*prop/.test(message.text())) keyWarnings.push(message.text()); });
   for (const path of ['/', '/login']) {

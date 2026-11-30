@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
@@ -32,7 +33,7 @@ try {
   await Promise.all([ready(`${api}/health`), ready(ui)]);
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
+  const context = await createRegressionContext(browser, { viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
   await context.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: data.token, origin: ui });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
 
@@ -47,7 +48,7 @@ try {
     const foreign=await db.user.create({data:{name:'Other member',role:'member',email:'other-history@test.local'}});
     await db.transaction.create({data:{userId:foreign.id,date:'2026-11-25',customer:'Other member',staff:'Desk QA',business:'Badminton',item:'Foreign private receipt',amount:999999,discount:0,tax:0,finalAmount:999999,paymentMethod:'Cash',status:'paid'}});
     const before=await db.transaction.findMany({orderBy:{id:'asc'}});
-    const memberContext=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
+    const memberContext=await createRegressionContext(browser, {viewport:{width:1440,height:1000},reducedMotion:'reduce'});
     await memberContext.addInitScript(token=>{localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');},data.memberToken);
     const member=await memberContext.newPage();member.setDefaultTimeout(12000);member.on('pageerror',error=>errors.push(error.message));
     const responseFor=(path,predicate=()=>true)=>member.waitForResponse(r=>new URL(r.url()).pathname===`/api/${path}`&&predicate(new URL(r.url()).searchParams));

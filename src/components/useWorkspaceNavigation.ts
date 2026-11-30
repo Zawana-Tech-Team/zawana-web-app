@@ -12,6 +12,7 @@ export function useWorkspaceNavigation(open: boolean, setOpen: Dispatch<SetState
   useEffect(() => {
     if (!open || !drawerRef.current) return;
     const drawer = drawerRef.current;
+    const trigger = triggerRef.current;
     const main = drawer.closest('.zawana-workspace')?.querySelector<HTMLElement>('.workspace-main');
     const previousInert = main?.inert;
     if (main) main.inert = true;
@@ -62,7 +63,7 @@ export function useWorkspaceNavigation(open: boolean, setOpen: Dispatch<SetState
       if (main) main.inert = previousInert ?? false;
       Object.assign(document.body.style, previous);
       window.scrollTo({ top: scrollY, behavior: 'instant' });
-      triggerRef.current?.focus({ preventScroll: true });
+      trigger?.focus({ preventScroll: true });
     };
   }, [open, setOpen]);
   return { drawerRef, triggerRef };

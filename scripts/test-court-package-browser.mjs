@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
@@ -33,7 +34,7 @@ try {
   await Promise.all([ready(`${api}/health`), ready(ui)]);
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
+  const context = await createRegressionContext(browser, { viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
   await context.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: data.token, origin: ui });
   const page = await context.newPage(); page.setDefaultTimeout(10000); page.on('pageerror', e => errors.push(e.message));
 
@@ -61,8 +62,8 @@ try {
     let dialog = page.getByRole('dialog', { name: 'Create badminton package', exact: true });
     for (const [width, height] of [[1440,900],[768,1024],[390,844],[320,640]]) {
       await page.setViewportSize({ width, height });
-      await page.waitForTimeout(250);
-      assert.ok(await dialog.evaluate(el => { const r=el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && el.scrollWidth <= el.clientWidth + 1; }), 'Package modal fits viewport');
+      await page.waitForFunction(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&el.scrollWidth<=el.clientWidth+1;},await dialog.elementHandle(),{timeout:5000});
+      const bounds=await dialog.evaluate(el=>{const r=el.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:innerHeight,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,maxHeight:getComputedStyle(el).maxHeight,display:getComputedStyle(el).display,minHeight:getComputedStyle(el).minHeight};});assert.ok(bounds.top>=0&&bounds.bottom<=bounds.height&&bounds.scrollWidth<=bounds.clientWidth+1,`Package modal fits viewport: ${JSON.stringify(bounds)}`);
       await dialog.getByLabel('Sessions', { exact: true }).scrollIntoViewIfNeeded();
       await dialog.getByLabel('Sessions', { exact: true }).fill('18');
       await dialog.getByLabel('Validity days', { exact: true }).fill('90');
@@ -126,7 +127,7 @@ try {
     const offered = await db.badmintonPackage.findFirstOrThrow({ where: { title: 'Upload QA' } });
     await db.badmintonPackage.update({ where: { id: offered.id }, data: { availableDays: ['Tue', 'Thu'], description: 'Description shown only in package details.', availableFrom: '09:00', availableUntil: '17:00', scheduleNotes: 'Weekday practice', courtRules: 'Indoor shoes required' } });
     await db.badmintonPackage.create({ data: { title: 'Coming soon QA', price: 30000, sessions: 8, validity: 30, description: 'Future package', status: 'coming_soon', categoryId: offered.categoryId } });
-    const memberContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    const memberContext = await createRegressionContext(browser, { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     await memberContext.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: data.memberToken, origin: ui });
     const memberPage = await memberContext.newPage(); memberPage.setDefaultTimeout(10000);
     memberPage.on('pageerror', error => errors.push(error.message));

@@ -19,7 +19,7 @@ export async function adminDashboard(db:PrismaClient,now=new Date()){
   return {id:row.id,code:row.code,kind:row.kind,title:row.kind==='court'?row.court?.name||row.title:row.title,date:row.date,time:row.time,status:row.status,customer,court:row.court?.name||null,floor:row.court?.floor||null,coach:row.coach?.name||null,href:`/admin/court-rentals?history=1&kind=${row.kind==='private_course'?'private_course':'court'}&booking=${encodeURIComponent(row.id)}`};
  });
  return {date,metrics:{revenueToday:revenue._sum.finalAmount||0,bookingsToday,activeMembers:members},attention:[
-  {id:'assistance',label:'Admin assistance',count:assistance,href:'/admin/court-rentals?history=1'},
-  {id:'refunds',label:'Cancellations & refunds',count:refunds,href:'/admin/court-rentals?history=1'},
+  {id:'assistance',label:'Admin assistance',count:assistance,href:'/admin/court-rentals?history=1&activity=requests'},
+  {id:'refunds',label:'Cancellations & refunds',count:refunds,href:'/admin/court-rentals?history=1&activity=refunds'},
  ].filter(item=>item.count>0),schedule};
 }

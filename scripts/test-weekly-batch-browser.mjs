@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import {chooseRentalReplacement,reviewRentalReplacement} from './helpers/member-rescheduling.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -34,7 +35,7 @@ try {
   await Promise.all([ready(`${api}/health`), ready(ui)]);
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
+  const context = await createRegressionContext(browser, { viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
   await context.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: data.token, origin: ui });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
 
@@ -62,7 +63,7 @@ try {
     const send = () => context.request.post(`${api}/rescheduling/requests/batch`, { headers: { Authorization: `Bearer ${data.token}` }, data: payload });
     const sent = await send(); assert.equal(sent.status(), 201, await sent.text());
     const notice = await db.notification.findFirstOrThrow({ where: { userId: data.memberId, entityType: 'reschedule_batch' } });
-    const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+    const memberContext = await createRegressionContext(browser, { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
     await memberContext.addInitScript(token => localStorage.setItem('zawana_access_token', token), data.memberToken);
     const memberPage = await memberContext.newPage(); memberPage.on('pageerror', e => errors.push(e.message));
     await memberPage.goto(ui + notice.link);
@@ -109,7 +110,7 @@ try {
     assert.equal(await db.notification.count({ where: { userId: data.memberId, entityType: 'reschedule_batch' } }), 1);
     assert.equal(await db.bookingRescheduleRequest.count({ where: { bookingId: { in: payload.bookingIds } } }), 3);
     const refundRequest=await db.bookingRescheduleRequest.findFirstOrThrow({where:{batchId:notice.entityId,status:'REFUND_REQUESTED'}});
-    await page.goto(`${ui}/admin/court-rentals`);await page.getByRole('button',{name:'Booking history',exact:true}).click();
+    await page.goto(`${ui}/admin/court-rentals`);await page.getByRole('button',{name:/^Requests(?:\s|$)/}).click();
     const staffGroup=page.getByRole('region',{name:'Request group: 3 bookings',exact:true});
     await staffGroup.getByRole('button',{name:'Process refund',exact:true}).click();
     const refundDialog=page.getByRole('dialog',{name:'Process refund',exact:true});

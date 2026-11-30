@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
@@ -33,7 +34,7 @@ try {
   await Promise.all([ready(`${api}/health`), ready(ui)]);
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
+  const context = await createRegressionContext(browser, { viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
   await context.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: data.token, origin: ui });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
   const backendRequire = createRequire(new URL('../backend/package.json', import.meta.url));
@@ -59,7 +60,7 @@ try {
     assert.equal((await ledger('refunds','&q=Legacy%20returned')).pagination.total,1);
     assert.equal((await context.request.get(`${api}/transactions?ledger=invalid`,{headers})).status(),400);
     assert.equal((await context.request.get(`${api}/transactions?business=Gym&ledger=payments`,{headers})).status(),403);
-    const foContext=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
+    const foContext=await createRegressionContext(browser, {viewport:{width:1440,height:1000},reducedMotion:'reduce'});
     await foContext.addInitScript(({token,origin})=>{if(location.origin===origin){localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');}},{token:data.foToken,origin:ui});
     const finance=await foContext.newPage();finance.setDefaultTimeout(15000);finance.on('pageerror',e=>errors.push(e.message));
     await finance.goto(`${ui}/badminton-fo/transactions`);

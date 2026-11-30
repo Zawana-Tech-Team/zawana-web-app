@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
@@ -32,7 +33,7 @@ try {
   await Promise.all([ready(`${api}/health`), ready(ui)]);
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
+  const context = await createRegressionContext(browser, { viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
   await context.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: data.token, origin: ui });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
 
@@ -44,7 +45,7 @@ try {
     const privateBooking=await db.booking.create({data:{code:'STAFF-PRIVATE-HISTORY',userId:data.memberId,kind:'private_course',courtId:data.courts[2].id,coachId:data.coachId,title:'Private Fundamentals',date:data.date,time:'6:00 AM — 7:00 AM',location:'Arena',price:65000,paymentStatus:'paid',status:'CONFIRMED'}});
     const bookingsBefore=await db.booking.findMany({orderBy:{id:'asc'}}),ledgerBefore=await db.transaction.findMany({orderBy:{id:'asc'}});
     for(const [role,token,path] of [['admin',data.token,'/admin/court-rentals?history=1'],['fo',data.foToken,'/badminton-fo/bookings']]){
-      const staff=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'});await staff.addInitScript(token=>{localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');},token);const screen=await staff.newPage();screen.on('pageerror',e=>errors.push(e.message));
+      const staff=await createRegressionContext(browser, {viewport:{width:1440,height:1000},reducedMotion:'reduce'});await staff.addInitScript(token=>{localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');},token);const screen=await staff.newPage();screen.on('pageerror',e=>errors.push(e.message));
       await screen.route('**/api/bookings?*',route=>route.fulfill({status:503,json:{message:'History temporarily unavailable'}}));await screen.goto(ui+path);await screen.getByRole('button',{name:'Retry bookings',exact:true}).waitFor();assert.equal(await screen.getByText('No court rentals recorded',{exact:true}).count(),0);await screen.unroute('**/api/bookings?*');await screen.getByRole('button',{name:'Retry bookings',exact:true}).click();
       const records=screen.getByRole('region',{name:'Booking history records',exact:true}),pager=screen.getByRole('navigation',{name:'Staff booking history pagination',exact:true});await records.getByText(/History Customer/).first().waitFor();await pager.getByText('1–20 of 25 records',{exact:true}).waitFor();assert.equal(await records.getByRole('article').count(),20);assert.equal(await screen.locator('.desk-history-advanced').getAttribute('open'),null);assert.equal(await screen.getByRole('region',{name:'Reschedule request management',exact:true}).count(),0);assert.equal(await screen.getByRole('region',{name:'Refund management',exact:true}).count(),0);
       await pager.getByRole('button',{name:'Next',exact:true}).click();await pager.getByText('21–25 of 25 records',{exact:true}).waitFor();await records.getByRole('article').nth(4).waitFor();assert.equal(await records.getByRole('article').count(),5);

@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, mkdirSync, existsSync, writeFileSync } from 'node:fs';
@@ -65,7 +66,7 @@ try {
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   browser = await chromium.launch({ headless: true, ...(process.env.CONTENT_BROWSER_EXECUTABLE_PATH ? { executablePath: process.env.CONTENT_BROWSER_EXECUTABLE_PATH } : existsSync(chrome) ? { executablePath: chrome } : {}) });
   const newPage = async (token, viewport = { width: 1440, height: 1000 }) => {
-    const context = await browser.newContext({ viewport, reducedMotion: 'reduce' });
+    const context = await createRegressionContext(browser, { viewport, reducedMotion: 'reduce' });
     if (token) await context.addInitScript(value => localStorage.setItem('zawana_access_token', value), token);
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));

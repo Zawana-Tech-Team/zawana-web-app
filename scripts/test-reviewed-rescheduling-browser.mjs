@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import {choosePrivateReplacement} from './helpers/member-rescheduling.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -34,7 +35,7 @@ try {
   await Promise.all([ready(`${api}/health`), ready(ui)]);
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
+  const context = await createRegressionContext(browser, { viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
   await context.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: data.token, origin: ui });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
 
@@ -139,7 +140,7 @@ try {
     assert.equal(await page.getByRole('menuitem',{name:'Reschedule selected sessions',exact:true}).count(),0);
     await page.getByRole('menuitem').filter({hasText:'Request Reschedule'}).click();
     dialog=page.getByRole('dialog',{name:'Send reschedule request',exact:true});await dialog.locator('select[aria-label="Reason"]').selectOption('MAINTENANCE',{force:true});await dialog.getByRole('button',{name:'Send Request',exact:true}).click();await dialog.waitFor({state:'hidden'});
-    const actorContext=async token=>{const c=await browser.newContext({viewport:{width:1280,height:900},reducedMotion:'reduce'});await c.addInitScript(({token,origin})=>{if(location.origin===origin){localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');}},{token,origin:ui});return c;};
+    const actorContext=async token=>{const c=await createRegressionContext(browser, {viewport:{width:1280,height:900},reducedMotion:'reduce'});await c.addInitScript(({token,origin})=>{if(location.origin===origin){localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');}},{token,origin:ui});return c;};
     const memberContext=await actorContext(data.memberToken),coachContext=await actorContext(data.coachToken);
     const memberPage=await memberContext.newPage(),coachPage=await coachContext.newPage();memberPage.setDefaultTimeout(15000);coachPage.setDefaultTimeout(15000);
     memberPage.on('pageerror',e=>errors.push(e.message));coachPage.on('pageerror',e=>errors.push(e.message));
@@ -165,10 +166,10 @@ try {
     await memberPage.getByRole('button',{name:'Send to Coach',exact:true}).click();
     await memberPage.getByText('Your proposal is awaiting coach approval. The original session stays booked.',{exact:true}).waitFor();
     assert.equal((await db.booking.findUniqueOrThrow({where:{id:course.id}})).time,original.time);
-    await coachPage.goto(`${ui}/coach/bookings`);let pending=coachPage.getByRole('region',{name:'Private course reschedule requests'});
-    await pending.getByLabel('Review reason',{exact:true}).fill('Coach cannot make that proposed time');await pending.getByRole('button',{name:'Keep original time',exact:true}).click();await pending.getByText('REJECTED',{exact:true}).waitFor();
+    await coachPage.goto(`${ui}/coach/bookings`);await coachPage.getByRole('group',{name:'Coach booking sections',exact:true}).getByRole('button',{name:/^Replacement requests/}).click();let pending=coachPage.getByRole('region',{name:'Private course reschedule requests'});
+    await pending.getByLabel('Review reason',{exact:true}).fill('Coach cannot make that proposed time');await pending.getByRole('button',{name:'Keep original time',exact:true}).click();await pending.getByText('Declined',{exact:true}).waitFor();
     assert.equal((await db.booking.findUniqueOrThrow({where:{id:course.id}})).time,original.time);
-    await proposal();await coachPage.reload();pending=coachPage.getByRole('region',{name:'Private course reschedule requests'});await pending.getByRole('button',{name:'Approve new time',exact:true}).click();await pending.getByText('APPROVED',{exact:true}).waitFor();
+    await proposal();await coachPage.reload();pending=coachPage.getByRole('region',{name:'Private course reschedule requests'});await pending.getByRole('button',{name:'Approve new time',exact:true}).click();await pending.getByText('Approved',{exact:true}).waitFor();
     const changed=await db.booking.findUniqueOrThrow({where:{id:course.id}});assert.equal(changed.date,nextDate);assert.equal(changed.time,'2:00 PM — 3:00 PM');assert.equal(changed.coachId,original.coachId);assert.equal(changed.price,original.price);assert.equal(await db.transaction.count(),receiptsBefore);assert.equal((await db.privateCoursePayment.findUniqueOrThrow({where:{bookingId:course.id}})).transactionId,paymentBefore.transactionId);
     await memberPage.reload();await memberPage.getByRole('group',{name:'Booking management',exact:true}).getByRole('button',{name:'Requests',exact:true}).click();await memberPage.getByText('You’re all caught up',{exact:true}).waitFor();assert.equal(await memberPage.getByText('Approved',{exact:true}).count(),0);
     const foContext=await actorContext(data.foToken),foPage=await foContext.newPage();foPage.setDefaultTimeout(15000);
@@ -186,7 +187,7 @@ try {
     await foPage.locator('.court-timetable__event').filter({hasText:'Junior Academy'}).click();await foPage.getByRole('button',{name:'Weekly Class Actions',exact:true}).click();
     await foPage.getByRole('menuitem',{name:'Reschedule',exact:true}).waitFor();
     assert.deepEqual(await foPage.getByRole('menu',{name:'Court actions'}).getByRole('menuitem').allTextContents(),['Reschedule','Remove Today','Remove Weekly']);
-    await foPage.getByRole('menuitem',{name:'Remove Weekly',exact:true}).click();let removal=foPage.getByRole('dialog',{name:'Remove weekly class',exact:true});await removal.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(await foPage.locator('.court-timetable__event').filter({hasText:'Junior Academy'}).count(),1);
+    await foPage.getByRole('menuitem',{name:'Remove Weekly',exact:true}).click();let removal=foPage.getByRole('dialog',{name:'Remove weekly class',exact:true});await removal.getByRole('button',{name:'Cancel',exact:true}).click();await removal.waitFor({state:'hidden'});assert.equal(await foPage.locator('.court-timetable__event').filter({hasText:'Junior Academy'}).count(),1);
     await foPage.getByRole('button',{name:'Weekly Class Actions',exact:true}).click();await foPage.getByRole('menuitem',{name:'Remove Weekly',exact:true}).click();removal=foPage.getByRole('dialog',{name:'Remove weekly class',exact:true});
     const originalClasses=await db.courtBlock.findMany({where:{type:'class'}}),bookingsBeforeRemoval=await db.booking.findMany({orderBy:{id:'asc'}}),paymentsBeforeRemoval=await db.transaction.findMany({orderBy:{id:'asc'}});
     await foPage.setViewportSize({width:390,height:844});assert.ok(await removal.evaluate(el=>el.scrollWidth<=el.clientWidth+1));await foPage.screenshot({path:join(artifacts,'weekly-class-removal-mobile.png')});

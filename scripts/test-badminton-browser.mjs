@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
@@ -52,7 +53,7 @@ try {
   });
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   browser = await chromium.launch({ headless: true, ...(existsSync(chrome) ? { executablePath: chrome } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1366, height: 1000 }, reducedMotion: 'reduce' });
+  const context = await createRegressionContext(browser, { viewport: { width: 1366, height: 1000 }, reducedMotion: 'reduce' });
   await context.addInitScript(token => localStorage.setItem('zawana_access_token', token), data.token);
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
@@ -114,7 +115,7 @@ try {
   await page.getByRole('dialog',{name:'Mobile navigation',exact:true}).getByRole('link', { name: 'Check-in',exact:true }).click();
   await page.getByRole('heading', { name: 'Check-in', exact: true }).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Mobile check-in layout overflows');
-  const memberContext = await browser.newContext();
+  const memberContext = await createRegressionContext(browser, );
   await memberContext.addInitScript(token => localStorage.setItem('zawana_access_token', token), data.memberToken);
   const memberPage = await memberContext.newPage();
   for (const path of ['/badminton-fo/packages', '/badminton-fo/packages/check-in', '/badminton-fo/check-in']) {
@@ -128,7 +129,7 @@ try {
   await memberPage.getByRole('link', { name: 'Scan to check in', exact: true }).first().waitFor();
   await memberContext.close();
   for (const actor of data.navigationSessions) {
-    const roleContext = await browser.newContext();
+    const roleContext = await createRegressionContext(browser, );
     await roleContext.addInitScript(token => localStorage.setItem('zawana_access_token', token), actor.token);
     const rolePage = await roleContext.newPage();
     await rolePage.goto(`${ui}/${actor.role}`);

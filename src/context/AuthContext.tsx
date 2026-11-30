@@ -12,7 +12,6 @@ import {
   type ReactNode
 } from 'react';
 import {
-  GoogleAuthProvider,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   sendEmailVerification,
@@ -26,7 +25,7 @@ import {
   PhoneMultiFactorGenerator,
   RecaptchaVerifier,
   type MultiFactorResolver,
-  type User as FirebaseUser,
+  type User as FirebaseUser
 } from 'firebase/auth';
 import type { User } from '../types';
 import { api, get, post, patch, setToken, getToken, type AuthResponse } from '../api';
@@ -68,7 +67,6 @@ type Ctx = {
 };
 
 const C = createContext<Ctx | null>(null);
-
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);

@@ -184,7 +184,7 @@ async function main() {
     ]
   });
 
-  const cb = await prisma.booking.create({
+  await prisma.booking.create({
     data: {
       code: "ZW-20260928-001",
       userId: member.id,

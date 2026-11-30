@@ -67,3 +67,6 @@
 .notification-booking-action.is-primary{background:var(--color-zawana-gold,#c8b454);border-color:var(--color-zawana-gold,#c8b454)}
 .notification-booking-action:disabled{opacity:.55;cursor:wait}
 .notification-booking-action:focus-visible{outline:2px solid var(--color-zawana-gold,#c8b454);outline-offset:3px}
+
+.notification-opt-in{position:fixed;bottom:max(20px,env(safe-area-inset-bottom));right:20px;z-index:100;display:flex;gap:14px;width:min(380px,calc(100vw - 32px));padding:20px;border:1px solid #e2e5db;border-radius:16px;background:white;box-shadow:0 12px 40px #20281f20;color:#20281f}
+.notification-opt-in>svg{flex-shrink:0;color:#9b842c}.notification-opt-in h2{font-size:15px;font-weight:600}.notification-opt-in p{margin-top:6px;font-size:12px;line-height:1.8;color:#65705e}.notification-opt-in>div>div{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.notification-opt-in button{min-height:44px;padding:10px 12px;border-radius:9px;font-size:12px;font-weight:550}.notification-opt-in button:first-child{background:var(--color-zawana-gold,#c8b454)}.notification-opt-in button:focus-visible{outline:2px solid #9b842c;outline-offset:3px}.notification-opt-in button:disabled{opacity:.5}

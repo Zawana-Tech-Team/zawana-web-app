@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
@@ -35,7 +36,7 @@ try {
   await Promise.all([ready(`${api}/health`), ready(ui)]);
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
+  const context = await createRegressionContext(browser, { viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
   await context.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: frontOffice ? data.foToken : data.token, origin: ui });
   const page = await context.newPage(); page.setDefaultTimeout(15000); page.on('pageerror', e => errors.push(e.message));
 
@@ -53,7 +54,7 @@ try {
     }
     assert.deepEqual(await counts(),before,'Invalid contact details cannot create bookings, receipts or submissions');
     const day=new Date(`${data.date}T12:00:00Z`);day.setUTCDate(day.getUTCDate()+index+1);const date=day.toISOString().slice(0,10);
-    const account=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'});await account.addInitScript(token=>{localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');},token);const screen=await account.newPage();screen.setDefaultTimeout(15000);screen.on('pageerror',error=>errors.push(error.message));
+    const account=await createRegressionContext(browser, {viewport:{width:1440,height:1000},reducedMotion:'reduce'});await account.addInitScript(token=>{localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');},token);const screen=await account.newPage();screen.setDefaultTimeout(15000);screen.on('pageerror',error=>errors.push(error.message));
     await screen.goto(`${ui}${role==='admin'?'/admin/court-rentals':'/badminton-fo/courts'}`);await screen.getByLabel('Operating day',{exact:true}).fill(date);await screen.waitForFunction(()=>document.querySelector('.court-timetable')?.getAttribute('aria-busy')==='false');
     await screen.getByRole('button',{name:`Court 1, ${date}, 6:00 AM — 7:00 AM, Available`,exact:true}).click();await screen.getByRole('button',{name:`Court 2, ${date}, 7:00 AM — 8:00 AM, Available`,exact:true}).click();await screen.getByRole('button',{name:/^Actions \(/}).click();await screen.getByRole('menuitem',{name:'Court Rental',exact:true}).click();
     const dialog=screen.getByRole('dialog',{name:'Record court rentals',exact:true}),name=dialog.getByLabel('Customer name',{exact:true}),phone=dialog.getByLabel('Customer phone number',{exact:true}),record=dialog.getByRole('button',{name:'Record rentals & payment',exact:true});

@@ -57,6 +57,7 @@ export async function correctBadmintonVisit(tx: Prisma.TransactionClient, id: st
   }
   const changed = await tx.badmintonCheckIn.update({ where: { id }, data: { status, sessionsUsed: used, note: notes ?? visit.note } });
   const { enrollment: _enrollment, ...previous } = visit;
+  void _enrollment; // Audit the check-in snapshot without embedding the mutable enrollment.
   await tx.attendanceModification.create({ data: { bookingId: `package:${id}`, actorId, reason, previous: JSON.stringify(previous), current: JSON.stringify(changed) } });
   return changed;
 }

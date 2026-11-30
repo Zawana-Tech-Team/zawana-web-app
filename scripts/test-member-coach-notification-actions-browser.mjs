@@ -43,12 +43,19 @@ try {
   try{
    const send=async(path,token,body)=>{const response=await fetch(`${api}${path}`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await response.json();assert.ok(response.ok,JSON.stringify(result));return result;};
    const until=async(predicate)=>{for(let attempt=0;attempt<120;attempt++){if(await predicate())return;await new Promise(resolve=>setTimeout(resolve,100));}throw new Error('Notification action did not settle');};
-   const open=async(token,path)=>{const account=await browser.newContext({viewport:{width:390,height:900},reducedMotion:'reduce'});await account.addInitScript(token=>{localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');},token);const p=await account.newPage();p.setDefaultTimeout(15000);p.on('pageerror',error=>errors.push(error.message));await p.goto(ui+path);await p.getByRole('region',{name:'Notification inbox',exact:true}).waitFor();return p;};
+   const open=async(token,path)=>{const account=await browser.newContext({viewport:{width:390,height:900},reducedMotion:'reduce'});await account.addInitScript(token=>{localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');},token);const p=await account.newPage();p.setDefaultTimeout(15000);p.on('pageerror',error=>errors.push(error.message));await p.goto(ui+path);await p.getByRole('region',{name:'Notification inbox',exact:true}).waitFor();const prompt=p.getByRole('button',{name:'Not now',exact:true});if(await prompt.count())await prompt.click();return p;};
    const create=async(time,courtIndex=3)=>send('/member/private-courses',data.memberToken,{courseId:data.courseId,courtId:data.courts[courtIndex].id,coachId:data.coachId,date:data.date,time}).then(result=>result.booking);
    const booking=await create('7:00 AM — 8:00 AM');
    assert.ok(booking.id);const initialReceipts=await db.transaction.findMany({orderBy:{id:'asc'}});
    const coach=await open(data.coachToken,'/coach/notifications');
    const notice=await db.notification.findFirstOrThrow({where:{entityId:booking.id,title:'New private course request'}});
+   await coach.goto(`${ui}/coach`);await coach.getByRole('link',{name:'Review requests',exact:true}).waitFor();
+   for(const width of [1440,768,390,320]){await coach.setViewportSize({width,height:900});assert.ok(await coach.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await coach.screenshot({path:join(artifacts,`coach-dashboard-${width}.png`),fullPage:true});}
+   await coach.goto(`${ui}/coach/schedule`);await coach.getByRole('heading',{name:'My calendar',exact:true}).waitFor();await coach.getByLabel('Calendar date',{exact:true}).fill(data.date);
+   for(const view of ['Day','Week','Month']){await coach.getByRole('group',{name:'Calendar view',exact:true}).getByRole('button',{name:view,exact:true}).click();assert.ok(await coach.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await coach.screenshot({path:join(artifacts,`coach-calendar-${view}-320.png`),fullPage:true});}
+   await coach.goto(`${ui}/coach/bookings?booking=${booking.id}`);await coach.locator('.coach-booking-row').waitFor();
+   for(const width of [1440,768,390,320]){await coach.setViewportSize({width,height:900});assert.ok(await coach.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await coach.screenshot({path:join(artifacts,`coach-bookings-${width}.png`),fullPage:true});}
+   await coach.goto(`${ui}/coach/notifications`);
    const row=coach.locator(`[data-notification-id="${notice.id}"]`);
    await row.getByRole('button',{name:'Accept request',exact:true}).waitFor();
    const other=await fetch(`${api}/notifications`,{headers:{Authorization:`Bearer ${data.otherCoachToken}`}});assert.equal((await other.json()).some(n=>n.id===notice.id),false);

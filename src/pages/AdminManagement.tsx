@@ -5,23 +5,8 @@ import { useDialog } from '../components/Interactions';
 import { motion, useReducedMotion, AnimatePresence } from 'framer-motion';
 import { motionTokens } from '../design/motion';
 import { Select } from '../components/Select';
-import { useEffect, useMemo, useState } from "react";
-import {
-  Plus,
-  X,
-  Pencil,
-  Trash2,
-  MapPinned,
-  CalendarDays,
-  UserRound,
-  ShieldCheck,
-  Wrench,
-  Clock3,
-  Sparkles,
-  Search,
-  Power,
-  MoreHorizontal
-} from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Plus, X, Pencil, Trash2, CalendarDays, UserRound, ShieldCheck, Wrench, Sparkles, Search, Power } from "lucide-react";
 import { Card, Page, Button, Badge, Toast, Pagination } from "../components/UI";
 import { get, post, patch, del } from "../api";
 import { ImageUpload, mediaImageSrc } from "../components/ImageUpload";
@@ -112,7 +97,6 @@ function FacilityManagement({ section, department = "Badminton" }: { section: Se
   const [rows, setRows] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
-  const [coaches, setCoaches] = useState<any[]>([]);
   const [coachAccounts, setCoachAccounts] = useState<any[]>([]);
   const [deleting, setDeleting] = useState<any>(null);
   const [query, setQuery] = useState("");
@@ -124,14 +108,14 @@ function FacilityManagement({ section, department = "Badminton" }: { section: Se
     setNotice(m);
     setTimeout(() => setNotice(""), 2500)
   };
-  const load = () => get<any[]>(`/${section}`).then(rows => setRows(section === "coaches" ? rows.filter(row => row.department === department) : rows));
+  const load = useCallback(() => get<any[]>(`/${section}`).then(rows => setRows(section === "coaches" ? rows.filter(row => row.department === department) : rows)), [section, department]);
   useEffect(() => {
     setPage(1);
     setOpen(false);
     setEditing(null);
     setQuery("");
     load()
-  }, [section, department]);
+  }, [load]);
   useEffect(() => {
     if (section === 'coaches')
       get<any[]>('/users')
@@ -185,11 +169,10 @@ function FacilityManagement({ section, department = "Badminton" }: { section: Se
                 .filter(Boolean)
             }
           : { ...form, department };
-      let saved: any;
       if (editing) {
-        saved = await patch(`/${section}/${editing.id}`, payload);
+        await patch(`/${section}/${editing.id}`, payload);
       } else {
-        saved = await post(`/${section}`, payload);
+        await post(`/${section}`, payload);
       }
       notify(`${titleFor(section)} ${editing ? 'updated' : 'created'} successfully.`);
       await load();
@@ -221,7 +204,6 @@ function FacilityManagement({ section, department = "Badminton" }: { section: Se
   const visibleRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const title = section === "courts" ? "Courts" : `${department} Coaches`;
   const titleFor = (s: Section) =>s === "courts" ? "Court" : "Coach";
-  const icon = section === "courts" ? <MapPinned /> : <UserRound />;
 
   return <Page
     title={`${title} management`}

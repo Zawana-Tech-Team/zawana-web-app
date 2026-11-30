@@ -1,3 +1,5 @@
+import { showHolidayMonth } from './helpers/holiday-calendar.mjs';
+import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
@@ -33,7 +35,7 @@ try {
   await Promise.all([ready(`${api}/health`), ready(ui)]);
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
+  const context = await createRegressionContext(browser, { viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
   await context.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: data.token, origin: ui });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
 
@@ -65,14 +67,14 @@ try {
     const manager=page.getByRole('region',{name:'Holiday Management',exact:true});
     await manager.getByLabel('Holiday name',{exact:true}).fill('Foundation training break');
     await manager.getByLabel('Foundation Academy',{exact:true}).check();
-    await manager.getByRole('button',{name:`Holiday date ${data.date}`,exact:true}).click();
+    await showHolidayMonth(manager,data.date);await manager.getByRole('button',{name:`Holiday date ${data.date}`,exact:true}).click();
     await manager.getByRole('button',{name:'Override as Holiday',exact:true}).click();dialog=page.getByRole('dialog',{name:'Confirm holiday overrides',exact:true});
     await dialog.getByText('Foundation training · Court 7 · 08:00–09:00',{exact:true}).waitFor();assert.doesNotMatch(await dialog.innerText(),/Social training/);
     await dialog.getByRole('button',{name:'Confirm holiday overrides',exact:true}).click();await dialog.waitFor({state:'hidden'});
     assert.deepEqual((await db.courtDateOverride.findUniqueOrThrow({where:{date:data.date}})).categoryCodes,['FOUNDATION']);
     const movedDate=new Date(`${data.date}T12:00:00Z`);movedDate.setUTCDate(movedDate.getUTCDate()+7);const targetDate=movedDate.toISOString().slice(0,10);
     await manager.getByRole('button',{name:'Edit holiday',exact:true}).click();
-    await manager.getByRole('button',{name:`Holiday date ${data.date} configured`,exact:true}).click();if(targetDate.slice(0,7)!==data.date.slice(0,7))await manager.getByRole('button',{name:'Next holiday month',exact:true}).click();await manager.getByRole('button',{name:`Holiday date ${targetDate}`,exact:true}).click();
+    await showHolidayMonth(manager,data.date);await manager.getByRole('button',{name:`Holiday date ${data.date} configured`,exact:true}).click();if(targetDate.slice(0,7)!==data.date.slice(0,7))await manager.getByRole('button',{name:'Next holiday month',exact:true}).click();await manager.getByRole('button',{name:`Holiday date ${targetDate}`,exact:true}).click();
     await manager.getByRole('button',{name:'Override as Holiday',exact:true}).click();
     dialog=page.getByRole('dialog',{name:'Confirm holiday overrides',exact:true});
     await dialog.getByRole('region',{name:'Dates being restored',exact:true}).getByText(`${data.date} · Weekly classes will return.`,{exact:true}).waitFor();
@@ -82,7 +84,7 @@ try {
     await manager.getByRole('button',{name:'Remove holiday',exact:true}).click();dialog=page.getByRole('dialog',{name:'Remove holiday',exact:true});await dialog.getByRole('button',{name:'Confirm holiday removal',exact:true}).click();await dialog.waitFor({state:'hidden'});
     await page.goto(`${ui}/admin/badminton-categories`);await page.locator('.category-management-grid>li').filter({has:page.getByRole('heading',{name:'Foundation Academy',exact:true})}).getByRole('button',{name:'Archive',exact:true}).click();await page.getByRole('dialog',{name:'Archive category?',exact:true}).getByRole('button',{name:'Archive category',exact:true}).click();await verify();await page.getByRole('dialog',{name:'Archive category?',exact:true}).waitFor({state:'hidden'});
     const sent=await context.request.post(`${api}/rescheduling/requests`,{headers:{Authorization:`Bearer ${data.token}`},data:{bookingId:data.bookingId,reason:'MAINTENANCE'}});assert.equal(sent.status(),201);const pendingRequest=await sent.json();
-    const memberContext=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'});await memberContext.addInitScript(token=>{localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');},data.memberToken);
+    const memberContext=await createRegressionContext(browser, {viewport:{width:1440,height:1000},reducedMotion:'reduce'});await memberContext.addInitScript(token=>{localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');},data.memberToken);
     const catalog=await memberContext.request.get(`${api}/packages/badminton`,{headers:{Authorization:`Bearer ${data.memberToken}`}});assert.equal(catalog.status(),200);assert.equal((await catalog.json()).some(p=>p.id===pkg.id),false);
     const memberPage=await memberContext.newPage();memberPage.on('pageerror',e=>errors.push(e.message));await memberPage.goto(`${ui}/member`);
     await memberPage.getByRole('region',{name:'Active packages',exact:true}).getByText(pkg.title,{exact:true}).first().waitFor();
@@ -95,7 +97,7 @@ try {
     await memberPage.getByRole('link',{name:'Packages & check-in',exact:true}).click();await memberPage.waitForURL('**/membership');await memberPage.goBack();
     for(const [width,height] of [[1440,1000],[768,1024],[390,844],[320,740]]){await memberPage.setViewportSize({width,height});assert.ok(await memberPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await memberPage.screenshot({path:join(artifacts,`member-dashboard-${width}.png`),fullPage:true});}
     assert.equal((await db.badmintonEnrollment.findUniqueOrThrow({where:{id:enrollment.id}})).sessionsRemaining,7);
-    const foContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});await foContext.addInitScript(token=>{localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');},data.foToken);
+    const foContext=await createRegressionContext(browser, {viewport:{width:390,height:844},reducedMotion:'reduce'});await foContext.addInitScript(token=>{localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');},data.foToken);
     const foPage=await foContext.newPage();foPage.on('pageerror',e=>errors.push(e.message));await foPage.goto(`${ui}/badminton-fo/packages`);
     await foPage.getByRole('heading',{name:'Packages',exact:true}).waitFor();
     assert.equal(await foPage.getByRole('region',{name:'Package member directory',exact:true}).count(),0);
