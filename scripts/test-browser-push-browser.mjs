@@ -66,26 +66,28 @@ try {
    const sub=await db.browserPushSubscription.findUniqueOrThrow({where:{endpoint:device.endpoint}}),recipient=await db.user.findUniqueOrThrow({where:{email:({admin:'desk@example.test',badminton_fo:'cashier@example.test',member:'member@example.test',coach:'coach@example.test'})[pushRole]}});assert.equal(sub.userId,recipient.id);assert.equal(sub.sound,true);
    assert.ok(registrations.get(`${ui}/`),'The actual notification service worker is registered');
    const worker=context.serviceWorkers().find(worker=>worker.url().endsWith('/zawana-notifications-sw.js'));assert.ok(worker);
-   await worker.evaluate(()=>{self.qaShown=[];const original=self.registration.showNotification.bind(self.registration);self.registration.showNotification=async(title,options)=>{await original(title,options);self.qaShown.push({title,...options});};});
+   // Chrome may suspend/restart a worker between injected push events. Observe the
+   // browser-owned notification store instead of a volatile worker-global spy.
+   const notices=()=>worker.evaluate(async()=> (await self.registration.getNotifications()).map(n=>({title:n.title,tag:n.tag,silent:n.silent,data:n.data})));
    const push=async payload=>cdp.send('ServiceWorker.deliverPushMessage',{origin:ui,registrationId:registrations.get(`${ui}/`),data:JSON.stringify(payload)});
    const payload={id:'chrome-qa-1',userId:recipient.id,title:'Booking response received',body:'Refund review is required.',url:notificationPath,sound:true};
    await push(payload);await page.waitForFunction(()=>true);
-   const shown=async id=>{for(let n=0;n<100;n++){const notices=await worker.evaluate(()=>self.qaShown);const notice=notices.find(n=>n.tag===`zawana:${id}`);if(notice)return notice;await page.waitForTimeout(50);}throw new Error(`Chrome did not accept notification ${id}`);};
+   const shown=async id=>{for(let n=0;n<100;n++){const current=await notices();const notice=current.find(n=>n.tag===`zawana:${id}`);if(notice)return notice;await page.waitForTimeout(50);}throw new Error(`Chrome did not accept notification ${id}`);};
    const first=await shown(payload.id);assert.equal(first.title,payload.title);assert.equal(first.silent,false);assert.equal(first.data.url,`${ui}${notificationPath}`);
-   await push(payload);await page.waitForTimeout(200);assert.equal((await worker.evaluate(()=>self.qaShown)).filter(n=>n.tag==='zawana:chrome-qa-1').length,1);
+   await push(payload);await page.waitForTimeout(200);assert.equal((await notices()).filter(n=>n.tag==='zawana:chrome-qa-1').length,1);
    const soundResponse=page.waitForResponse(r=>r.url().endsWith('/notifications/push/subscription')&&r.request().method()==='POST');await panel.getByRole('button',{name:'Turn sound off',exact:true}).click();await soundResponse;assert.equal((await db.browserPushSubscription.findUniqueOrThrow({where:{id:sub.id}})).sound,false);
    await push({...payload,id:'chrome-qa-muted',sound:false,url:'https://outside.example/unsafe'});const muted=await shown('chrome-qa-muted');assert.equal(muted.silent,true);assert.equal(muted.data.url,`${ui}/notifications`);
-   await push({...payload,id:'wrong-account',userId:'another-user'});await page.waitForTimeout(200);assert.equal((await worker.evaluate(()=>self.qaShown)).some(n=>n.tag==='zawana:wrong-account'),false);
+   await push({...payload,id:'wrong-account',userId:'another-user'});await page.waitForTimeout(200);assert.equal((await notices()).some(n=>n.tag==='zawana:wrong-account'),false);
    for(const width of [1440,768,390,320]){await page.setViewportSize({width,height:900});await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth+1);await page.screenshot({path:join(artifacts,`browser-alert-settings-${width}.png`)});}
    await panel.getByRole('button',{name:'Disable browser alerts',exact:true}).click();await panel.getByRole('button',{name:'Enable browser alerts',exact:true}).waitFor();assert.equal((await db.browserPushSubscription.findUniqueOrThrow({where:{id:sub.id}})).enabled,false);
-   await push({...payload,id:'after-disable'});await page.waitForTimeout(200);assert.equal((await worker.evaluate(()=>self.qaShown)).some(n=>n.tag==='zawana:after-disable'),false);
+   await push({...payload,id:'after-disable'});await page.waitForTimeout(200);assert.equal((await notices()).some(n=>n.tag==='zawana:after-disable'),false);
    await page.evaluate(()=>{window.qaOriginalPermission=Notification.requestPermission;Notification.requestPermission=async()=> 'denied';});
    await panel.getByRole('button',{name:'Enable browser alerts',exact:true}).click();await panel.getByRole('status').filter({hasText:'Browser alerts are blocked'}).waitFor();assert.equal((await db.browserPushSubscription.findUniqueOrThrow({where:{id:sub.id}})).enabled,false);
    await page.evaluate(()=>{Notification.requestPermission=window.qaOriginalPermission;});
    await panel.getByRole('button',{name:'Enable browser alerts',exact:true}).click();await panel.getByRole('button',{name:'Disable browser alerts',exact:true}).waitFor();
    await page.route('**/api/notifications/push/subscription',route=>route.request().method()==='DELETE'?route.fulfill({status:503,json:{message:'Offline'}}):route.continue());
    await panel.getByRole('button',{name:'Disable browser alerts',exact:true}).click();await panel.getByRole('button',{name:'Enable browser alerts',exact:true}).waitFor();await panel.getByRole('status').filter({hasText:'disabled on this device'}).waitFor();
-   await push({...payload,id:'after-offline-disable'});await page.waitForTimeout(200);assert.equal((await worker.evaluate(()=>self.qaShown)).some(n=>n.tag==='zawana:after-offline-disable'),false);
+   await push({...payload,id:'after-offline-disable'});await page.waitForTimeout(200);assert.equal((await notices()).some(n=>n.tag==='zawana:after-offline-disable'),false);
    await page.unroute('**/api/notifications/push/subscription');await panel.getByRole('button',{name:'Enable browser alerts',exact:true}).click();await panel.getByRole('button',{name:'Disable browser alerts',exact:true}).waitFor();await page.keyboard.press('Escape');await page.setViewportSize({width:1440,height:1000});await page.getByRole('button',{name:'Sign out',exact:true}).click();
    await page.waitForURL(/\/login/);assert.equal((await db.browserPushSubscription.findUniqueOrThrow({where:{id:sub.id}})).enabled,false);assert.deepEqual(errors,[]);
    console.log(JSON.stringify({ok:true,role:pushRole,checks:['user-gesture notification permission and authenticated subscription','actual Chrome service worker and native notification rendering via DevTools push injection','sound/mute, duplicate suppression, and safe same-origin links','wrong-account and disabled-device suppression','logout revocation and 1440/768/390/320 settings'],transport:'Browser push injection and backend transport tests are isolated; no external push messages sent.',artifacts}));

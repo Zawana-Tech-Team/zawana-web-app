@@ -164,3 +164,9 @@ The earlier hosted CI failure is still the latest inspected remote result. These
 - Browser notification tests use isolated fixtures and controlled browser/service-worker delivery; they do not prove delivery through a live external push provider on every operating system.
 - No mobile application build is certified, because this repository contains the web/API application.
 - No live production load test, real payment-provider settlement, or manual production role walkthrough is claimed.
+
+## Hosted CI follow-up — 1 December 2026
+
+The supplied hosted browser log passed 55 of 60 variants. Failures were the private-course request retry test and all four Chrome push roles. The push assertions now inspect Chrome's actual `ServiceWorkerRegistration.getNotifications()` store instead of an injected worker-global spy, which is not durable across worker restarts. The request-error test still asserts its Retry control and nonempty error state, then recovers through the stable explicit Refresh control after removing the failure route; polling can remove the transient Retry control before a subsequent click. Financial and permission assertions remain intact.
+
+All five affected variants pass locally on Node 22 after these corrections. These targeted results do not certify the subsequent hosted Linux execution; its new run must confirm the fix.
