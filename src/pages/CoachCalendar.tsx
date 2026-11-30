@@ -122,13 +122,12 @@ export function CoachCalendar() {
   const calendarDay = (day: Date) => {
     const ds = key(day),
       e = events.filter((x: any) => x.date === ds);
-    return <button
+    return <div key={ds} className="min-h-24 min-w-0 border-b border-r p-1"><button
       onClick={() => {
         setDate(day);
         if (view === 'month') setView('day')
       }}
-      key={ds}
-      className="min-h-24 border-b border-r p-2 text-left hover:bg-zawana-accent/5"
+      className="w-full min-w-0 p-1 text-left hover:bg-zawana-accent/5"
     >
       <span
         className={`text-sm font-bold ${ds === key(new Date()) ? 'rounded-full bg-zawana-950 px-2 py-1 text-white' : ''}`}
@@ -143,7 +142,7 @@ export function CoachCalendar() {
           {x.time.split('—')[0]} {x.title}
         </span>
       )}
-    </button>
+    </button><div className="coach-month-actions">{e.map((event:any)=><ActionRequiredIndicator key={event.id} bookingId={event.id} compact/>)}</div></div>
   };
   return <Page title="Coach schedule" eyebrow="Assigned sessions">
     {error &&

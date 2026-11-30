@@ -89,6 +89,7 @@ export type NotificationType =
   | 'system';
 
 export type Notification = {
+  actionAvailable?: boolean;
   id: string;
   title: string;
   body: string;

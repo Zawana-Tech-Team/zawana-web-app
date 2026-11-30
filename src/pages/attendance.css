@@ -164,16 +164,7 @@
 .attendance-toolbar-actions { display: flex; align-items: center; gap: 10px; }
 .attendance-filter { min-width: 150px; }
 .attendance-filter select { margin: 0; width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 9px; color: #506747; font-size: 11px; }
-.attendance-filter-toggle { min-height: 44px; color: #536d46; font-size: 11px; border-radius: 9px; }
-.attendance-filter-toggle[aria-expanded="true"] { border-color: #cad9bf; background: #f5f9f0; }
-.attendance-filter-count { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #e8efdf; color: #536b44; font-size: 9px; }
-.attendance-extra-filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; padding: 20px; margin: -4px 0 22px; border: 1px solid #e1e7dc; border-radius: 12px; background: #fafbf8; }
-.attendance-extra-filters[hidden] { display: none; }
-.attendance-extra-filters label { display: flex; flex-direction: column; min-width: 0; gap: 7px; color: #64745b; font-size: 10px; }
-.attendance-extra-filters select, .attendance-extra-filters input { width: 100%; min-width: 0; min-height: 42px; margin: 0; padding: 10px; border: 1px solid #e1e7d8; border-radius: 8px; background: #fff; color: #425d3c; font-size: 11px; }
-.attendance-extra-filters-footer { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #6a795f; font-size: 10px; }
 .attendance-clear-filters { color: #587149; font-size: 11px; text-decoration: underline; text-underline-offset: 4px; }
-@media (max-width: 1100px) { .attendance-extra-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 1023px) {
   .attendance-list-desktop { display: none; }
   .attendance-list-mobile { display: block; padding: 0 22px; border-top: 1px solid #e8ece3; }
@@ -205,9 +196,6 @@
   .attendance-search { width: 100%; }
   .attendance-toolbar-actions { justify-content: space-between; }
   .attendance-filter { flex: 1; min-width: 0; }
-  .attendance-filter-toggle { min-width: 95px; }
-  .attendance-extra-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px; gap: 14px; }
-  .attendance-extra-filters label:first-child { grid-column: 1 / -1; }
   .attendance-list-card .attendance-list-member { max-width: 160px; }
   .attendance-list-card .attendance-list-contact { max-width: 190px; }
 }

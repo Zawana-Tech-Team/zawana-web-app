@@ -1,7 +1,7 @@
 import { Bell, CalendarDays, CircleAlert, CreditCard, Package, ScanLine } from 'lucide-react';
 import './staff-notifications.css';
 
-export type InboxNotice = { id: string; title: string; body: string; createdAt: string; type?: string; entityType?: string; read: boolean; link?: string; actionLabel?: string; imageUrl?: string; activeInInbox?: boolean; expiresAt?: string };
+export type InboxNotice = { id: string; title: string; body: string; createdAt: string; type?: string; entityType?: string; entityId?: string; read: boolean; link?: string; actionLabel?: string; imageUrl?: string; actionAvailable?: boolean; activeInInbox?: boolean; expiresAt?: string };
 export function notificationCategory(notice: { type?: string; entityType?: string }) {
   const type = notice.type?.toLowerCase() || '';
   return ['booking', 'reschedule', 'appointment'].includes(type) ? 'Bookings'

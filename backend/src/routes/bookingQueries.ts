@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Express, Request, RequestHandler, Response } from "express";
-import type { PrismaClient, Role } from "@prisma/client";
+import { BookingStatus, type PrismaClient, type Role } from "@prisma/client";
 import { addDateKeyDays, isDateKey } from "../utils/dateKeys.js";
 import { paginationMetadata, readPagination } from "../utils/pagination.js";
 
@@ -101,7 +101,7 @@ export function registerBookingQueryRoutes({
           return res.status(400).json({ message: "Choose a valid booking status." });
         const normalized = value.toLowerCase();
         filters.status = ["pending", "confirmed", "completed", "cancelled"].includes(normalized)
-          ? { in: [...new Set([normalized, normalized.toUpperCase()])] }
+          ? { in: Object.values(BookingStatus).filter(status => status.toLowerCase() === normalized) }
           : value.toUpperCase();
       }
       if (req.query.paymentStatus) filters.paymentStatus = String(req.query.paymentStatus);

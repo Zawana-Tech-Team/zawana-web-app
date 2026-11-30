@@ -129,6 +129,7 @@ enum TransactionBusiness {
 }
 
 model User {
+  browserPushSubscriptions BrowserPushSubscription[]
   processedBookingRefunds BookingRefund[] @relation("RefundEmployee")
   customerBookingRefunds BookingRefund[] @relation("RefundCustomer")
   categoryQrRedemptions BadmintonQrRedemption[]
@@ -575,6 +576,7 @@ model Student {
 }
 
 model Notification {
+  browserPushDeliveries BrowserPushDelivery[]
   dedupeKey String? @unique
   recipientReads NotificationRead[]
   id        String   @id @default(cuid())
@@ -1269,4 +1271,36 @@ model BookingRefund {
 // Serializes catalogue name checks across administrators without changing historical display names.
 model CategoryMutationLock {
   id Int @id
+}
+
+model BrowserPushSubscription {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  endpoint String @unique
+  p256dh String
+  auth String
+  sound Boolean @default(true)
+  enabled Boolean @default(true)
+  enabledAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deliveries BrowserPushDelivery[]
+  @@index([userId, enabled])
+}
+model BrowserPushDelivery {
+  id String @id @default(cuid())
+  subscriptionId String
+  subscription BrowserPushSubscription @relation(fields:[subscriptionId], references:[id], onDelete:Cascade)
+  notificationId String
+  notification Notification @relation(fields:[notificationId], references:[id], onDelete:Cascade)
+  userId String
+  status String @default("PENDING")
+  attempts Int @default(0)
+  availableAt DateTime @default(now())
+  leaseUntil DateTime?
+  createdAt DateTime @default(now())
+  deliveredAt DateTime?
+  @@unique([subscriptionId, notificationId])
+  @@index([status, availableAt])
 }

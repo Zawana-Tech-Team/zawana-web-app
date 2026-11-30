@@ -391,7 +391,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
     return Array.from({length:Math.ceil(duration/60)},(_,i)=>holiday?.active?Number(holiday.price):Number(court.price)+(start+i*60>=900?5000:0)).reduce((sum,value)=>sum+value,0);
   };
   const toggle = (court: any, time: string, price: number) => {
-    if (bookingHasStarted(date, time)) return;
+    if (bookingHasStarted(date, time)||loadingMonth||!!error||stateFor(court,time)!=='Available') return;
     const candidate = {
       date,
       courtId: court.id,
@@ -507,6 +507,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
       ),
     [monthData, date, now.date, now.minute],
   );
+  const preferredOpenCount=(court:any)=>(slotsByCourt.get(court.id)||[]).filter(slot=>slot.state==='Available'&&(!preferredTimes.length||preferredTimes.includes(slot.time))).length;
   const hasElapsedSelection = selected.some((pick) =>
     hasPassed(pick.date, pick.time),
   );
@@ -910,9 +911,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
                           <div className="grid gap-3 sm:grid-cols-2">
                             {floor.courts
                               .sort((a: any, b: any) =>
-                                a.name.localeCompare(b.name, undefined, {
-                                  numeric: true,
-                                }),
+                                (preferredTimes.length?Number(preferredOpenCount(b)>0)-Number(preferredOpenCount(a)>0):0)||a.name.localeCompare(b.name, undefined, {numeric:true}),
                               )
                               .map((court: any) => {
                                 const slots = slotsByCourt.get(court.id) || [];
@@ -924,7 +923,9 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
                                       preferredTimes.includes(slot.time),
                                     )
                                   : slots;
-                                const expanded = openCourt === court.id;
+                                const matchingOpen=visibleSlots.filter(slot=>slot.state==='Available').length;
+                                const unavailable=loadingMonth||!!error||matchingOpen===0;
+                                const expanded = openCourt === court.id&&!unavailable;
                                 const count = selected.filter(
                                   (p) =>
                                     p.date === date && p.courtId === court.id,
@@ -932,10 +933,12 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
                                 return (
                                   <Card
                                     key={court.id}
-                                    className={`overflow-hidden p-0 ${expanded ? "sm:col-span-2" : ""} ${floor.color === "green" ? "!border-emerald-200/70" : floor.color === "red" ? "!border-rose-200/70" : ""}`}
+                                    className={`overflow-hidden p-0 ${expanded ? "sm:col-span-2" : ""} ${unavailable ? "court-choice--unavailable" : floor.color === "green" ? "!border-emerald-200/70" : floor.color === "red" ? "!border-rose-200/70" : ""}`}
                                   >
                                     <button
                                       type="button"
+                                      disabled={unavailable}
+                                      data-preferred-available={!unavailable}
                                       aria-expanded={expanded}
                                       aria-controls={`court-times-${court.id}`}
                                       onClick={() =>
@@ -957,11 +960,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
                                         </span>
                                         <span className="mt-1 block text-xs text-zawana-500">
                                           {courtFloor(court)} ·{" "}
-                                          {open
-                                            ? `${open} times available`
-                                            : court.status === "available"
-                                              ? "Fully booked"
-                                              : "Unavailable"}
+                                          {loadingMonth?'Checking availability…':preferredTimes.length?(matchingOpen?`${matchingOpen} preferred ${matchingOpen===1?'time':'times'} available`:'Unavailable at preferred times'):open?`${open} times available`:court.status==='available'?'Fully booked':'Unavailable'}
                                         </span>
                                       </span>
                                       <span className="hidden text-xs font-medium text-zawana-500 xl:block">

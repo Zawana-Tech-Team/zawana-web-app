@@ -1,3 +1,5 @@
+import { createBrowserPushRouter } from './routes/browserPush.js';
+import { startBrowserPushWorker } from './services/browserPush.js';
 import { createBadmintonCheckInRosterRouter } from './routes/badmintonCheckInRoster.js';
 import { deactivateBadmintonEnrollments, quoteBadmintonRenewal, renewBadmintonPackage, memberRenewalInput } from './services/badmintonRenewals.js';
 import { createAdminDashboardRouter } from './routes/adminDashboard.js';
@@ -136,6 +138,7 @@ app.use("/api", gymTrainingRoutes);
 app.use("/api", createPublicStoriesRoutes(prisma));
 app.use("/api", createGymManagementRoutes(prisma));
 app.use("/api/payments", createManualPaymentRouter(prisma));
+app.use("/api/notifications/push",createBrowserPushRouter(prisma));
 app.use("/api/notifications", createNotificationRouter());
 app.use("/api", createCourtBookingRoutes(prisma, expirePrivateCourseReservations));
 
@@ -4554,6 +4557,7 @@ prepareLegacySqlite
     await expirePrivateCourseReservations();
     app.listen(PORT, () => {
       console.log(`Zawana API running on http://localhost:${PORT}`);
+      if(process.env.NODE_ENV!=='test' || process.env.PUSH_WORKER_ENABLED==='true')startBrowserPushWorker(prisma);
       const expirySweep = setInterval(
         () =>
           void expirePrivateCourseReservations().catch(error =>

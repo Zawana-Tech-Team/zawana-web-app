@@ -47,7 +47,7 @@ try {
   await foPage.getByLabel('Operating day', { exact: true }).fill(data.date);
   const rentals = () => desk.getByRole('button', { name: /Remote Sync Guest/ });
   assert.equal(await rentals().count(), 0);
-  const response = await foContext.request.post(`${api}/staff/court-desk/rentals`, { headers: { Authorization: `Bearer ${data.foToken}` }, data: { courtId: data.courts[2].id, date: data.date, time: '9:00 AM — 10:00 AM', customer: 'Remote Sync Guest', expectedPrice: 20000, requestKey: randomUUID(), payment: { method: 'CASH' } } });
+  const response = await foContext.request.post(`${api}/staff/court-desk/rentals`, { headers: { Authorization: `Bearer ${data.foToken}` }, data: { courtId: data.courts[2].id, date: data.date, time: '9:00 AM — 10:00 AM', customer: 'Remote Sync Guest', customerPhone: '09912345678', expectedPrice: 20000, requestKey: randomUUID(), payment: { method: 'CASH' } } });
   assert.equal(response.status(), 201, await response.text());
   const created = await response.json();
   await rentals().waitFor({ timeout: 20000 });

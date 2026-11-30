@@ -41,6 +41,14 @@ jobs:
       - run: node scripts/test-admin-refund-ui-browser.mjs
       - run: node scripts/test-admin-request-tabs-browser.mjs
       - run: node scripts/test-badminton-fo-court-parity-browser.mjs
+      - run: node scripts/test-operational-actions-browser.mjs
+      - run: node scripts/test-browser-push-browser.mjs
+      - run: node scripts/test-browser-push-browser.mjs --role=member
+      - run: node scripts/test-browser-push-browser.mjs --role=coach
+      - run: node scripts/test-badminton-notifications-browser.mjs
+      - run: node scripts/test-member-coach-notification-actions-browser.mjs
+      - run: node scripts/test-persistent-inbox-finance-browser.mjs
+      - run: node scripts/test-required-rental-phone-browser.mjs
       - run: node scripts/test-staff-booking-history-browser.mjs
       - run: node scripts/test-staff-requests-browser.mjs
       - run: node scripts/test-court-package-browser.mjs

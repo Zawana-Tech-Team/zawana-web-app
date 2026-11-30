@@ -12,15 +12,15 @@ import { BookingStatusBadge } from '../BookingStatusBadge';
 import './coach-workspace.css';
 
 type Session={id:string;title:string;date:string;time:string;status:string;user?:{name:string};court?:{name:string};location:string};
-type Data={sessions:Session[];pending:number;proposals:number};
+type Data={sessions:Session[]};
 export function CoachWorkspace(){
  const { counts, items } = useOperationalActions();
  const revision=useBookingRevision(),date=bookingClock().date;
  const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  useEffect(()=>{
   let live=true;
-  void Promise.all([get<{bookings:Session[]}>(`/coach/calendar?start=${date}&end=${shiftDateKey(date,7)}`),Promise.resolve(null),Promise.resolve(null)]).then(([calendar])=>{
-   if(live){setData({sessions:[...calendar.bookings].sort((a,b)=>a.date.localeCompare(b.date)||bookingStart(a.time)-bookingStart(b.time)),pending:0,proposals:0});setError('');}
+  void get<{bookings:Session[]}>(`/coach/calendar?start=${date}&end=${shiftDateKey(date,7)}`).then(calendar=>{
+   if(live){setData({sessions:[...calendar.bookings].sort((a,b)=>a.date.localeCompare(b.date)||bookingStart(a.time)-bookingStart(b.time))});setError('');}
   }).catch(()=>{if(live)setError('Your schedule could not refresh. Check your connection and retry.');});
   return()=>{live=false;};
  },[revision,date,retry]);

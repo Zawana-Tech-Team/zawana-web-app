@@ -1,3 +1,6 @@
+import { useBookingRequestCount } from '../hooks/useBookingRequestCount';
+import { usePersistentNotificationFeed } from '../hooks/usePersistentNotificationFeed';
+import { markNotificationsRead } from '../services/notificationInbox';
 import { useOperationalActions } from '../context/OperationalActionsContext';
 import { ActionRequiredIndicator, PendingActionCounter } from '../components/operational-actions/OperationalActionUI';
 import { BadmintonCheckInWorkspace } from '../components/badminton/BadmintonCheckInWorkspace';
@@ -26,7 +29,7 @@ import { PrivateRescheduleInbox } from '../components/PrivateRescheduling';
 import { DeskMoveDialog, type MoveSource } from '../components/court-desk/DeskMoveDialog';
 import { DeskBatchBookingDialog, deskSelectionKey, type DeskSelection } from '../components/court-desk/DeskBatchBookingDialog';
 import BadmintonTransactions from '../components/badminton/BadmintonTransactions';
-import { StaffNotificationInbox } from '../components/StaffNotificationInbox';
+import { NotificationInbox } from '../components/NotificationInbox';
 import { usePaymentRevision } from '../hooks/usePaymentRevision';
 import { startPayment } from '../services/paymentFlow';
 import { BadmintonCategorySettings, categoryLabel } from '../components/BadmintonCategoryField';
@@ -433,7 +436,7 @@ export default function OperationsPage({ role }: { role: UserRole }) {
 
   if (view === 'notifications')
     return <Page title={title} eyebrow={role.replace('_', ' ')} showTrail={!['admin','badminton_fo'].includes(role)}>
-      {['admin','badminton_fo'].includes(role) ? <StaffNotificationInbox /> : <NotificationCenter role={role} />}
+      {['admin','badminton_fo','coach'].includes(role) ? <NotificationInbox /> : <NotificationCenter role={role} />}
     </Page>;
 
   if ((isAdmin || role === 'owner') && view === 'dashboard')
@@ -1644,6 +1647,7 @@ function StaffBookingWorkspace({ notify, withAvailability=false, hideNavigation=
 }) {
   const { user } = useAuth();
   const { counts } = useOperationalActions();
+  const requestCount=useBookingRequestCount();
   const [params, setParams] = useSearchParams();
   const requestedView = staffBookingView(params, withAvailability ? 'availability' : 'bookings');
   const active = !withAvailability && requestedView === 'availability' ? 'bookings' : requestedView;
@@ -1657,7 +1661,7 @@ function StaffBookingWorkspace({ notify, withAvailability=false, hideNavigation=
   return <div className={`staff-booking-workspace ${user&&['admin','badminton_fo'].includes(user.role)?'staff-booking-workspace--admin':''}`}>
     {!hideNavigation && <div className="staff-booking-workspace__tabs"><SegmentedControl label={withAvailability ? 'Court rental view' : 'Booking activity'} value={active} onChange={selectView} options={[
       ...(withAvailability ? [{ value: 'availability' as const, label: 'Availability & times' }] : []),
-      { value: 'bookings', label: <>Booking history<PendingActionCounter count={counts.total} label="Booking history"/></> }, { value: 'requests', label: <>Requests<PendingActionCounter count={counts.requests} label="Requests"/></> }, { value: 'refunds', label: <>Refund requests<PendingActionCounter count={counts.refunds} label="Refund requests"/></> },
+      { value: 'bookings', label: <>Booking history<PendingActionCounter count={counts.total} label="Booking history"/></> }, { value: 'requests', label: <>Requests<PendingActionCounter count={requestCount} label="Requests"/></> }, { value: 'refunds', label: <>Refund requests<PendingActionCounter count={counts.refunds} label="Refund requests"/></> },
     ]}/></div>}
     {active === 'availability' && <CourtDesk notify={notify} onHolidayChange={onHolidayChange}/>}
     {active === 'bookings' && <BookingQueue notify={notify}/>}
@@ -5406,29 +5410,11 @@ function ProfileCard({ name, role }: { name: string; role: string }) {
 }
 
 function NotificationCenter({ role }: { role: UserRole }) {
-  const [items, setItems] = useState<any[]>([]),
-    [error, setError] = useState(''),
-    [loading, setLoading] = useState(true),
-    [busy, setBusy] = useState('');
-
-  const load = () =>
-    get<any[]>('/notifications')
-      .then(setItems)
-      .catch((e: any) => setError(e.message || 'Could not load notifications.'))
-      .finally(() => setLoading(false));
-
-  useEffect(() => {
-    void load()
-  }, []);
-
-  const markRead = async (id: string) => {
-    try {
-      await patch(`/notifications/${id}/read`, {});
-      setItems(rows => rows.filter(item => item.id !== id))
-    } catch (e: any) {
-      setError(e.message || 'Could not update notification.')
-    }
-  };
+  const [page,setPage]=useState(1),[busy,setBusy]=useState(''),[actionError,setError]=useState(''),[acted,setActed]=useState<string[]>([]);
+  const feed=usePersistentNotificationFeed({page,onPage:setPage});
+  const items=feed.data.map(item=>acted.includes(item.id)?{...item,read:true,actionAvailable:false}:item);
+  const error=actionError||feed.error,loading=feed.loading&&!items.length;
+  const load=feed.refresh,markRead=feed.markRead;
 
   const decide = async (item: any, decision: 'accept' | 'decline') => {
     if (!item.entityId || busy) return;
@@ -5436,8 +5422,8 @@ function NotificationCenter({ role }: { role: UserRole }) {
     setError('');
     try {
       const result = await post<{ paymentStatus: string }>(`/coach/private-courses/${item.entityId}/decision`, { decision });
-      await patch(`/notifications/${item.id}/read`, {});
-      setItems(rows => rows.filter(n => n.id !== item.id));
+      await markNotificationsRead([item.id]).catch(()=>{});
+      setActed(ids=>[...ids,item.id]);void load();
       window.dispatchEvent(
         new CustomEvent('zawana-toast', {
           detail:
@@ -5473,8 +5459,8 @@ function NotificationCenter({ role }: { role: UserRole }) {
     setError('');
     try {
       await post(`/member/private-courses/${item.entityId}/cancel`, {});
-      await patch(`/notifications/${item.id}/read`, {}).catch(() => {});
-      setItems(rows => rows.filter(n => n.id !== item.id));
+      await markNotificationsRead([item.id]).catch(()=>{});
+      setActed(ids=>[...ids,item.id]);void load();
       window.dispatchEvent(
         new CustomEvent('zawana-toast', {
           detail: 'Private course cancelled. The court and coach reservation were released.'
@@ -5489,27 +5475,28 @@ function NotificationCenter({ role }: { role: UserRole }) {
 
   if (loading) return <Card className="p-6">Loading notifications…</Card>;
 
-  return <div className="space-y-3">
+  return <div className="space-y-3" aria-busy={feed.loading}>
     {error &&
       <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
         {error}
       </p>}
     {items.map(item => {
       const courseRequest =
-        role === 'coach' &&
+        role === 'coach' && item.actionAvailable!==false &&
         item.type === 'booking' &&
         item.entityType === 'booking' &&
         item.entityId &&
         item.title?.toLowerCase().includes('private course request');
       const memberPay =
-        role === 'member' &&
+        role === 'member' && item.actionAvailable!==false &&
         item.type === 'booking' &&
         item.entityType === 'booking' &&
         item.entityId &&
         item.title === 'Coach confirmed your private course';
       return <Card
         key={item.id}
-        className={`p-5 ${item.read ? 'opacity-70' : 'border-zawana-gold/40'}`}
+        data-notification-id={item.id}
+        className={`p-5 ${item.read ? '' : 'border-zawana-gold/40 bg-zawana-accent/[0.035]'}`}
       >
         <div className="flex items-center justify-between gap-2">
           <Badge>{role.replace('_', ' ')}</Badge>
@@ -5517,7 +5504,7 @@ function NotificationCenter({ role }: { role: UserRole }) {
             {new Date(item.createdAt).toLocaleString()}
           </span>
         </div>
-        <h3 className="mt-3 text-lg font-black">{item.title}</h3>
+        <h3 className={`mt-3 flex items-center gap-2 text-lg ${item.read?"font-medium":"font-semibold"}`}>{item.title}{!item.read&&<span className="h-2 w-2 shrink-0 rounded-full bg-zawana-accent"><span className="sr-only">Unread</span></span>}</h3>
         <p className="mt-1 text-sm text-zawana-500">{item.body}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           {courseRequest ?
@@ -5553,7 +5540,7 @@ function NotificationCenter({ role }: { role: UserRole }) {
               >
                 {item.actionLabel || 'Open'}
               </Link>}
-          {!courseRequest && !memberPay &&
+          {!courseRequest && !memberPay && !item.read &&
             <Button
               variant="secondary"
               className="px-4 py-2"
@@ -5567,6 +5554,7 @@ function NotificationCenter({ role }: { role: UserRole }) {
         title="You’re all caught up"
         body="New booking and payment updates will appear here."
       />}
+    <HistoryPagination page={page} totalPages={feed.pagination.totalPages} total={feed.pagination.total} pageSize={20} noun="notifications" label="Notification history pagination" disabled={feed.loading} onPage={setPage}/>
   </div>
 }
 

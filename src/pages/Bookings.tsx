@@ -1,3 +1,5 @@
+import { useBookingRequestCount } from '../hooks/useBookingRequestCount';
+import { PendingActionCounter } from '../components/operational-actions/OperationalActionUI';
 import { BookingStatusBadge, bookingStatusLabel as statusLabel } from '../components/BookingStatusBadge';
 import { HistoryPagination } from '../components/member-booking/HistoryPagination';
 import { ArrowUpRight, CalendarDays, ChevronDown, Clock3, Search, SlidersHorizontal, UserRound } from 'lucide-react';
@@ -46,6 +48,7 @@ const ACTIVE_STATUSES = [
 ];
 
 export function Bookings() {
+  const requestCount=useBookingRequestCount();
   const { locale } = useLanguage();
   const navigate=useNavigate();
   const [searchParams] = useSearchParams();
@@ -203,7 +206,7 @@ export function Bookings() {
 
   return <Page title="Booking history" eyebrow="Your activity" actions={<Link className="booking-history-new" to="/book/court">Book a court <ArrowUpRight size={16} aria-hidden="true"/></Link>}>
     <div className="booking-history">
-      <SegmentedControl label="Booking management" className="member-booking-management mb-6" value={view} onChange={setView} options={[{value:'bookings',label:'Bookings'},{value:'requests',label:'Requests'},{value:'refunds',label:'Refunds'}]} />
+      <SegmentedControl label="Booking management" className="member-booking-management mb-6" value={view} onChange={setView} options={[{value:'bookings',label:'Bookings'},{value:'requests',label:<>Requests<PendingActionCounter count={requestCount} label="Requests"/></>},{value:'refunds',label:'Refunds'}]} />
       {view === 'refunds' && <MemberRefundHistory onViewRequests={() => setView('requests')} />}
       {view === 'requests' && <BookingRequestInbox />}
       {view === 'bookings' && <PrivateRescheduleInbox memberView onChanged={() => { void load(); }} />}

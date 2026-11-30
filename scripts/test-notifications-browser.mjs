@@ -32,6 +32,7 @@ try {
     execFileSync(join(root, 'backend/node_modules/.bin/tsx'), ['tests/attendance-browser-fixture.ts', '--notification-qa'], { cwd: join(root, 'backend'), env, stdio: 'pipe' });
     return JSON.parse(readFileSync(fixture, 'utf8')).notificationQa;
   };
+  const waitForRead=async id=>{for(let attempt=0;attempt<100;attempt++){if((await inbox()).find(row=>row.id===id)?.read===true)return;await new Promise(resolve=>setTimeout(resolve,100));}throw new Error(`Notification ${id} did not persist read state`);};
   const inbox = async () => (await fetch(api + '/notifications', { headers: { Authorization: `Bearer ${fo.token}` } })).json();
   let ids = seed();
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -42,44 +43,38 @@ try {
   await page.getByRole('button', { name: /^Notifications, / }).click();
   const panel = page.getByRole('region', { name: 'Notifications', exact: true });
   await panel.getByText('Viewed notification', { exact: true }).waitFor();
-  assert.equal(await panel.getByText('Expired notification', { exact: true }).count(), 0);
+  // Expired entries stay in history; the compact bell shows the newest six.
   await page.waitForTimeout(1300);
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
-  await page.waitForFunction(async ({ api, token, id }) => {
-    const rows = await (await fetch(api + '/notifications', { headers: { Authorization: `Bearer ${token}` } })).json();
-    return !rows.some(row => row.id === id);
-  }, { api, token: fo.token, id: ids.topId });
+  await waitForRead(ids.topId);
   assert.equal((await inbox()).some(row => row.id === ids.unseenId), true, 'Off-screen notifications stay unread');
   await page.reload();
   await page.getByRole('button', { name: /^Notifications, / }).click();
-  await panel.getByText(/^Unread update /).first().waitFor();
-  assert.equal(await panel.getByText('Viewed notification', { exact: true }).count(), 0, 'Removal persists after refresh');
+  await panel.getByText('Viewed notification', {exact:true}).waitFor();
+  assert.equal(await panel.getByText('Viewed notification', { exact: true }).count(), 1, 'Read history persists after refresh');
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
 
   ids = seed();
   await page.goto(ui + '/badminton-fo/notifications');
-  await page.getByRole('heading', { name: /^Viewed notification/ }).waitFor();
+  await page.locator(`[data-notification-id="${ids.topId}"]`).waitFor();
   await page.waitForTimeout(1300);
-  await page.getByRole('listitem').filter({hasText:'Viewed notification'}).getByRole('button',{name:'Dismiss',exact:true}).click();
-  // The FO inbox uses explicit marking; the bell above verifies viewed-on-close persistence.
+  await page.locator(`[data-notification-id="${ids.topId}"]`).getByRole('button',{name:'Mark read',exact:true}).click();
+  // The FO inbox uses explicit marking; the bell above verifies visible-read persistence.
   await page.goto(ui + '/badminton-fo/attendance');
-  await page.waitForFunction(async ({ api, token, id }) => {
-    const rows = await (await fetch(api + '/notifications', { headers: { Authorization: `Bearer ${token}` } })).json();
-    return !rows.some(row => row.id === id);
-  }, { api, token: fo.token, id: ids.topId });
+  await waitForRead(ids.topId);
 
   ids = seed();
   await page.reload();
   await page.getByRole('button', { name: /^Notifications, / }).click();
-  await panel.getByText('Pending notification task', { exact: true }).waitFor();
+  await panel.locator(`[data-notification-id="${ids.taskId}"]`).waitFor();
   execFileSync(join(root, 'backend/node_modules/.bin/tsx'), ['tests/attendance-browser-fixture.ts', '--notification-done'], { cwd: join(root, 'backend'), env, stdio: 'pipe' });
-  assert.equal((await inbox()).some(row => row.id === ids.taskId), false, 'Backend removes the completed task immediately');
+  assert.equal((await inbox()).find(row=>row.id===ids.taskId)?.actionAvailable,false,'Completed task remains in history without active actions');
   console.log('Task completion verified; browser visibility:', await page.evaluate(() => document.visibilityState));
-  // The normal background poll must remove a task completed elsewhere without a user click.
-  await panel.getByText('Pending notification task', { exact: true }).waitFor({ state: 'hidden', timeout: 20000 }).catch(async error => { console.error('Browser inbox state', await page.evaluate(() => ({ hidden: document.hidden, text: document.querySelector('#notification-panel')?.textContent })), errors); throw error; });
-  assert.equal((await inbox()).some(row => row.id === ids.taskId), false);
-  await page.screenshot({ path: join(temp, 'notifications-auto-removed.png') });
+  await page.waitForTimeout(11000);
+  await panel.locator(`[data-notification-id="${ids.taskId}"]`).waitFor();
+  assert.ok((await inbox()).some(row=>row.id===ids.taskId));
+  await page.screenshot({path:join(temp,'notifications-persistent-history.png')});
   assert.deepEqual(errors, []);
   await context.close();
-  console.log(`PASS visible-only viewing cleanup, page-leave persistence, expiry and automatic completed-task removal. Artifacts: ${temp}`);
+  console.log(`PASS visible-only read tracking, reload persistence and retained completed/expired history. Artifacts: ${temp}`);
 } finally { await browser?.close(); for (const child of children) child.kill('SIGTERM'); }

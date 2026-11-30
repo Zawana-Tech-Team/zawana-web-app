@@ -22,6 +22,7 @@
 .staff-notification-content{min-width:0;flex:1}
 .staff-notification-title{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:6px 16px}
 .staff-notification-title h2{min-width:0;font-size:14px;line-height:1.7;font-weight:600;overflow-wrap:anywhere}
+.staff-notification-list>li:not([data-unread=true]) h2{font-weight:450}
 .staff-notification-dot{display:inline-block;width:6px;height:6px;margin-left:8px;border-radius:50%;background:#b79d36;vertical-align:middle}
 .staff-notification-title time{font-size:10px;color:var(--notification-muted);line-height:2.3;white-space:nowrap}
 .staff-notification-content>p{margin-top:5px;color:var(--notification-muted);font-size:12px;line-height:1.9;overflow-wrap:anywhere;white-space:pre-line}
@@ -50,3 +51,19 @@
 .staff-notification-popover-footer{flex-shrink:0;border-top:1px solid #e2e5db;padding:6px 14px;background:white}
 .staff-notification-popover-footer>a{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;font-size:12px;font-weight:550;color:#637252}
 @media(max-width:650px){.staff-notification-search{flex-basis:100%}.staff-notification-toolbar>.premium-select{flex:1;min-width:0}.staff-notification-list>li{gap:10px;padding:16px}.staff-notification-icon{width:32px;height:32px;border-radius:10px}.staff-notification-title{display:block}.staff-notification-title time{display:block;margin-top:3px}.staff-notification-row-actions{justify-content:flex-start;gap:4px}.staff-notification-row-actions>a{max-width:100%;padding-inline:8px;overflow-wrap:anywhere}.staff-notification-row-actions>.zawana-button{padding-inline:5px;gap:5px}.staff-notification-title h2{font-size:13px}.staff-notification-content>p{font-size:12px}}
+.notification-alert-settings{flex-shrink:0;padding:4px 14px;border-bottom:1px solid #e2e5db;font-size:11px;color:#65705e}
+.notification-alert-settings>button{display:flex;align-items:center;gap:8px;min-height:44px;text-align:left}
+.notification-alert-settings>button:disabled{opacity:.55;cursor:wait}
+.notification-alert-settings>p{margin:0 0 8px;font-size:11px;line-height:1.7;overflow-wrap:anywhere}
+
+.notification-booking-actions{margin-top:10px}
+.notification-booking-actions>div{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.notification-booking-action{min-height:44px;font-size:11px;font-weight:550;padding-inline:12px}
+.notification-booking-actions>p{margin-bottom:8px;padding:10px 12px;border:1px solid #edd7d0;border-radius:9px;background:#fff7f4;color:#965849;font-size:12px;line-height:1.8;overflow-wrap:anywhere}
+.staff-notification-preview .notification-booking-actions>div{justify-content:flex-start}
+@media(max-width:650px){.notification-booking-actions>div{justify-content:flex-start}.notification-booking-action{max-width:100%;white-space:normal;text-align:left}}
+
+.notification-booking-action{display:inline-flex;align-items:center;justify-content:center;border:1px solid #e2e5db;border-radius:9px;background:#fff;color:#20281f;line-height:1.6}
+.notification-booking-action.is-primary{background:var(--color-zawana-gold,#c8b454);border-color:var(--color-zawana-gold,#c8b454)}
+.notification-booking-action:disabled{opacity:.55;cursor:wait}
+.notification-booking-action:focus-visible{outline:2px solid var(--color-zawana-gold,#c8b454);outline-offset:3px}

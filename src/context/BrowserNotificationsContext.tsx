@@ -1,0 +1,73 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { get, getToken } from '../api';
+import { useAuth } from './AuthContext';
+import { bindPushAccount, detachBrowserPush, pushPreferenceKey, registerBrowserPush, supportsBrowserPush } from '../services/browserPush';
+import { INBOX_REFRESH } from '../services/notificationInbox';
+import { BOOKING_CHANGED } from '../services/bookingSync';
+
+type Config={configured:boolean;publicKey:string|null};
+const Context=createContext({sound:false,enabled:false,supported:false,busy:false,message:'',toggleSound:()=>{},toggleBrowser:async()=>{},play:()=>{}});
+export function BrowserNotificationsProvider({children}:{children:ReactNode}){
+ const {user}=useAuth();const userId=user?.id;
+ const [sound,setSound]=useState(()=>localStorage.getItem('zawana_notification_sound')==='on'),[owner,setOwner]=useState(''),[enabled,setEnabled]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const audio=useRef<AudioContext|null>(null),generation=useRef(0),lock=useRef(false),config=useRef<Config|null>(null);
+ const supported=supportsBrowserPush();
+ const unlock=useCallback(()=>{try{audio.current=audio.current||new AudioContext();if(audio.current.state==='suspended')void audio.current.resume().catch(()=>{});}catch{/* Browser autoplay rules remain authoritative. */}},[]);
+ useEffect(()=>{const gesture=()=>unlock();window.addEventListener('pointerdown',gesture,{once:true});window.addEventListener('keydown',gesture,{once:true});return()=>{window.removeEventListener('pointerdown',gesture);window.removeEventListener('keydown',gesture);};},[unlock]);
+ useEffect(()=>()=>{void audio.current?.close().catch(()=>{});audio.current=null;},[]);
+ useEffect(()=>{
+  const current=++generation.current;let alive=true;config.current=null;lock.current=false;setOwner('');setEnabled(false);setBusy(false);setMessage('');
+  if(!supported)return;
+  // Clearing the account binding suppresses stale alerts on a shared browser.
+  void bindPushAccount(null).catch(()=>{});
+  if(!userId)return;
+  void get<Config>('/notifications/push/config').then(async value=>{
+   if(!alive||current!==generation.current)return;config.current=value;
+   if(localStorage.getItem(pushPreferenceKey(userId))==='on'&&Notification.permission==='granted'&&value.configured&&value.publicKey){
+    await registerBrowserPush(userId,value.publicKey,localStorage.getItem('zawana_notification_sound')==='on');
+    if(alive&&current===generation.current){setOwner(userId);setEnabled(true);}
+   }
+  }).catch(()=>{if(alive&&current===generation.current&&localStorage.getItem(pushPreferenceKey(userId))==='on')setMessage('Browser alerts could not reconnect. Enable them again to retry.');});
+  const reconnect=()=>{
+   if(document.hidden||lock.current||!userId||Notification.permission!=='granted'||localStorage.getItem(pushPreferenceKey(userId))!=='on'||!config.current?.publicKey)return;
+   void registerBrowserPush(userId,config.current.publicKey,localStorage.getItem('zawana_notification_sound')==='on').then(()=>{if(alive&&current===generation.current){setOwner(userId);setEnabled(true);setMessage('');}}).catch(()=>{if(alive&&current===generation.current)setMessage('Browser alerts could not reconnect. Enable them again to retry.');});
+  };
+  window.addEventListener('online',reconnect);document.addEventListener('visibilitychange',reconnect);
+  return()=>{alive=false;window.removeEventListener('online',reconnect);document.removeEventListener('visibilitychange',reconnect);};
+ },[userId,supported]);
+ useEffect(()=>{
+  if(!supported)return;
+  const received=(event:MessageEvent)=>{if(event.data?.type!=='ZAWANA_PUSH_RECEIVED'||event.data.userId!==userId)return;window.dispatchEvent(new Event(INBOX_REFRESH));window.dispatchEvent(new Event(BOOKING_CHANGED));};
+  navigator.serviceWorker.addEventListener('message',received);return()=>navigator.serviceWorker.removeEventListener('message',received);
+ },[supported,userId]);
+ const ownEnabled=enabled&&owner===userId;
+ const play=useCallback(()=>{
+  if(!sound||ownEnabled||document.hidden||audio.current?.state!=='running')return;
+  try{const oscillator=audio.current.createOscillator(),gain=audio.current.createGain();oscillator.frequency.value=880;gain.gain.value=.045;oscillator.connect(gain);gain.connect(audio.current.destination);oscillator.start();oscillator.stop(audio.current.currentTime+.12);}catch{/* Keep the notification readable if audio is unavailable. */}
+ },[sound,ownEnabled]);
+ const toggleSound=()=>{
+  const next=!sound;unlock();setSound(next);localStorage.setItem('zawana_notification_sound',next?'on':'off');
+  if(ownEnabled&&userId&&config.current?.publicKey){const current=generation.current;lock.current=true;setBusy(true);void registerBrowserPush(userId,config.current.publicKey,next).catch(()=>{if(current===generation.current)setMessage('Sound preference could not sync. Please retry.');}).finally(()=>{if(current===generation.current){lock.current=false;setBusy(false);}});}
+ };
+ const toggleBrowser=async()=>{
+  if(lock.current||!userId)return;
+  if(!supported){setMessage('Browser alerts require HTTPS or localhost and a supported browser.');return;}
+  const current=generation.current,token=getToken();lock.current=true;setBusy(true);setMessage('');unlock();
+  try{
+   if(ownEnabled){await detachBrowserPush(userId);if(current===generation.current){setEnabled(false);setMessage('Browser alerts disabled on this device.');}}
+   else{
+    // Invoke permission directly from the user's click, before awaiting network work.
+    const permission=await Notification.requestPermission();
+    if(permission!=='granted')throw new Error(permission==='denied'?'Browser alerts are blocked. Allow notifications in Chrome’s site settings, then try again.':'Browser alerts were not enabled. You can try again whenever you are ready.');
+    const value=config.current||await get<Config>('/notifications/push/config');
+    if(!value?.configured||!value.publicKey)throw new Error('Browser alerts are not configured on this server yet.');
+    if(current!==generation.current||getToken()!==token)return;
+    await registerBrowserPush(userId,value.publicKey,true);
+    if(current===generation.current){config.current=value;setSound(true);localStorage.setItem('zawana_notification_sound','on');setOwner(userId);setEnabled(true);setMessage('Browser alerts enabled. Sound follows your browser and device settings.');}
+   }
+  }catch(error){if(current===generation.current){if(ownEnabled)setEnabled(false);setMessage(ownEnabled?'Browser alerts are disabled on this device. The server could not confirm the change while offline.':error instanceof Error?error.message:'Browser alerts could not be updated. Please retry.');}}
+  finally{if(current===generation.current){lock.current=false;setBusy(false);}}
+ };
+ return <Context.Provider value={{sound,enabled:ownEnabled,supported,busy,message,toggleSound,toggleBrowser,play}}>{children}</Context.Provider>;
+}
+export const useBrowserNotifications=()=>useContext(Context);

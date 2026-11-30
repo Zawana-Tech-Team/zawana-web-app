@@ -1,7 +1,7 @@
 import { categoryLabel } from '../components/BadmintonCategoryField';
 import { MemberAttendanceHistory } from '../components/member-booking/MemberAttendanceHistory';
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Download, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Download, RefreshCw, Search } from 'lucide-react';
 import { SegmentedControl } from '../components/Interactions';
 import { AttendanceStatus } from '../components/AttendanceStatus';
 import { get, API_BASE_URL, getToken } from '../api';
@@ -29,12 +29,7 @@ function StaffAttendance() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('');
-  const [packageFilter, setPackageFilter] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [showFilters, setShowFilters] = useState(false);
   const [detail, setDetail] = useState<Record | null>(null);
   const [version, setVersion] = useState(0);
   const [view,setView]=useState<'calendar'|'records'>('calendar');
@@ -42,22 +37,20 @@ function StaffAttendance() {
   useEffect(() => {
     let active = true;
     setLoading(true); setError(''); setRecords([]);
-    get<{ records: Record[] }>(`/attendance?${new URLSearchParams({ month, from, to })}`).then(data => {
+    get<{ records: Record[] }>(`/attendance?${new URLSearchParams({ month })}`).then(data => {
       if (active) setRecords(data.records);
     }).catch(e => { if (active) setError(e.message); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [month, version, from, to]);
+  }, [month, version]);
   useEffect(() => {
     const refresh = () => setVersion(v => v + 1);
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
   }, []);
   const filtered = useMemo(() => records.filter(record =>
-    (filter === 'all' || record.status === filter) &&
-    (!categoryFilter || record.categoryCode === categoryFilter) && (!packageFilter || record.packageId === packageFilter) &&
-    (!from || record.date >= from) && (!to || record.date <= to) &&
+    (!categoryFilter || record.categoryCode === categoryFilter) &&
     `${record.name} ${record.memberId} ${record.title} ${record.package?.name || ''} ${record.categoryCode || ''}`.toLowerCase().includes(query.toLowerCase().trim()),
-  ), [records, query, filter, packageFilter, categoryFilter, from, to]);
+  ), [records, query, categoryFilter]);
   const counts = useMemo(() => {
     const result = new Map<string, { present: number; other: number }>();
     for (const record of filtered) {
@@ -72,14 +65,12 @@ function StaffAttendance() {
   const offset = (first.getUTCDay() + 6) % 7;
   const days = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
   const changeMonth = (amount: number) => {
-    setFrom(''); setTo('');
     const next = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + amount, 1)).toISOString().slice(0, 7);
     setMonth(next); setSelected(`${next}-01`);
   };
   const exportCsv = async () => {
     if(exporting)return;setExporting(true);setError('');
-    const params = new URLSearchParams({ month, export: 'csv', q: query, from, to, packageId: packageFilter, categoryCode: categoryFilter });
-    if (filter !== 'all') params.set('status', filter);
+    const params = new URLSearchParams({ month, export: 'csv', q: query, categoryCode: categoryFilter });
     try {
       const response = await fetch(`${API_BASE_URL}/attendance?${params}`, { headers: { Authorization: `Bearer ${getToken()}` }, credentials: 'include' });
       if (!response.ok) throw new Error('Attendance export failed. Refresh and try again.');
@@ -87,11 +78,9 @@ function StaffAttendance() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Export failed.'); }
     finally{setExporting(false);}
   };
-  const advancedFilterCount = [packageFilter, categoryFilter, from, to].filter(Boolean).length;
-  const hasFilters = advancedFilterCount > 0 || filter !== 'all' || !!query.trim();
-  const clearFilters = () => { setQuery(''); setFilter('all'); setPackageFilter(''); setCategoryFilter(''); setFrom(''); setTo(''); };
-  const period = from && to ? `${dateLabel(from, { day: 'numeric', month: 'short', year: 'numeric' })} — ${dateLabel(to, { day: 'numeric', month: 'short', year: 'numeric' })}`
-    : dateLabel(`${(from || to || month).slice(0, 7)}-01`, { month: 'long', year: 'numeric' });
+  const hasFilters = !!categoryFilter || !!query.trim();
+  const clearFilters = () => { setQuery(''); setCategoryFilter(''); };
+  const period = dateLabel(`${month}-01`, { month: 'long', year: 'numeric' });
   return <main className="attendance-page">
     <header className="attendance-header">
       <div><p className="attendance-eyebrow">Daily records</p><h1>Attendance</h1></div>
@@ -105,20 +94,13 @@ function StaffAttendance() {
     <div className="attendance-toolbar">
       <label className="attendance-search"><Search size={16} strokeWidth={1.5} /><input aria-label="Search attendance" placeholder="Search a student or package…" value={query} onChange={e => setQuery(e.target.value)} /></label>
       <div className="attendance-toolbar-actions">
-        <label className="attendance-filter"><span className="sr-only">Status</span><select aria-label="Attendance status" value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All statuses</option><option value="present">Present</option><option value="absent">Absent</option><option value="late">Late</option><option value="excused">Excused</option></select></label>
-        <button type="button" className="attendance-button attendance-filter-toggle" aria-expanded={showFilters} aria-controls="attendance-extra-filters" onClick={() => setShowFilters(value => !value)}><SlidersHorizontal size={14} strokeWidth={1.5} />Filters{advancedFilterCount > 0 && <span className="attendance-filter-count">{advancedFilterCount}</span>}</button>
+        <label className="attendance-filter"><span className="sr-only">Category</span><select aria-label="Category filter" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}><option value="">All categories</option>{['FOUNDATION', 'SOCIAL', 'PATHWAY'].map(code => <option key={code} value={code}>{categoryLabel(code)}</option>)}</select></label>
         {hasFilters && <button type="button" className="attendance-clear-filters" onClick={clearFilters}>Clear</button>}
       </div>
     </div>
-    <div id="attendance-extra-filters" className="attendance-extra-filters" hidden={!showFilters}>
-
-      <label>Category<select aria-label="Category filter" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}><option value="">All categories</option>{['FOUNDATION', 'SOCIAL', 'PATHWAY'].map(code => <option key={code} value={code}>{categoryLabel(code)}</option>)}</select></label><label>Package<select aria-label="Package filter" value={packageFilter} onChange={e => setPackageFilter(e.target.value)}><option value="">All packages</option>{[...new Map(records.filter(r => r.packageId).map(r => [r.packageId!, r.package!.name])).entries()].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
-      <label>From<input aria-label="From date" type="date" value={from} onChange={e => setFrom(e.target.value)} /></label>
-      <label>To<input aria-label="To date" type="date" value={to} onChange={e => setTo(e.target.value)} /></label>
-    </div>
     {detail && <AttendanceDetail record={detail} onClose={() => setDetail(null)} onChanged={() => setVersion(v => v + 1)} />}
     {error && <div className="attendance-error" role="alert">{error}<button onClick={() => setVersion(v => v + 1)}>Retry</button></div>}
-    <div className="attendance-period-bar"><h2>{period}</h2><div className="attendance-month-actions"><button aria-label="Previous month" onClick={() => changeMonth(-1)}><ChevronLeft size={19} aria-hidden="true"/></button><button onClick={() => { setFrom(''); setTo(''); setMonth(today.slice(0, 7)); setSelected(today); }}>Today</button><button aria-label="Next month" onClick={() => changeMonth(1)}><ChevronRight size={19} aria-hidden="true"/></button></div></div>
+    <div className="attendance-period-bar"><h2>{period}</h2><div className="attendance-month-actions"><button aria-label="Previous month" onClick={() => changeMonth(-1)}><ChevronLeft size={19} aria-hidden="true"/></button><button onClick={() => { setMonth(today.slice(0, 7)); setSelected(today); }}>Today</button><button aria-label="Next month" onClick={() => changeMonth(1)}><ChevronRight size={19} aria-hidden="true"/></button></div></div>
     {view==='calendar'&&<div className="attendance-workspace" aria-busy={loading}>
       <section className="attendance-calendar" aria-label="Attendance calendar">
         <div className="attendance-weekdays" aria-hidden="true">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => <span key={day}>{day}</span>)}</div>

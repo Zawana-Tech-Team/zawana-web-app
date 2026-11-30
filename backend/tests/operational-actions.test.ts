@@ -72,7 +72,7 @@ test('operational actions project unresolved domain work independently of notifi
    try{const invited=await createStaffRequest(db,admin,b.id,'EVENT');
     const target={courtId:court.id,date:addDateKeyDays(b.date,1),time:b.time},quote=await quoteCustomerRequest(db,member,invited.id,target);t.mock.timers.tick(1000);
     await assert.rejects(startMemberReschedule(db,member,b.id,invited.id),/24 hours/);await assert.rejects(quoteCustomerRequest(db,member,invited.id,target),/24 hours/);await assert.rejects(requestCalendar(db,member,invited.id,b.date.slice(0,7)),/24 hours/);await assert.rejects(requestAvailability(db,member,invited.id,target.date,court.id),/24 hours/);await assert.rejects(confirmCustomerRequest(db,member,invited.id,target,quote.revision,false),/24 hours/);
-    const p=await make('private_course',b.date),invite=await createStaffRequest(db,admin,p.id,'EVENT');await assert.rejects(proposePrivateReschedule(db,member,p.id,{...target,reason:'Invited',staffRequestId:invite.id}),/24 hours/);assert.deepEqual(await db.booking.findUnique({where:{id:b.id}}),b);
+    const p=await make('private_course',addDateKeyDays(b.date,2)),invite=await createStaffRequest(db,admin,p.id,'EVENT');t.mock.timers.setTime(scheduleInstant(p.date,p.time).getTime()-86400000);await assert.rejects(proposePrivateReschedule(db,member,p.id,{...target,reason:'Invited',staffRequestId:invite.id}),/24 hours/);assert.deepEqual(await db.booking.findUnique({where:{id:b.id}}),b);
    }finally{t.mock.timers.reset();}
   });
  }finally{await new Promise<void>(resolve=>server?server.close(()=>resolve()):resolve());await db.$disconnect();rmSync(dir,{recursive:true,force:true});}

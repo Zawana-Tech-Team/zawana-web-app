@@ -62,6 +62,7 @@ try {
     let dialog=page.getByRole('dialog',{name:'Record court rentals',exact:true});
     assert.equal(await dialog.getByRole('list',{name:'Selected sessions'}).getByRole('listitem').count(),3);
     await dialog.getByLabel('Customer name',{exact:true}).fill('Flexible desk customer');
+    await dialog.getByLabel('Customer phone number',{exact:true}).fill('09912345678');
     await dialog.getByRole('button',{name:'Cash',exact:true}).click();
     await dialog.getByLabel('I received the full amount in cash.',{exact:true}).check();
     const created=page.waitForResponse(r=>r.url().endsWith('/staff/court-desk/rentals')&&r.request().method()==='POST');
@@ -111,6 +112,7 @@ try {
     await dialog.locator('select[aria-label="Weekly change scope 1"]').selectOption('occurrence',{force:true});
     await dialog.getByRole('button',{name:'Check availability & preview',exact:true}).click();
     await dialog.getByRole('button',{name:'Confirm all moves',exact:true}).click();await dialog.waitFor({state:'hidden'});
+    await page.locator('select[aria-label="Selection time"]').selectOption('',{force:true});
     await cell('Court 1',data.date,'1:00 PM — 2:00 PM').waitFor();
     await readyDesk(nextWeek);
     await page.locator('.court-timetable__event').filter({hasText:'Junior Academy'}).click();

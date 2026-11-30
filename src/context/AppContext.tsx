@@ -64,18 +64,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setNotifications([]);
     if (!userId) return;
     let alive = true, revision = 0;
-    const cleared = new Set<string>();
+    const marked = new Set<string>();
     const refreshInbox = async () => {
       const requestId = ++revision;
       try {
         const rows = await get<any[]>('/notifications');
-        if (alive && revision === requestId) {inboxOwner.current=userId;setNotifications(rows.filter(row => !cleared.has(row.id)).map(row => ({ ...row, time: row.createdAt })));}
+        if (alive && revision === requestId) {inboxOwner.current=userId;setNotifications(rows.map(row => ({ ...row, read:row.read||marked.has(row.id), time: row.createdAt })));}
       } catch { /* Preserve the current inbox on a transient request failure. */ }
     };
     const changed = (event: Event) => {
       const ids = (event as CustomEvent<{ ids: string[] }>).detail.ids;
-      ++revision; ids.forEach(id => cleared.add(id));
-      setNotifications(rows => rows.filter(row => !ids.includes(row.id)));
+      ++revision; ids.forEach(id => marked.add(id));
+      setNotifications(rows => rows.map(row => ids.includes(row.id)?{...row,read:true}:row));
+      void refreshInbox();
     };
     const refreshEvent = () => { if(!document.hidden)void refreshInbox(); };
     window.addEventListener(INBOX_CHANGED, changed); window.addEventListener(INBOX_REFRESH, refreshEvent); window.addEventListener('focus', refreshEvent);window.addEventListener('online',refreshEvent);document.addEventListener('visibilitychange',refreshEvent);

@@ -30,6 +30,8 @@ test('attendance comes from package check-in and weekly classes, with private co
   sqlite.exec('ALTER TABLE BookingAttendance ADD COLUMN status TEXT NOT NULL DEFAULT \'present\'; ALTER TABLE BookingAttendance ADD COLUMN notes TEXT;');
   sqlite.close();
   const db = new PrismaClient({ datasources: { db: { url: `file:${file}` } } });
+  const priorQrKey=process.env.QR_TOKEN_ENCRYPTION_KEY;
+  process.env.QR_TOKEN_ENCRYPTION_KEY='isolated-attendance-qr-key-at-least-thirty-two-characters';
   const sessions = createSessionService(db), auth = createAuthMiddleware(sessions);
   const app = express(); app.use(express.json());
   app.use('/attendance', createAttendanceRouter(db, auth));
@@ -156,6 +158,7 @@ test('attendance comes from package check-in and weekly classes, with private co
     assert.deepEqual(await db.bookingAttendance.findMany(), attendanceBefore);
     assert.equal(await db.transaction.count(), 0);
   } finally {
+    if(priorQrKey===undefined)delete process.env.QR_TOKEN_ENCRYPTION_KEY;else process.env.QR_TOKEN_ENCRYPTION_KEY=priorQrKey;
     await new Promise<void>(resolve => server.close(() => resolve())); await db.$disconnect(); rmSync(dir, { recursive: true, force: true });
   }
 });

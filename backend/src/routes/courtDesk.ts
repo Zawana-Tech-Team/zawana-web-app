@@ -1,3 +1,4 @@
+import { isValidCustomerPhone } from '../domain/customerPhone.js';
 import { isDateKey } from '../utils/dateKeys.js';
 import { occupyingStatuses } from '../services/courtBooking.js';
 import { reserveDeskWeekly, reserveWeeklySelections } from '../services/deskWeekly.js';
@@ -36,10 +37,10 @@ export function createCourtDeskRouter(db: PrismaClient, expire: () => Promise<vo
     res.status(201).json(await reserveDeskWeekly(db, req.user!.id, input));
   }));
   router.post('/rentals', asyncRoute(async (req: AuthRequest, res) => {
-    const input = z.object({ courtId: z.string().min(1).optional(), courtIds: z.array(z.string().min(1)).min(1).max(20).optional(), selections: z.array(z.object({ courtId: z.string().min(1), date: z.string(), time: z.string() }).strict()).min(1).max(30).optional(), date: z.string().optional(), time: z.string().optional(), customer: z.string().trim().min(1).max(100),
+    const input = z.object({ courtId: z.string().min(1).optional(), courtIds: z.array(z.string().min(1)).min(1).max(20).optional(), selections: z.array(z.object({ courtId: z.string().min(1), date: z.string(), time: z.string() }).strict()).min(1).max(30).optional(), date: z.string().optional(), time: z.string().optional(), customer: z.string().trim().min(1).max(100), customerPhone: z.string({ error: 'Customer phone number is required.' }).trim().refine(isValidCustomerPhone, 'Enter a valid customer phone number.'),
       expectedPrice: z.number().int().nonnegative(), requestKey: z.string().uuid(), payment: z.object({ method: z.enum(['CASH', 'ONLINE']) }).strict() }).strict().refine(input => input.selections ? !input.courtId && !input.courtIds : (!!input.courtId !== !!input.courtIds) && !!input.date && !!input.time, 'Choose explicit sessions, or courts with a date and time.').parse(req.body);
     const courtIds = input.courtIds || [input.courtId!];
-    const meta = JSON.stringify({ source: 'walk_in', customerName: input.customer, expectedPrice: input.expectedPrice, deskPayment: input.payment });
+    const meta = JSON.stringify({ source: 'walk_in', customerName: input.customer, customerPhone: input.customerPhone, expectedPrice: input.expectedPrice, deskPayment: input.payment });
     const result = await createCourtBooking(db, req.user!, { bookings: input.selections || courtIds.map(courtId => ({ courtId, date: input.date!, time: input.time! })), meta }, input.requestKey, async (tx, rows) => {
       if (rows.reduce((sum, row) => sum + row.price, 0) !== input.expectedPrice) throw bookingFailure(409, 'Price changed. Review the reservation again.');
       for (const row of rows) {

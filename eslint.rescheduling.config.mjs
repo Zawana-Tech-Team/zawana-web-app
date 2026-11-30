@@ -7,7 +7,7 @@ export default [{ignores:['dist/**','backend/dist/**','**/node_modules/**']},{
     'src/components/member-booking/AffectedBookingGroup.tsx',
     'src/components/court-desk/{DeskMoveDialog,RentalReschedulePresentation,CourtSelectionManager}.tsx',
     'src/components/refund/*.tsx',
-    'src/hooks/useRentalMoveAvailability.ts',
+    'src/hooks/useRentalMoveAvailability.ts','src/hooks/useBookingRequestCount.ts',
     'src/pages/CourtReschedule.tsx','src/pages/Bookings.tsx',
     'backend/src/services/{bookingCompletion,bookingRequests,privateRescheduling,deskMoves,deskMoveAvailability,rentalPricing,courtAvailability}.ts',
     'backend/src/routes/rescheduling.ts',

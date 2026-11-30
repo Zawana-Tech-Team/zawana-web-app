@@ -31,19 +31,20 @@ export function CourtTimetable({ courts, bookings, blocks, slots, date, statusFi
   const ranges = slots.flatMap(time => { const range = parseRange(time); return range ? [{ ...range, time }] : []; });
   if (!ranges.length) return <p className="desk-empty">No operating times configured.</p>;
   const start = Math.min(...ranges.map(range => range.start)), end = Math.max(...ranges.map(range => range.end));
-  const sizing = { '--desk-default-day-height': `${ranges.length * 88}px`, '--desk-court-count': courts.length } as CSSProperties;
-  return <section className="court-timetable" aria-label="Daily court timetable" aria-busy={loading} style={sizing}>
+  const sizing = { '--desk-default-day-height': `${ranges.length * 88}px`, '--desk-action-day-height': `${ranges.length * 80}px`, '--desk-court-count': courts.length } as CSSProperties;
+  return <section className="court-timetable" aria-label="Daily court timetable" aria-busy={loading} data-actions={operationalItems.some(item=>bookings.some(booking=>booking.id===item.bookingId)||blocks.some(block=>block.type==='private'&&block.id===item.bookingId))||undefined} style={sizing}>
     <div className="desk-timetable-caption"><span>{courts.length} courts · {slots[0].split(' — ')[0]} – {slots.at(-1)?.split(' — ')[1]}</span><span>Yangon time<span className="desk-scroll-hint"> · Scroll to see all courts</span></span></div>
     <div className="court-timetable__scroll" tabIndex={0} role="region" aria-label={`Court timetable for ${date}`}>
       <div className="court-timetable__grid">
         <div className="court-timetable__corner">Time</div>
-        {courts.map(court => <button type="button" key={court.id} className="court-timetable__heading" aria-pressed={selectedCourtIds.includes(court.id)} onClick={() => onSelectCourt(court)} aria-label={`${court.name} ${court.type} court`}>
-          <span>{courtFloor(court)}</span><strong>{court.name}</strong><small>{court.type} · {court.surface} · {court.status}</small>
+        {courts.map(court => <button type="button" key={court.id} className="court-timetable__heading" disabled={loading||!!selectedTime&&slotStatus(court,selectedTime)!=='open'} data-preferred-unavailable={!!selectedTime&&slotStatus(court,selectedTime)!=='open'||undefined} aria-pressed={selectedCourtIds.includes(court.id)} onClick={() => onSelectCourt(court)} aria-label={`${court.name} ${court.type} court`}>
+          <span>{courtFloor(court)}</span><strong>{court.name}</strong><small>{selectedTime&&slotStatus(court,selectedTime)!=="open"?"Unavailable at preferred time":`${court.type} · ${court.surface} · ${court.status}`}</small>
         </button>)}
         <div className="court-timetable__times">
           {ranges.map(range => <div key={range.time} style={{ top: `${(range.start - start) / (end - start) * 100}%`, height: `${(range.end - range.start) / (end - start) * 100}%` }}><span>{range.time.split(' — ')[0]}</span></div>)}
         </div>
         {courts.map(court => {
+          const preferredUnavailable=!!selectedTime&&(loading||slotStatus(court,selectedTime)!=='open');
           const events = [
             ...bookings.filter(booking => (booking.courtId ? booking.courtId === court.id : booking.court === court.name) && !['cancelled', 'expired', 'coach_declined'].includes(booking.status.toLowerCase())).flatMap(booking => {
               const range = parseRange(booking.time);
@@ -60,9 +61,9 @@ export function CourtTimetable({ courts, bookings, blocks, slots, date, statusFi
             {ranges.map(range => {
               const state = slotStatus(court, range.time);
               const occupied = events.some(event => event.start < range.end && range.start < event.end);
-              const available = state === 'open' && !occupied && !loading;
-              const stateLabel = loading ? 'Loading availability' : available ? 'Available' : occupied ? 'Reserved' : state === 'elapsed' ? 'Time passed' : state === 'maintenance' ? 'Maintenance' : 'Unavailable';
-              return <button key={range.time} type="button" disabled={!available} className="court-timetable__slot" data-state={available ? 'open' : state}
+              const available = state === 'open' && !occupied && !loading && !preferredUnavailable;
+              const stateLabel = loading ? 'Loading availability' : available ? 'Available' : occupied ? 'Reserved' : state === 'elapsed' ? 'Time passed' : state === 'maintenance' ? 'Maintenance' : preferredUnavailable ? 'Unavailable at preferred time' : 'Unavailable';
+              return <button key={range.time} type="button" disabled={!available} className="court-timetable__slot" data-state={preferredUnavailable&&!occupied?'preferred-unavailable':available ? 'open' : state}
                 aria-pressed={selectedCells ? selectedCells.includes(`${date}|${court.id}|${range.time}`) : selectedCourtIds.includes(court.id) && selectedTime === range.time}
                 data-muted={statusFilter !== 'all' && statusFilter !== state} aria-label={`${court.name}, ${date}, ${range.time}, ${stateLabel}`}
                 onClick={() => onSelectSlot(court, range.time)}

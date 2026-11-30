@@ -19,3 +19,8 @@
 @keyframes operational-enter{from{opacity:0}to{opacity:1}}
 @keyframes operational-pulse{0%,100%{box-shadow:0 0 0 0 currentColor}50%{box-shadow:0 0 0 3px transparent}}
 @media(prefers-reduced-motion:reduce){.operational-action-indicator,.operational-action-dot{animation:none!important}}
+
+.coach-month-actions:empty{display:none}.coach-month-actions .operational-action-indicator{min-width:0;width:100%;justify-content:center;margin-top:3px}
+
+/* Preserve the customer and original time above the contextual action in compact desktop grids. */
+.court-timetable[data-actions=true]{--desk-day-height:var(--desk-action-day-height)}

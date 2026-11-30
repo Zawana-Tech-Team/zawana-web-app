@@ -1,3 +1,4 @@
+import { detachBrowserPush } from '../services/browserPush';
 import { authErrorMessage as firebaseMessage, SESSION_EXPIRED } from '../services/authErrors';
 import { SESSION_EXPIRED_EVENT } from '../services/sessionEvents';
 import { createFirebaseSessionExchange } from '../services/firebaseSession';
@@ -361,6 +362,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
   const logout = async () => {
     exchangeRef.current?.cancel(); sessionOwner.current = null; accountRef.current = null;
+    await detachBrowserPush(user?.id).catch(()=>{});
     try { await api('/auth/logout', { method: 'POST', body: '{}', signal: AbortSignal.timeout(8000) }); }
     catch { window.dispatchEvent(new CustomEvent('zawana-toast', { detail: 'Signed out locally. The server session could not be revoked while the connection is unavailable.' })); }
     finally {

@@ -297,3 +297,8 @@
 .desk-selection-manager__actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .desk-selection-manager__actions>button{min-height:44px;font-size:12px}
 @media(max-width:650px){.desk-selection-actions--compact>div{width:100%}.desk-selection-manager__list>li{flex-direction:column}.desk-selection-manager__actions{flex-wrap:wrap;width:100%}}
+
+.court-timetable__heading[data-preferred-unavailable=true]{background:#eceee8;color:#909788;cursor:not-allowed}
+.court-timetable__heading[data-preferred-unavailable=true]>:is(span,small){color:#909788}
+.court-timetable__slot[data-state=preferred-unavailable]{background:#f0f2ec;color:#9ba392;cursor:not-allowed}
+.court-timetable__slot[data-state=preferred-unavailable]>span{font-size:0}

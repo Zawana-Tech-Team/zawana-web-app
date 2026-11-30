@@ -13,7 +13,7 @@ type Booking = { id: string; title: string; date: string; time: string; courtId?
 type Request = { id: string; bookingId: string; status: string; date: string; time: string; courtId: string; reason: string; courtName?: string; originalCourtName?: string; customerName?: string; reviewReason?: string; original: Pick<Booking, 'id' | 'date' | 'time' | 'courtId'>; booking: Booking };
 export function PrivateRescheduleInbox({ coach = false, memberView = false, onChanged }: { coach?: boolean; memberView?: boolean; onChanged?: () => void }) {
   const revision = useBookingRevision();
-  const { counts } = useOperationalActions();
+  const { items: operationalItems } = useOperationalActions();
   const [params]=useSearchParams();const proposalId=params.get('proposal');const focused=useRef('');
 
   const [rows, setRows] = useState<Request[]>([]), [error, setError] = useState('');
@@ -21,7 +21,7 @@ export function PrivateRescheduleInbox({ coach = false, memberView = false, onCh
   useEffect(() => { let live = true, request = 0; const load = () => { if (document.hidden) return; const generation = ++request; void get<Request[]>('/rescheduling/private').then(rows => { if (live && generation === request) { setRows(rows); setError(''); } }).catch(e => { if (live && generation === request) setError(e.message); }); }; load(); return () => { live = false; }; }, [revision]);
   const visibleRows=memberView?rows.filter(row=>row.status==='PENDING'):rows;
   if (!visibleRows.length && !error) return null;
-  return <section className={memberView ? "private-request-history" : "desk-panel mb-6 p-5"} aria-label="Private course reschedule requests"><h2 className="text-lg font-semibold">{memberView ? 'Coach approvals' : 'Private course reschedule requests'}{coach&&<PendingActionCounter count={counts.coachRequests} label="Coach requests"/>}</h2><p className="mt-1 text-xs text-zawana-500">Original sessions stay reserved until the assigned coach approves a change.</p>{error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}<div className="mt-4 space-y-4">{visibleRows.map(row => <RequestRow key={row.id} row={row} coach={coach} memberView={memberView} onChanged={onChanged} />)}</div></section>;
+  return <section className={memberView ? "private-request-history" : "desk-panel mb-6 p-5"} aria-label="Private course reschedule requests"><h2 className="text-lg font-semibold">{memberView ? 'Coach approvals' : 'Private course reschedule requests'}{coach&&<PendingActionCounter count={operationalItems.filter(item=>item.action==='coach-proposal').length} label="Coach requests"/>}</h2><p className="mt-1 text-xs text-zawana-500">Original sessions stay reserved until the assigned coach approves a change.</p>{error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}<div className="mt-4 space-y-4">{visibleRows.map(row => <RequestRow key={row.id} row={row} coach={coach} memberView={memberView} onChanged={onChanged} />)}</div></section>;
 }
 function RequestRow({ row, coach, onChanged, memberView }: { row: Request; coach: boolean; memberView: boolean; onChanged?: () => void }) {
   const [reason, setReason] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
