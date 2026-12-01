@@ -44,7 +44,9 @@ try {
   const { PrismaClient }=createRequire(new URL('../backend/package.json',import.meta.url))('@prisma/client');
   const db=new PrismaClient({datasources:{db:{url:env.DATABASE_URL}}});page.setDefaultTimeout(15000);
   const changeDay=(date,amount)=>{const day=new Date(`${date}T12:00:00Z`);day.setUTCDate(day.getUTCDate()+amount);return day.toISOString().slice(0,10);};
-  const fit=async(dialog,label)=>assert.ok(await dialog.evaluate(element=>{const box=element.getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight+1&&element.scrollWidth<=element.clientWidth+1;}),label);
+  const fit=async(dialog,label)=>{
+    await page.waitForFunction(element=>{const box=element.getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight+1&&element.scrollWidth<=element.clientWidth+1;},await dialog.elementHandle(),{timeout:5000}).catch(()=>{throw new Error(label);});
+  };
   try {
     await db.user.update({where:{id:data.memberId},data:{phone:'099123456'}});
     const original=await db.booking.update({where:{id:data.bookingId},data:{paymentStatus:'paid'}});

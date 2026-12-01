@@ -39,8 +39,10 @@ try {
   start(['--import', 'tsx', 'src/server.ts'], join(root, 'backend'));
   start(['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(uiPort), '--strictPort'], root);
   await Promise.all([ready(`${api}/health`), ready(ui)]);
-  const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
-  browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
+  const executablePath = process.env.PUSH_BROWSER_BUNDLED ? undefined : ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
+  // Full Chromium's new headless mode is required for native notification tests;
+  // Playwright's default headless shell does not provide the same browser services.
+  browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : { channel: 'chromium' }) });
   const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
   await context.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: ({admin:data.token,badminton_fo:data.foToken,member:data.memberToken,coach:data.coachToken})[pushRole], origin: ui });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
