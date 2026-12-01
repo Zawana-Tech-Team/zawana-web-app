@@ -68,9 +68,17 @@ try {
    const sub=await db.browserPushSubscription.findUniqueOrThrow({where:{endpoint:device.endpoint}}),recipient=await db.user.findUniqueOrThrow({where:{email:({admin:'desk@example.test',badminton_fo:'cashier@example.test',member:'member@example.test',coach:'coach@example.test'})[pushRole]}});assert.equal(sub.userId,recipient.id);assert.equal(sub.sound,true);
    assert.ok(registrations.get(`${ui}/`),'The actual notification service worker is registered');
    const worker=context.serviceWorkers().find(worker=>worker.url().endsWith('/zawana-notifications-sw.js'));assert.ok(worker);
-   // Chrome may suspend/restart a worker between injected push events. Observe the
-   // browser-owned notification store instead of a volatile worker-global spy.
-   const notices=()=>worker.evaluate(async()=> (await self.registration.getNotifications()).map(n=>({title:n.title,tag:n.tag,silent:n.silent,data:n.data})));
+   // Record only successful real native calls. Linux can dismiss a notification
+   // before getNotifications() is queried; persist acceptance in the test worker DB.
+   await worker.evaluate(()=>{
+    const native=self.registration.showNotification.bind(self.registration);
+    self.registration.showNotification=async(title,options)=>{
+     await native(title,options);
+     const accepted=await state('qaNativeAccepted')||[];
+     await state('qaNativeAccepted',[...accepted,{title,...options}],true);
+    };
+   });
+   const notices=()=>worker.evaluate(async()=>await state('qaNativeAccepted')||[]);
    const push=async payload=>cdp.send('ServiceWorker.deliverPushMessage',{origin:ui,registrationId:registrations.get(`${ui}/`),data:JSON.stringify(payload)});
    const payload={id:'chrome-qa-1',userId:recipient.id,title:'Booking response received',body:'Refund review is required.',url:notificationPath,sound:true};
    await push(payload);await page.waitForFunction(()=>true);
@@ -92,7 +100,7 @@ try {
    await push({...payload,id:'after-offline-disable'});await page.waitForTimeout(200);assert.equal((await notices()).some(n=>n.tag==='zawana:after-offline-disable'),false);
    await page.unroute('**/api/notifications/push/subscription');await panel.getByRole('button',{name:'Enable browser alerts',exact:true}).click();await panel.getByRole('button',{name:'Disable browser alerts',exact:true}).waitFor();await page.keyboard.press('Escape');await page.setViewportSize({width:1440,height:1000});await page.getByRole('button',{name:'Sign out',exact:true}).click();
    await page.waitForURL(/\/login/);assert.equal((await db.browserPushSubscription.findUniqueOrThrow({where:{id:sub.id}})).enabled,false);assert.deepEqual(errors,[]);
-   console.log(JSON.stringify({ok:true,role:pushRole,checks:['user-gesture notification permission and authenticated subscription','actual Chrome service worker and native notification rendering via DevTools push injection','sound/mute, duplicate suppression, and safe same-origin links','wrong-account and disabled-device suppression','logout revocation and 1440/768/390/320 settings'],transport:'Browser push injection and backend transport tests are isolated; no external push messages sent.',artifacts}));
+   console.log(JSON.stringify({ok:true,role:pushRole,checks:['user-gesture notification permission and authenticated subscription','actual Chrome service worker and successful native notification API via DevTools push injection','sound/mute, duplicate suppression, and safe same-origin links','wrong-account and disabled-device suppression','logout revocation and 1440/768/390/320 settings'],transport:'Browser push injection and backend transport tests are isolated; no external push messages sent.',artifacts}));
   }catch(error){await page.screenshot({path:join(artifacts,'browser-push-failure.png')}).catch(()=>{});throw error;}
   finally{await db.$disconnect();}
 }finally{await browser?.close();children.forEach(child=>child.kill());}

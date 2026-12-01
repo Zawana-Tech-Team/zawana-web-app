@@ -156,7 +156,7 @@ try {
     };
     const original=await db.booking.findUniqueOrThrow({where:{id:course.id}});const receiptsBefore=await db.transaction.count();const paymentBefore=await db.privateCoursePayment.findUniqueOrThrow({where:{bookingId:course.id}});
     await memberPage.goto(`${ui}/bookings`);
-    await memberPage.getByRole('group',{name:'Booking management',exact:true}).getByRole('button',{name:'Requests',exact:true}).click();
+    await memberPage.getByRole('group',{name:'Booking management',exact:true}).getByRole('button',{name:/^Requests/}).click();
     await memberPage.getByRole('button',{name:'Accept',exact:true}).click();
     await choosePrivateReplacement(memberPage,{date:nextDate,courtName:data.courts[0].name,time:'2:00 PM — 3:00 PM'});
     await memberPage.getByRole('button',{name:'Edit replacement',exact:true}).click();
@@ -171,7 +171,7 @@ try {
     assert.equal((await db.booking.findUniqueOrThrow({where:{id:course.id}})).time,original.time);
     await proposal();await coachPage.reload();pending=coachPage.getByRole('region',{name:'Private course reschedule requests'});await pending.getByRole('button',{name:'Approve new time',exact:true}).click();await pending.getByText('Approved',{exact:true}).waitFor();
     const changed=await db.booking.findUniqueOrThrow({where:{id:course.id}});assert.equal(changed.date,nextDate);assert.equal(changed.time,'2:00 PM — 3:00 PM');assert.equal(changed.coachId,original.coachId);assert.equal(changed.price,original.price);assert.equal(await db.transaction.count(),receiptsBefore);assert.equal((await db.privateCoursePayment.findUniqueOrThrow({where:{bookingId:course.id}})).transactionId,paymentBefore.transactionId);
-    await memberPage.reload();await memberPage.getByRole('group',{name:'Booking management',exact:true}).getByRole('button',{name:'Requests',exact:true}).click();await memberPage.getByText('You’re all caught up',{exact:true}).waitFor();assert.equal(await memberPage.getByText('Approved',{exact:true}).count(),0);
+    await memberPage.reload();await memberPage.getByRole('group',{name:'Booking management',exact:true}).getByRole('button',{name:/^Requests/}).click();await memberPage.getByText('You’re all caught up',{exact:true}).waitFor();assert.equal(await memberPage.getByText('Approved',{exact:true}).count(),0);
     const foContext=await actorContext(data.foToken),foPage=await foContext.newPage();foPage.setDefaultTimeout(15000);
     foPage.on('pageerror',e=>errors.push(e.message));await foPage.goto(`${ui}/badminton-fo/courts`);
     await foPage.getByRole('button',{name:'Booking history',exact:true}).click();
