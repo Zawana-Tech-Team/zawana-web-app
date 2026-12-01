@@ -1,3 +1,5 @@
+import { createRegressionContext } from './browser-context.mjs';
+import {chooseRentalReplacement,reviewRentalReplacement} from './helpers/member-rescheduling.mjs';
 import QRCode from 'qrcode';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
@@ -28,33 +30,39 @@ try {
   await Promise.all([ready(ui), ready(`${api}/health`)]);
   const chrome = process.env.ATTENDANCE_BROWSER_EXECUTABLE_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader'], ...(existsSync(chrome) ? { executablePath: chrome } : {}) });
+  const staffToken=data.tokens.find(row=>row.role==='admin').token;
+  const enrollments=await (await fetch(`${api}/badminton/enrollments`,{headers:{Authorization:`Bearer ${staffToken}`}})).json();
+  const socialEnrollment=enrollments.find(row=>row.userId===data.memberId&&row.categoryCode==='SOCIAL');
+  const initialVisit=await fetch(`${api}/badminton/check-ins`,{method:'POST',headers:{Authorization:`Bearer ${staffToken}`,'Content-Type':'application/json'},body:JSON.stringify({enrollmentId:socialEnrollment.id})});
+  assert.equal(initialVisit.status,201);
   for (const { role, token } of data.tokens) {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
+    const context = await createRegressionContext(browser, { viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
     await context.addInitScript(token => localStorage.setItem('zawana_access_token', token), token);
     const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
     page.on('console', message => { if (/Each child in a list|unique.*key.*prop/.test(message.text())) keyWarnings.push(message.text()); });
     const path = role === 'member' ? '/attendance' : `/${role === 'badminton_fo' ? 'badminton-fo' : role}/attendance`;
     await page.goto(ui + path);
-    await page.getByRole('heading', { name: 'Attendance.' }).waitFor();
+    if(role==='member'){
+      await page.getByRole('heading',{name:'Check-in history',exact:true}).waitFor();await page.getByRole('region',{name:'Selected day check-ins',exact:true}).getByRole('heading',{name:'Ten court visits',exact:true}).waitFor();
+      assert.equal(await page.getByText('People present',{exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Check in student',exact:true}).count(),0);
+      for(const width of [1440,768,390]){await page.setViewportSize({width,height:1000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:join(temp,`member-history-${width}.png`),fullPage:true});}
+    }else{
+    await page.getByRole('heading', { name: 'Attendance',exact:true }).waitFor();
     await page.getByRole('heading', { name: 'Aye Student' }).waitFor();
-    if (role === 'admin') {
-      await page.getByRole('button', { name: 'Check in student' }).click();
-      await page.getByText('Recorded by Attendance Admin').waitFor();
-      await page.reload(); await page.getByText('Recorded by Attendance Admin').waitFor();
-    } else {
-      await page.getByText('Recorded by Attendance Admin').waitFor();
-      assert.equal(await page.getByRole('button', { name: 'Check in student' }).count(), 0);
-    }
+    await page.locator('.attendance-record .attendance-status').filter({hasText:/Checked in|Late/}).first().waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Check in student' }).count(), 0);
     await page.locator('.attendance-record h3 button').first().click();
     const attendanceDialog = page.getByRole('dialog', { name: 'Participant attendance' });
+    await attendanceDialog.getByRole('button',{name:'History',exact:true}).click();
     await attendanceDialog.getByRole('heading', { name: 'Attendance history', exact: true }).waitFor();
+    await attendanceDialog.getByText('Attendance Admin',{exact:false}).first().waitFor();
     assert.ok(await attendanceDialog.evaluate(el => {
       const luminance = color => { const rgb = color.match(/[\d.]+/g).slice(0, 3).map(Number).map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722; };
       const css = getComputedStyle(el), a = luminance(css.color), b = luminance(css.backgroundColor);
       return (Math.max(a, b) + .05) / (Math.min(a, b) + .05) >= 4.5;
     }), 'Dialog body text meets normal-text contrast');
 
-    await attendanceDialog.getByText('Independently purchased private course.', { exact: false }).waitFor();
+    await attendanceDialog.getByRole('button',{name:'Overview',exact:true}).click();await attendanceDialog.getByRole('heading',{name:'Package information',exact:true}).waitFor();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await page.waitForFunction(() => {
@@ -83,56 +91,46 @@ try {
       await page.setViewportSize({ width, height: 1000 });
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${role} ${width}: no overflow`);
       await page.screenshot({ path: join(temp, `${role}-${width}.png`), fullPage: true });
-      await page.locator('.attendance-list-panel').screenshot({ path: join(temp, `attendance-list-${role}-${width}.png`) });
+      await page.getByRole('group',{name:'Attendance view',exact:true}).getByRole('button',{name:'Records',exact:true}).click();await page.locator('.attendance-list-panel').screenshot({ path: join(temp, `attendance-list-${role}-${width}.png`) });await page.getByRole('group',{name:'Attendance view',exact:true}).getByRole('button',{name:'Calendar',exact:true}).click();
+    }
     }
     if (role === 'member' || role === 'badminton_fo') {
       const bookingsPath = role === 'member' ? '/bookings' : '/badminton-fo/bookings';
       await page.goto(ui + bookingsPath);
       if (role === 'member') {
-        await page.getByRole('button', { name: 'Change Date / Time', exact: true }).first().click();
-        await page.getByRole('heading', { name: 'Reschedule your court', exact: true }).waitFor();
-        assert.ok(page.url().endsWith(`/bookings/${data.bookingId}/reschedule`));
-        assert.equal(await page.getByRole('dialog').count(), 0, 'Rescheduling must be a page, not a modal');
-        const dateLabel = new Date(`${data.targetDate}T00:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-        await page.getByRole('button', { name: dateLabel, exact: true }).click();
-        await page.screenshot({ path: join(temp, 'reschedule-dates-mobile.png'), fullPage: true });
-        await page.getByRole('button', { name: 'Choose courts', exact: true }).click();
-        await page.getByRole('button', { name: /2F SOP Court/, expanded: false }).click();
-        await page.getByRole('button', { name: '2F SOP Court, 6:00 AM — 7:00 AM, Available', exact: true }).click();
-        await page.getByRole('button', { name: '2F SOP Court, 7:00 AM — 8:00 AM, Available', exact: true }).click();
-        assert.equal(await page.getByRole('button', { name: '2F SOP Court, 6:00 AM — 7:00 AM, Selected', exact: true }).count(), 0, 'One replacement session only');
-        await page.getByRole('button', { name: '2F SOP Court, 3:00 PM — 4:00 PM, Available', exact: true }).click();
-        await page.getByRole('button', { name: 'Review selected reschedule', exact: true }).click();
-        await page.getByText('Price difference: 5,000 MMK', { exact: true }).waitFor();
-        assert.equal(await page.getByRole('button', { name: 'Confirm reschedule', exact: true }).isDisabled(), true);
-        const unchanged = await (await fetch(`${api}/court-booking/bookings/${data.bookingId}/changes`, { headers: { Authorization: `Bearer ${token}` } })).json();
-        assert.equal(unchanged.booking.time, '8:00 AM — 9:00 AM', 'Reviewing a price adjustment must preserve the original booking');
-        await page.getByRole('button', { name: 'Edit court selection', exact: true }).click();
-        await page.getByRole('button', { name: '2F SOP Court, 6:00 AM — 7:00 AM, Available', exact: true }).click();
-        await page.screenshot({ path: join(temp, 'reschedule-courts-mobile.png'), fullPage: true });
-        await page.locator('#reschedule-summary').getByRole('button', { name: 'Review change', exact: true }).click();
-        await page.getByRole('heading', { name: 'Review your change', exact: true }).waitFor();
-        assert.equal(await page.getByRole('dialog').count(), 0);
-        await page.getByLabel('Reason', { exact: true }).fill('Customer requests morning training');
-        await page.screenshot({ path: join(temp, 'reschedule-review-mobile.png'), fullPage: true });
-        await page.setViewportSize({ width: 1440, height: 1000 });
-        await page.screenshot({ path: join(temp, 'reschedule-review-desktop.png'), fullPage: true });
-        await page.getByRole('button', { name: 'Confirm reschedule', exact: true }).click();
-        await page.getByRole('heading', { name: 'Court booking rescheduled', exact: true }).waitFor();
-        await page.getByText('Booking rescheduled successfully.', { exact: true }).waitFor();
-        await page.getByRole('button', { name: 'Back to bookings', exact: true }).click();
+        const rental=page.locator('details.member-booking-row').filter({hasText:'2F SOP Court'});
+        await rental.locator('summary').click();
+        await rental.getByRole('button', { name: 'Change Date / Time', exact: true }).click();
+        await page.waitForURL(`**/bookings/${data.bookingId}/reschedule`);
+        await chooseRentalReplacement(page,{date:data.targetDate,courtName:'2F SOP Court',time:'3:00 PM — 4:00 PM'});
+        const summary=page.getByRole('region',{name:'Reschedule Summary',exact:true});
+        await summary.getByText('+5,000 MMK',{exact:true}).waitFor();
+        await reviewRentalReplacement(page);
+        await page.getByRole('button',{name:'Pay 5,000 MMK & Reschedule',exact:true}).waitFor();
+        const unchanged=await (await fetch(`${api}/court-booking/bookings/${data.bookingId}/changes`,{headers:{Authorization:`Bearer ${token}`}})).json();
+        assert.equal(unchanged.booking.time,'8:00 AM — 9:00 AM');
+        await page.getByRole('button',{name:'Edit replacement',exact:true}).click();
+        await page.getByRole('button',{name:'2F SOP Court, 6:00 AM — 7:00 AM, Available',exact:true}).click();
+        await reviewRentalReplacement(page);
+        await summary.getByText('0 MMK',{exact:true}).waitFor();
+        await page.screenshot({path:join(temp,'reschedule-review-mobile.png'),fullPage:true});
+        await page.setViewportSize({width:1440,height:1000});
+        await page.screenshot({path:join(temp,'reschedule-review-desktop.png'),fullPage:true});
+        await page.getByRole('button',{name:'Confirm Replacement',exact:true}).click();
+        await page.getByText('Your replacement is confirmed.',{exact:true}).waitFor();
+        await page.getByRole('button',{name:'Back to bookings',exact:true}).click();
       } else {
         await page.getByRole('button', { name: 'Reschedule', exact: true }).first().click();
-        await page.getByRole('heading', { name: 'Reschedule your court', exact: true }).waitFor();
+        await page.getByRole('heading', { name: 'Reschedule court rental', exact: true }).waitFor();
         assert.ok(page.url().includes('/badminton-fo/bookings/'));
-        assert.equal(await page.getByRole('dialog').count(), 0);
-        await page.getByRole('link', { name: 'Back to bookings', exact: true }).first().click();
+        const moveDialog=page.getByRole('dialog');await moveDialog.getByRole('button',{name:'Cancel',exact:true}).click();
       }
-      await page.getByRole('button', { name: 'Details & history', exact: true }).first().click();
+      if(role==='member')await page.locator('details.member-booking-row').filter({hasText:'2F SOP Court'}).locator('summary').click();
+      await page.getByRole('button', { name: role === 'member' ? 'Details & history' : 'View Details', exact: true }).first().click();
       const dialog = page.getByRole('dialog', { name: 'Court booking details' });
       await dialog.getByRole('heading', { name: 'Booking history', exact: true }).waitFor();
       if (role === 'member') {
-        await dialog.getByText('Customer requests morning training', { exact: true }).waitFor();
+        await dialog.getByText('Member self-reschedule', { exact: true }).waitFor();
         await dialog.getByRole('button', { name: 'Cancel Booking', exact: true }).click();
         await dialog.getByLabel('Cancellation reason').fill('Customer cannot attend the new date');
         await dialog.getByRole('button', { name: 'Submit cancellation request', exact: true }).click();
@@ -192,14 +190,15 @@ try {
     if (role === 'admin') {
       await page.setViewportSize({ width: 1440, height: 1000 });
       await page.goto(`${ui}/admin/court-rentals/${data.bookingId}/reschedule`);
-      await page.getByRole('heading', { name: 'Reschedule your court', exact: true }).waitFor();
-      assert.equal(await page.getByRole('dialog').count(), 0);
-      await page.getByRole('heading', { name: 'Make time to play.', exact: true }).waitFor();
+      await page.getByRole('heading', { name: 'Reschedule court rental', exact: true }).waitFor();
+      const adminMove=page.getByRole('dialog');await adminMove.waitFor();
       await page.screenshot({ path: join(temp, 'reschedule-dates-admin-desktop.png'), fullPage: true });
+      await adminMove.getByRole('button',{name:'Cancel',exact:true}).click();
       await page.goto(ui + '/admin/badminton-packages');
       await page.getByRole('button', { name: 'Edit Legacy review package', exact: true }).click();
       const categoryDialog = page.getByRole('dialog', { name: 'Edit badminton package' });
       await categoryDialog.getByLabel('Badminton category', { exact: true }).selectOption({ label: 'Social · SOCIAL' });
+      await categoryDialog.locator('summary').filter({hasText:'Legacy category review'}).click();
       await categoryDialog.getByRole('checkbox', { name: /I reviewed this package/ }).check();
       await categoryDialog.getByRole('button', { name: 'Save changes', exact: true }).click();
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -223,8 +222,8 @@ try {
     }
     if (role === 'member') {
       await page.goto(ui + '/member');
-      await page.locator('.workspace-cover').waitFor();
-      await page.getByRole('button', { name: /Scan to check in/ }).waitFor();
+      await page.getByRole('navigation',{name:'Quick actions',exact:true}).getByRole('link',{name:'Packages & check-in',exact:true}).waitFor();
+      assert.equal(await page.locator('.workspace-cover').count(),0);
       await page.goto(ui + '/membership', { waitUntil: 'domcontentloaded' }); await page.getByRole('link', { name: 'Scan to check in' }).first().waitFor();
       await page.getByRole('heading', { name: 'Foundation twelve' }).first().waitFor();
       await page.getByRole('heading', { name: 'Ten court visits' }).first().waitFor();
@@ -236,7 +235,7 @@ try {
     execFileSync(join(root, 'backend/node_modules/.bin/tsx'), ['tests/attendance-browser-fixture.ts', '--reset-profile-rate'], { cwd: join(root, 'backend'), env, stdio: 'pipe' });
   }
   const fo = data.tokens.find(t => t.role === 'badminton_fo');
-  const member = data.tokens.find(t => t.role === 'member');
+  const member = data.qrMember;
   const apiRequest = (path, token, body) => fetch(api + path, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   assert.equal((await apiRequest('/check-in/qr', member.token, {})).status, 403);
   const generatedAt = Date.now();
@@ -255,15 +254,15 @@ try {
   assert.equal(restoredSocial.expiresAt, issued.expiresAt, 'Restart cannot extend QR validity');
   assert.equal(restored.slots.length, 2);
   assert.equal(restored.slots.find(row => row.slot === 2).qr.categoryCode, 'PATHWAY');
-  const watchContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const watchContext = await createRegressionContext(browser, { viewport: { width: 1440, height: 1000 } });
   await watchContext.addInitScript(token => localStorage.setItem('zawana_access_token', token), fo.token);
   const watch = await watchContext.newPage(); watch.on('pageerror', e => errors.push(e.message));
-  await watch.goto(ui + '/badminton-fo/attendance');
+  await watch.goto(ui + '/badminton-fo/check-in');
   const liveSocial = watch.getByRole('region', { name: 'Badminton attendance QR generation', exact: true }).getByRole('article', { name: 'QR slot 1', exact: true });
   await liveSocial.getByText('0 check-ins', { exact: true }).waitFor();
   const png = join(temp, 'entry-qr.png');
   await QRCode.toFile(png, `${ui}/check-in#${issued.token}`);
-  const qrContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const qrContext = await createRegressionContext(browser, { viewport: { width: 390, height: 844 } });
   await qrContext.addInitScript(token => localStorage.setItem('zawana_access_token', token), member.token);
   const scan = await qrContext.newPage();
   scan.on('pageerror', e => errors.push(e.message));
@@ -290,7 +289,7 @@ try {
   await liveSocial.getByText('2 check-ins', { exact: true }).waitFor();
   await liveSocial.getByRole('img', { name: 'Social attendance QR code' }).waitFor();
   await liveSocial.getByText('Attendance history', { exact: true }).click();
-  await liveSocial.getByText('Aye Student', { exact: true }).waitFor();
+  await liveSocial.getByText('QR Scan Member', { exact: true }).waitFor();
   await liveSocial.getByText('Ko Second Member', { exact: true }).waitFor();
   await watch.screenshot({ path: join(temp, 'category-qr-live-count-history.png') });
   await watchContext.close();
@@ -300,19 +299,21 @@ try {
   const profile = await fetch(api + '/auth/me', { headers: { Authorization: `Bearer ${member.token}` } });
   assert.equal(profile.status, 200, 'Member session remains valid after QR redemption');
   await scan.goto(ui + '/attendance');
-  await scan.getByRole('heading', { name: /^Attendance list/ }).waitFor().catch(async error => {
+  await scan.getByRole('heading', { name: 'Check-in history',exact:true }).waitFor().catch(async error => {
     await scan.screenshot({ path: join(temp, 'qr-attendance-failure.png'), fullPage: true });
     console.error({ url: scan.url(), body: await scan.locator('body').innerText(), errors, artifacts: temp }); throw error;
   });
-  await scan.locator('.attendance-list-mobile').getByText('Ten court visits', { exact: true }).waitFor();
-  await scan.locator('.attendance-list-panel').screenshot({ path: join(temp, 'attendance-list-package-mobile.png') });
-  await scan.getByRole('button', { name: 'Filters', exact: true }).click();
-  await scan.locator('.attendance-extra-filters').screenshot({ path: join(temp, 'attendance-filters-mobile.png') });
-  await scan.setViewportSize({ width: 1440, height: 1000 });
-  await scan.locator('.attendance-list-panel').screenshot({ path: join(temp, 'attendance-list-package-desktop.png') });
+  const memberVisits=scan.getByRole('region',{name:'Selected day check-ins',exact:true});
+  await memberVisits.getByRole('heading',{name:'Ten court visits',exact:true}).waitFor();
+  await memberVisits.getByRole('heading',{name:'Foundation twelve',exact:true}).waitFor();
+  assert.equal(await scan.getByRole('button',{name:'Filters',exact:true}).count(),0);
+  await scan.locator('.member-attendance-calendar-layout').screenshot({path:join(temp,'attendance-calendar-package-mobile.png')});
+  await memberVisits.screenshot({path:join(temp,'attendance-records-mobile.png')});
+  await scan.setViewportSize({width:1440,height:1000});
+  await scan.locator('.member-attendance-calendar-layout').screenshot({path:join(temp,'attendance-calendar-package-desktop.png')});
   await qrContext.close();
   console.log('PASS two independent category QR slots across refresh/API restart, shared member scans, per-member duplicate protection, exact-category deduction and package reauthentication');
-  const publicContext = await browser.newContext();
+  const publicContext = await createRegressionContext(browser, );
   const publicPage = await publicContext.newPage();
   publicPage.on('console', message => { if (/Each child in a list|unique.*key.*prop/.test(message.text())) keyWarnings.push(message.text()); });
   for (const path of ['/', '/login']) {

@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
@@ -52,7 +53,7 @@ try {
   });
   const chrome = process.env.COURT_BROWSER_EXECUTABLE_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(chrome && existsSync(chrome) ? { executablePath: chrome } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1100 }, reducedMotion: 'no-preference' });
+  const context = await createRegressionContext(browser, { viewport: { width: 1440, height: 1100 }, reducedMotion: 'no-preference' });
   await context.addInitScript(token => localStorage.setItem('zawana_access_token', token), data.token);
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
@@ -66,6 +67,7 @@ try {
     if (!await button.count()) await page.getByRole('button', { name: 'Next month' }).click();
     await button.click();
   }
+  await page.getByText('Preferred times (optional)', { exact: true }).click();
   await page.getByRole('button', { name: 'Preferred time 8:00 AM — 9:00 AM', exact: true }).click();
   await page.getByRole('button', { name: 'Preferred time 9:00 AM — 10:00 AM', exact: true }).click();
   await page.screenshot({ path: join(artifacts, 'court-dates-desktop.png'), fullPage: true });
@@ -83,9 +85,23 @@ try {
   await upper.getByRole('button', { name: /Court 5/ }).click();
   await page.getByRole('button', { name: 'Court 5, 8:00 AM — 9:00 AM, Available', exact: true }).click();
   await page.screenshot({ path: join(artifacts, 'court-sessions-desktop.png'), fullPage: true });
-  assert.equal(await page.locator('#booking-summary').getByText('3 sessions', { exact: true }).count(), 1);
+  assert.equal(await page.getByRole('region', { name: 'Booking summary', exact: true }).getByText('3 sessions', { exact: true }).count(), 1);
+  await page.getByRole('button', { name: 'Edit dates & times', exact: true }).click();
+  assert.equal(await page.getByRole('button', { name: label(data.dates[0]), exact: true }).getAttribute('aria-pressed'), 'true');
+  await page.getByRole('button', { name: 'Choose courts', exact: true }).click();
+  await page.getByRole('button', { name: 'Review booking', exact: true }).click();
+  const review = page.getByRole('dialog', { name: 'Review booking', exact: true });
+  await review.waitFor();
+  assert.equal(await review.getByRole('button', { name: /^Remove / }).count(), 3);
+  await review.getByRole('heading',{name:'Court 1 (2nd floor)',exact:true}).first().waitFor();await review.getByRole('heading',{name:'Court 5 (6th floor)',exact:true}).waitFor();
+  for(const width of [1440,768,390,320]){await page.setViewportSize({width,height:900});const bounds=await review.boundingBox();assert.ok(bounds&&bounds.x>=0&&bounds.y>=0&&bounds.x+bounds.width<=width+1&&bounds.y+bounds.height<=901);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.screenshot({path:join(artifacts,`review-booking-${width}.png`),fullPage:true});}
+  await page.setViewportSize({width:1440,height:1000});
+  await page.keyboard.press('Escape');
+  await review.waitFor({ state: 'hidden' });
+  assert.equal(await page.getByRole('button', { name: 'Review booking', exact: true }).evaluate(el => document.activeElement === el), true, 'Review restores focus');
+  await page.getByRole('button', { name: 'Review booking', exact: true }).click();
   const response = page.waitForResponse(r => r.url().endsWith('/bookings') && r.request().method() === 'POST');
-  await page.getByRole('button', { name: 'Book & record payment', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm booking', exact: true }).click();
   const confirmed = await response;
   assert.equal(confirmed.status(), 201, await confirmed.text());
   const payload = confirmed.request().postDataJSON();

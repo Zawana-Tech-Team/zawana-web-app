@@ -13,7 +13,7 @@ flowchart LR
   Contexts[Auth / App / Operations contexts]
   APIClient[src/api.ts: fetch + bearer token]
   Express[Express API: backend/src/server.ts]
-  Auth[JWT verification + current DB role]
+  Auth[Persisted session + current DB role]
   Validation[Zod request validation]
   Handlers[Booking, package, notification, admin handlers]
   StoreMenu[Mounted Store and Menu Express routers]
@@ -24,7 +24,7 @@ flowchart LR
 
   Browser --> Vite --> React --> Router --> Contexts
   Contexts --> APIClient
-  APIClient -->|HTTP JSON + Bearer JWT| Express
+  APIClient -->|HTTP JSON + bearer session| Express
   Express --> Auth --> Validation --> Handlers --> Prisma --> SQLite
   Express --> StoreMenu --> Prisma
   Handlers -->|checkout request| KPay
@@ -38,8 +38,8 @@ flowchart LR
 |---|---|---|---|
 | Frontend dev server | Root `npm run dev` → Vite | Usually `5173` | Serves React and compiles TypeScript/JSX during development. |
 | Backend dev server | Root `npm run api` → `backend/src/server.ts` via `tsx watch` | `PORT`, default `8000` | Serves the JSON API, auth, bookings, packages, notifications, and operational endpoints. |
-| Backend production build | `backend` TypeScript build | `backend/dist/server.js` | Compiled API entrypoint. |
-| Database | Prisma datasource | SQLite by default | Stores users, bookings, courses, packages, transactions, and operational records. |
+| Backend production build | `backend` TypeScript build | `backend/dist/src/server.js` | Compiled API entrypoint. |
+| Database | Prisma datasource | SQLite locally; PostgreSQL in production | Stores users, bookings, courses, packages, transactions, and operational records. |
 
 The browser’s API origin is `VITE_API_URL`, defaulting to `http://localhost:8000/api`.
 
@@ -58,10 +58,17 @@ flowchart TD
   AppProvider[AppProvider]
   OperationsProvider[OperationsProvider]
   App[src/App.tsx]
-  Main --> Strict --> BrowserRouter --> AuthProvider --> AppProvider --> OperationsProvider --> App
+  MotionConfig[MotionConfig]
+  BrowserNotificationsProvider[BrowserNotificationsProvider]
+  OperationalActionsProvider[OperationalActionsProvider]
+  LanguageProvider[LanguageProvider]
+  Main --> Strict --> MotionConfig --> BrowserRouter --> AuthProvider --> BrowserNotificationsProvider --> OperationalActionsProvider --> AppProvider --> OperationsProvider --> LanguageProvider --> App
 ```
 
 - **AuthProvider** restores the stored token by requesting `/auth/me`, and exposes login, signup, logout, and the current account.
+- **BrowserNotificationsProvider** manages browser push registration and alert preferences; `NotificationOptIn` renders its login prompt.
+- **OperationalActionsProvider** synchronizes role-scoped pending work independently of notification read state.
+- **LanguageProvider** supplies locale and translated labels.
 - **AppProvider** loads general booking and notification summaries used by member-oriented screens.
 - **OperationsProvider** loads the operational datasets needed by staff dashboards. Requests are selected according to the signed-in role and settled independently so one failed dataset does not reject every other result.
 - **App** declares public, member, staff, coach, and admin routes.
@@ -76,7 +83,7 @@ flowchart TD
 4. Parses JSON and converts non-2xx responses into errors carrying status and validation/conflict detail.
 5. Exposes `get`, `post`, `patch`, `put`, and `del` helpers.
 
-The JWT is kept in `localStorage` under `zawana_access_token`. The API verifies the token, then reloads the user from the database for each authenticated request. Authorization therefore uses the current database role and active flag rather than trusting only the role embedded when the token was issued.
+Firebase identity proofs are exchanged at `/api/auth/session` for an application access credential, stored under `zawana_access_token`. The API authenticates this persisted session and checks expiry, revocation and the current database user. Authorization uses the current database role and active flag. Database password sign-in is restricted to explicitly configured local SQLite development/test mode.
 
 ### Route and layout model
 
@@ -143,8 +150,8 @@ sequenceDiagram
   participant Zod as Zod validation
   participant DB as Prisma + SQLite
   UI->>Client: get/post/patch(path, JSON)
-  Client->>API: HTTP + Bearer JWT
-  API->>Auth: Verify JWT and reload active user/role
+  Client->>API: HTTP + bearer access credential
+  API->>Auth: Authenticate persisted session and current user/role
   Auth-->>API: req.user or 401/403
   API->>Zod: Validate write payload/query
   Zod-->>API: Parsed input or 400
@@ -158,7 +165,7 @@ sequenceDiagram
 
 | Path | Responsibility |
 |---|---|
-| `backend/src/server.ts` | Active Express server, middleware, JWT/password auth, permissions, most API handlers, reservation expiry, availability checks, transactions, notifications, and KPay callback. |
+| `backend/src/server.ts` | Active Express server, middleware, persisted sessions and identity exchange, permissions, most API handlers, reservation expiry, availability checks, transactions, notifications, and KPay callback. |
 | `backend/src/services/kpay.ts` | KPay adapter contract, outbound checkout request, configuration check, and HMAC webhook-signature validation. |
 | `backend/src/routes/store.ts` | Modular Store API routes for product/category/inventory/store-order functions; mounted by the active server. |
 | `backend/src/routes/menu.ts` | Modular Cafe menu routes; mounted by the active server. |
@@ -199,12 +206,11 @@ The active API uses the `/api` prefix. Important areas include:
 
 ### Sign-in
 
-1. `POST /api/auth/login` receives email/password.
-2. Backend looks up the user and verifies the bcrypt password hash.
-3. Backend returns user data and a signed JWT.
-4. Frontend stores the token and user in AuthContext/local storage.
-5. Later requests attach the bearer token.
-6. The active backend verifies the token and reloads user `id`, `role`, `name`, `email`, and `active` from Prisma.
+1. Firebase sign-in supplies an identity proof to `/api/auth/session`.
+2. The server validates the proof and account policy, then issues a persisted application session with access/refresh credentials.
+3. The frontend stores the application access credential and attaches it as a bearer token.
+4. API middleware authenticates the persisted session, including expiry/revocation and the current database user/role.
+5. The explicit SQLite development/test mode supports database password login; production configuration rejects that mode.
 
 ### Role model
 
@@ -344,7 +350,7 @@ The private-course **Pay now** action described above intentionally does not use
 
 ## 7. API security and consistency rules
 
-- Never trust a frontend role check as authorization. Every write route must validate the JWT role server-side.
+- Never trust a frontend role check as authorization. Every write route must validate the current session, role and record ownership server-side.
 - Member booking reads and mutations must be scoped to `req.user.id`.
 - Coach actions must compare the booking’s `coachId` with the coach profile linked to `req.user.id`.
 - Booking/payment status changes should be server-generated, not accepted as arbitrary client status strings.
@@ -365,7 +371,8 @@ VITE_API_URL=http://localhost:8000/api
 
 ```dotenv
 DATABASE_URL="file:./dev.db"
-JWT_SECRET="change-this-in-production"
+# AUTH_MODE defaults to firebase. Configure Firebase using the production auth guide.
+# Local database-auth mode also requires a private JWT_SECRET of at least 32 characters.
 PORT=8000
 CLIENT_URL="http://localhost:5173"
 PUBLIC_API_URL="http://localhost:8000"
@@ -397,7 +404,7 @@ npm run dev
 
 ## 9. Architecture caveats and current boundaries
 
-1. **Two backend layouts exist.** The running server is the monolithic `backend/src/server.ts`; `backend/src/app.ts` and many neighboring routers are not the code path used by current scripts, except Store/Menu routers explicitly mounted by `server.ts`.
+1. **Two backend layouts exist.** The running entrypoint is `backend/src/server.ts`, which mounts domain routers and registers extracted app-level handlers. `backend/src/app.ts` is not the entrypoint used by current scripts; check the registrations in `server.ts` before editing a similarly named router.
 2. **Database links are not uniformly relational.** PrivateCourse-to-Booking is stored in booking metadata, and `PaymentAttempt` references different resource types through a polymorphic string pair.
 3. **Payment and reservation state differ.** A booking may be confirmed while payment remains pending, particularly for the temporary private-course flow. Do not display it as paid or include it as a paid transaction until money is actually collected.
 4. **Some legacy domain models remain.** `Student`, generic `MembershipPlan`/`Membership`, and static UI data have persisted/legacy consumers; removing them requires a usage audit.
@@ -413,8 +420,32 @@ For a practical walkthrough, read files in this order:
 3. `src/api.ts` — HTTP/auth header behavior.
 4. `src/context/AuthContext.tsx` and `src/context/OperationsContext.tsx` — client session and data loading.
 5. A screen such as `src/pages/CourtBooking.tsx` or `src/pages/PrivateCourse.tsx` — UI state and user actions.
-6. The matching handler in `backend/src/server.ts` — validation, authorization and persistence.
+6. The matching registration in `backend/src/server.ts`, then its handler module — validation, authorization and persistence.
 7. The relevant models in `backend/prisma/schema.prisma` — data shape and foreign keys.
 8. The newest relevant file under `backend/prisma/migrations/` — how the schema reached its current state.
 
 This sequence follows the actual request path from user interaction to persisted row and back to rendered state.
+
+## 11. Stabilized module boundaries and release checks
+
+`Operations.tsx` remains the route/workspace composer. The extracted modules own their existing UI state and actions:
+
+| Area | Entry module |
+| --- | --- |
+| Staff court availability, selections and dialogs | `src/components/court-desk/CourtDesk.tsx` |
+| Staff booking / request / refund tabs and paginated history | `src/components/court-desk/StaffBookingWorkspace.tsx` |
+| Staff booking metadata and tab parsing | `src/components/court-desk/staffBookingPresentation.ts` |
+| Package activation and member selection | `src/components/badminton/BadmintonPackageActivation.tsx` |
+| Coach booking and replacement tabs | `src/components/coach/CoachBookings.tsx` |
+| Store and café checkout / receipt workflows | `src/components/store/StorePOS.tsx`, `src/components/cafe/CafePOS.tsx` |
+| Existing shared operations table, modal, time and receipt primitives | `src/components/operations/OperationsPrimitives.tsx` |
+| User/identity management handlers | `backend/src/routes/userManagement.ts` |
+| Badminton package CRUD | `backend/src/routes/badmintonPackages.ts` |
+| Transaction reads | `backend/src/routes/transactionQueries.ts` |
+| Database readiness and release identity | `backend/src/routes/readiness.ts` |
+
+The backend entrypoint registers these app-level handlers at their original middleware positions. Authorization, package audit protection, identity synchronization, transactional writes and response shapes belong to the existing domain contracts; extracting a handler does not authorize changing them. The retained legacy time parser in `backend/src/domain/legacyBookingTime.ts` is separate from active booking policies and must not replace their stricter validation.
+
+`node scripts/verify-stabilization.mjs` runs the application-wide source lint, seven domain gates, deployment safeguard tests, both builds and backend tests. Add `--browser` for the shared 60-journey browser inventory. CI also tests both schema providers, PostgreSQL concurrency, payments and migrations. Use disposable databases with the guarded test URLs; never repurpose configured application data as fixtures.
+
+The release pipeline and host requirements are documented in [deployment-runbook.md](docs/deployment-runbook.md). A successful local build does not certify remote CI, secrets, proxy configuration or the production deployment.

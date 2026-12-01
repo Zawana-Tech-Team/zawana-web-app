@@ -1,3 +1,4 @@
+import { NavigationActionCounter, OperationalActionHealth } from './operational-actions/OperationalActionUI';
 import { LayoutGroup } from "framer-motion";
 import { WorkspaceNavLink } from "./Interactions";
 import { useEffect, useId, useState, type ReactNode } from "react";
@@ -17,6 +18,7 @@ import {
   LogOut,
   Menu,
   Package,
+  ScanLine,
   Settings,
   ShoppingBag,
   Stethoscope,
@@ -45,7 +47,6 @@ const configs: Record<Exclude<UserRole, "member">, RoleConfig> = {
     label: "Zawana Admin",
     eyebrow: "Central Management",
     items: [
-      { to: "/admin/course-finance", label: "Course Bookings & Finance", icon: CalendarDays },
       { to: "/admin", label: "Dashboard", icon: LayoutDashboard },
       { to: "/admin/attendance", label: "Attendance", icon: CalendarDays },
       { to: "/admin/users", label: "Users", icon: Users },
@@ -64,25 +65,13 @@ const configs: Record<Exclude<UserRole, "member">, RoleConfig> = {
             label: "Badminton Packages",
             icon: Package,
           },
-          { to: "/admin/coaches", label: "Coach Packages", icon: UserRound },
+          { to: "/admin/badminton-categories", label: "Package Categories", icon: Package },
+          { to: "/admin/coaches", label: "Coaches", icon: UserRound },
           {
             to: "/admin/private-courses",
             label: "Private Courses",
             icon: CalendarDays,
           },
-        ],
-      },
-      {
-        to: "/admin/gym",
-        label: "Gym",
-        icon: Dumbbell,
-        children: [
-          {
-            to: "/admin/gym-coaches",
-            label: "Coach Management",
-            icon: UserRound,
-          },
-          { to: "/admin/gym-packages", label: "Gym Packages", icon: Dumbbell },
         ],
       },
       { to: "/admin/finance", label: "Finance", icon: BarChart3 },
@@ -104,23 +93,19 @@ const configs: Record<Exclude<UserRole, "member">, RoleConfig> = {
       { to: "/badminton-fo", label: "Dashboard", icon: LayoutDashboard },
       { to: "/badminton-fo/attendance", label: "Attendance", icon: CalendarDays },
       {
-        to: "/badminton-fo/check-in",
-        label: "Package Check-In & Sales",
-        icon: ClipboardList,
+        to: "/badminton-fo/packages",
+        label: "Packages",
+        icon: Package,
       },
+      { to: "/badminton-fo/check-in", label: "Check-in", icon: ScanLine },
       {
         to: "/badminton-fo/courts",
         label: "Court Rental Desk",
         icon: CalendarDays,
       },
       {
-        to: "/badminton-fo/active-packages",
-        label: "Active Packages",
-        icon: ClipboardList,
-      },
-      {
         to: "/badminton-fo/transactions",
-        label: "Transactions",
+        label: "Finance",
         icon: CreditCard,
       },
     ],
@@ -207,12 +192,10 @@ const configs: Record<Exclude<UserRole, "member">, RoleConfig> = {
     label: "Coach Portal",
     eyebrow: "My Coaching Workspace",
     items: [
-      { to: "/coach/course-finance", label: "Course Bookings & Finance", icon: CalendarDays },
       { to: "/coach", label: "Dashboard", icon: LayoutDashboard },
       { to: "/coach/attendance", label: "Attendance", icon: CalendarDays },
-      { to: "/coach/schedule", label: "My Calendar", icon: CalendarDays },
-      { to: "/coach/training", label: "Gym Training", icon: Dumbbell },
-      { to: "/coach/bookings", label: "Bookings", icon: ClipboardList },
+      { to: "/coach/schedule", label: "My calendar", icon: CalendarDays },
+      { to: "/coach/bookings", label: "Bookings & requests", icon: ClipboardList },
       { to: "/coach/clients", label: "Customers", icon: Users },
     ],
   },
@@ -258,7 +241,7 @@ function NavGroup({
         className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-zawana-gold ${active ? "text-zawana-accent" : "text-zawana-600 hover:bg-zawana-800"}`}
       >
         <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
-        <span className="flex-1">{t(item.label)}</span>
+        <span className="flex-1">{t(item.label)}</span><NavigationActionCounter path={item.to} label={item.label}/>
         <ChevronRight
           size={14}
           aria-hidden="true"
@@ -295,7 +278,7 @@ function NavItems({
           <WorkspaceNavLink
             key={to}
             to={to}
-            end
+            end={to !== "/badminton-fo/packages"}
             onClick={onNavigate}
             className={({ isActive }) =>
               `group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zawana-gold ${isActive ? "bg-zawana-gold-soft text-zawana-950 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-zawana-accent" : "text-zawana-600 hover:bg-zawana-800 hover:text-zawana-950"}`
@@ -307,7 +290,7 @@ function NavItems({
               className="shrink-0"
               aria-hidden="true"
             />
-            <span className="min-w-0 flex-1 truncate">{t(label)}</span>
+            <span className="min-w-0 flex-1 truncate">{t(label)}</span><NavigationActionCounter path={to} label={label}/>
             <ChevronRight
               size={14}
               aria-hidden="true"
@@ -520,7 +503,7 @@ export default function RoleLayout({
             </div>
             <div className="ml-auto flex items-center gap-2 sm:gap-3">
               <LanguageSwitcher />
-              <NotificationBell />
+              <NotificationBell /><OperationalActionHealth/>
               <div className="hidden items-center gap-2 border-l border-zawana-border pl-3 sm:flex">
                 <span className="grid h-9 w-9 place-items-center rounded-xl bg-zawana-gold-soft text-xs font-bold text-zawana-accent">
                   {initials(user?.name)}
@@ -535,7 +518,7 @@ export default function RoleLayout({
             </div>
           </header>
           <div id="main-content" tabIndex={-1}>
-            <WorkspaceCover role={role} />
+            {!['coach','admin','badminton_fo'].includes(role)&&<WorkspaceCover role={role} />}
             {children}
           </div>
         </div>

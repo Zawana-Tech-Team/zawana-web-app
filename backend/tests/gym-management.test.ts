@@ -98,7 +98,7 @@ test('real gym HTTP lifecycle, payment verification, shared deduction and author
   };
   const nextDate = addDateKeyDays(today(), 1);
   const pkgBody = { title: 'QA Group', kind: 'GROUP_PT', price: 650000, rate: 130000, sessions: 5, minMembers: 5, maxMembers: 10, validityDays: 90, status: 'active' };
-  let pkg: any, enrollment: any, attempt: any, scheduled: any;
+  let pkg: any, enrollment: any, scheduled: any;
   const enroll = (packageId: string, memberIds: string[], extras = {}) => request('/gym/enrollments', 'POST', { packageId, packageVersion: 1, memberIds, coachId: coach.id, startDate: today(), requestKey: randomUUID(), ...extras });
   const cash = (id: string) => request(`/gym/enrollments/${id}/payment`, 'POST', { method: 'Cash', cashReceived: true, confirmed: true });
   const webhook = async (body: unknown, signature = true) => {

@@ -1,8 +1,12 @@
+import { useBookingRevision } from '../hooks/useBookingRevision';
+import { SegmentedControl } from '../components/Interactions';
+import { DeskDialog } from '../components/court-desk/DeskDialog';
+import { BookingActionBar } from '../components/member-booking/BookingActionBar';
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { motionTokens } from "../design/motion";
-import { bookingClock, bookingHasStarted } from "../utils/bookingTime";
+import { normalizeBookingTime, courtBlockOccurs, bookingClock, bookingHasStarted } from "../utils/bookingTime";
 import { useBookingClock } from "../hooks/useBookingClock";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
@@ -43,7 +47,14 @@ const slot = (start: number, duration: number) => {
   return `${label(start)} — ${label(start + duration)}`;
 };
 
-export function PrivateCourse() {
+export type PrivateRescheduleOptions={
+ booking:{id:string;title:string;date:string;time:string;price:number;courtId:string|null;courtName?:string;coach:{id:string;name:string;status:string;user:{active:boolean;role:string}|null}|null};
+ calendarPath:string;
+ error?:string;
+ onReview:(target:{courtId:string;date:string;time:string})=>Promise<void>;
+ onSelectionChange:(target:{courtId:string;date:string;time:string}|undefined)=>void;
+};
+export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions}={}) {
   const { locale } = useLanguage();
   const now = useBookingClock();
   const reduceMotion = useReducedMotion();
@@ -51,6 +62,8 @@ export function PrivateCourse() {
     duration: reduceMotion ? 0 : 0.14,
     ease: motionTokens.ease,
   };
+  const [visibleFloor, setVisibleFloor] = useState('all');
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [loading, setLoading] = useState(true);
   const [loadingAvailability, setLoadingAvailability] = useState(false);
@@ -78,10 +91,11 @@ export function PrivateCourse() {
     [coaches, setCoaches] = useState<any[]>([]),
     [courts, setCourts] = useState<any[]>([]),
     [availabilityResult, setAvailabilityResult] = useState<any>(null);
-  const [course, setCourse] = useState<any>(null),
-    [coach, setCoach] = useState<any>(null),
+  const originalSpan=reschedule?span(normalizeBookingTime(reschedule.booking.time)):null;
+  const [course, setCourse] = useState<any>(reschedule?{title:reschedule.booking.title,price:reschedule.booking.price,duration:originalSpan?originalSpan.end-originalSpan.start:60,coaches:reschedule.booking.coach?[reschedule.booking.coach]:[]}:null),
+    [coach, setCoach] = useState<any>(reschedule?.booking.coach||null),
     [court, setCourt] = useState<any>(null);
-  const [date, setDate] = useState(bookingClock().date),
+  const [date, setDate] = useState(reschedule?.booking.date||bookingClock().date),
     [time, setTime] = useState("");
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -109,8 +123,10 @@ export function PrivateCourse() {
     [course],
   );
 
+  const isRescheduling = !!reschedule;
+  const calendarPath = reschedule?.calendarPath;
   useEffect(() => {
-    Promise.all([get<any[]>("/private-courses"), get<any[]>("/courts")])
+    Promise.all([isRescheduling?Promise.resolve([]):get<any[]>("/private-courses"), get<any[]>("/courts")])
       .then(([c, ct]) => {
         setCourses(c);
         setCoaches([
@@ -126,18 +142,19 @@ export function PrivateCourse() {
         setError(e.message || "Could not load private course options."),
       )
       .finally(() => setLoading(false));
-  }, []);
+  }, [isRescheduling, reschedule?.booking.id]);
   const availability =
     availabilityResult?.date === date ? availabilityResult.data : null;
   const needsAvailability = step >= 2;
+  const bookingRevision = useBookingRevision();
   useEffect(() => {
     if (!needsAvailability) return;
     let active = true;
     setAvailabilityResult(null);
     setLoadingAvailability(true);
-    get<any>(`/bookings/availability?date=${date}`)
+    get<any>(isRescheduling?`${calendarPath}?month=${date.slice(0,7)}`:`/bookings/availability?date=${date}`)
       .then((data) => {
-        if (active) setAvailabilityResult({ date, data });
+        if (active) {const override=data.overrides?.find((o:{date:string})=>o.date===date);const result=isRescheduling?{...data,bookings:data.bookings.filter((b:{date:string})=>b.date===date),blocks:data.blocks.filter((b:Parameters<typeof courtBlockOccurs>[0])=>courtBlockOccurs(b,date,override)),closed:override?.type==='closed'}:data;setAvailabilityResult({ date, data:result }); setError(''); }
       })
       .catch((e: any) => {
         if (active) setError(e.message || "Could not load court availability.");
@@ -148,21 +165,21 @@ export function PrivateCourse() {
     return () => {
       active = false;
     };
-  }, [date, needsAvailability]);
+  }, [date, needsAvailability, bookingRevision, calendarPath, isRescheduling]);
 
   const courseOptions = courses;
   const eligibleCoaches = useMemo(
     () =>
-      coaches.filter(
+      (reschedule?.booking.coach?[reschedule.booking.coach]:coaches).filter(
         (c) =>
           c.status === "active" &&
           c.user?.active &&
           course?.coaches?.some((x: any) => x.id === c.id),
       ),
-    [coaches, course],
+    [coaches, course,reschedule?.booking.coach],
   );
   const coursePrice = Number(course?.price ?? 0);
-  const calculateCoachAt = (c: any, t: string) => {
+  const calculateCoachAt = useCallback((c: any, t: string) => {
     const wanted = span(t);
     return (
       !!wanted &&
@@ -177,9 +194,10 @@ export function PrivateCourse() {
           })(),
       )
     );
-  };
-  const calculateFreeAt = (c: any, t: string) => {
+  }, [availability]);
+  const calculateFreeAt = useCallback((c: any, t: string) => {
     const wanted = span(t);
+    if(reschedule&&date===reschedule.booking.date&&c.id===reschedule.booking.courtId&&normalizeBookingTime(t)===normalizeBookingTime(reschedule.booking.time))return false;
     if (
       c.status !== "available" ||
       !wanted ||
@@ -206,7 +224,7 @@ export function PrivateCourse() {
         })(),
     );
     return !booked && !blocked;
-  };
+  }, [reschedule, date, availability, now]);
   const courtTimes = useMemo(
     () =>
       new Map<string, Map<string, boolean>>(
@@ -215,7 +233,7 @@ export function PrivateCourse() {
           new Map(courseSlots.map((t) => [t, calculateFreeAt(c, t)])),
         ]),
       ),
-    [courts, courseSlots, availability, date, now],
+    [courts, courseSlots, calculateFreeAt],
   );
   const coachTimes = useMemo(
     () =>
@@ -225,7 +243,7 @@ export function PrivateCourse() {
           new Map(courseSlots.map((t) => [t, calculateCoachAt(c, t)])),
         ]),
       ),
-    [eligibleCoaches, courseSlots, availability],
+    [eligibleCoaches, courseSlots, calculateCoachAt],
   );
   const freeAt = (c: any, t: string) => courtTimes.get(c.id)?.get(t) === true;
   const coachAt = (c: any, t: string) => coachTimes.get(c.id)?.get(t) === true;
@@ -251,7 +269,7 @@ export function PrivateCourse() {
         time,
         expectedPrice: coursePrice,
       });
-      navigate("/bookings");
+      navigate("/bookings?kind=private_course");
     } catch (e: any) {
       setError(
         e.message ||
@@ -297,28 +315,20 @@ export function PrivateCourse() {
     freeAt(court, time) &&
     coachAt(coach, time);
 
+  const selectionChanged=reschedule?.onSelectionChange;
+  useEffect(()=>{selectionChanged?.(court&&time?{courtId:court.id,date,time}:undefined);},[court,date,time,selectionChanged]);
+  const reviewReplacement=async()=>{if(!reschedule||!ready||busy)return;setBusy(true);setError('');try{await reschedule.onReview({courtId:court.id,date,time});}catch(e){setError(e instanceof Error?e.message:'Could not review this replacement.');}finally{setBusy(false);}};
   return (
     <Page
-      title="Private course"
+      title={reschedule?"Reschedule your private course":"Private course"}
       eyebrow="Badminton coaching"
-      actions={
-        <Link
-          to="/book/court"
-          className="flex min-h-11 items-center gap-2 text-sm font-medium text-zawana-500"
-        >
-          Court rental <ArrowRight size={15} />
-        </Link>
-      }
+      actions={<Link to="/bookings?kind=private_course" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">Booking history</Link>}
     >
-      <p className="mb-6 max-w-xl text-sm leading-relaxed text-zawana-500">
-        Personal coaching, at your pace. Choose your course, find your coach,
-        and make time to improve.
-      </p>
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="mx-auto max-w-4xl">
         <div className="min-w-0 space-y-5">
           <nav
             aria-label="Private course steps"
-            className="grid grid-cols-3 gap-2 rounded-2xl border border-zawana-border bg-white p-3 sm:p-5"
+            className="grid grid-cols-3 gap-2 border-b border-zawana-border pb-4"
           >
             {([1, 2, 3] as const).map((n) => (
               <button
@@ -344,12 +354,12 @@ export function PrivateCourse() {
               </button>
             ))}
           </nav>
-          {error && (
+          {(error||reschedule?.error) && (
             <p
               role="alert"
               className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
             >
-              {error}
+              {error||reschedule?.error}
             </p>
           )}
           <motion.div
@@ -360,11 +370,12 @@ export function PrivateCourse() {
             transition={transition}
             className="space-y-5"
           >
-            {step === 1 && (
+            {step===1&&reschedule&&<Card className="space-y-4 p-5 sm:p-6"><p className="text-xs uppercase tracking-widest text-zawana-500">Current booking</p><h2 className="text-xl font-semibold">{reschedule.booking.title}</h2><p className="text-sm">Assigned coach: {reschedule.booking.coach?.name}</p><p className="text-sm text-zawana-500">{dateLabel(reschedule.booking.date)} · {reschedule.booking.time} · {reschedule.booking.courtName}</p><p className="text-sm text-zawana-500">Your course, coach and session duration stay the same. Choose your new date, court and time.</p><Button onClick={()=>setStep(2)}>Choose a date <ArrowRight size={16}/></Button></Card>}
+            {step === 1 && !reschedule && (
               <>
                 <Card className="p-5 sm:p-6">
                   <h2 className="text-xl font-semibold tracking-tight">
-                    A little guidance. A better game.
+                    Choose a course
                   </h2>
                   <p className="mt-1 text-sm text-zawana-500">
                     Choose a course that suits your next step.
@@ -398,13 +409,6 @@ export function PrivateCourse() {
                           }}
                           className={`overflow-hidden rounded-2xl border text-left transition focus-visible:ring-2 focus-visible:ring-zawana-gold ${course?.id === c.id ? "border-zawana-950 bg-zawana-950/[.025] ring-1 ring-zawana-950" : "border-zawana-border hover:border-zawana-500"}`}
                         >
-                          {c.imageUrl && (
-                            <img
-                              src={mediaImageSrc(c.imageUrl)}
-                              alt=""
-                              className="h-32 w-full object-cover"
-                            />
-                          )}
                           <span className="block p-5">
                             <span className="flex items-start justify-between gap-3">
                               <span className="text-sm font-semibold">
@@ -413,9 +417,6 @@ export function PrivateCourse() {
                               {course?.id === c.id && (
                                 <Check size={16} className="shrink-0" />
                               )}
-                            </span>
-                            <span className="mt-2 block text-xs leading-relaxed text-zawana-500">
-                              {c.description || "Badminton private coaching"}
                             </span>
                             <span className="mt-4 flex flex-wrap items-end justify-between gap-2">
                               <span className="text-lg font-semibold tracking-tight">
@@ -438,6 +439,7 @@ export function PrivateCourse() {
                       />
                     </div>
                   )}
+                  {course && (course.description || course.imageUrl) && <details className="mt-3"><summary className="member-booking-disclosure">About {course.title}</summary>{course.imageUrl && <img src={mediaImageSrc(course.imageUrl)} alt="" className="mt-3 h-32 max-w-full rounded-lg object-cover"/>}<p className="mt-3 text-sm leading-6 text-zawana-500">{course.description}</p></details>}
                 </Card>
                 <AnimatePresence>
                   {course && (
@@ -448,12 +450,9 @@ export function PrivateCourse() {
                     >
                       <Card className="p-5 sm:p-6">
                         <h2 className="text-base font-semibold">
-                          Find your coach
+                          Choose a coach
                         </h2>
-                        <p className="mt-1 text-sm text-zawana-500">
-                          Personal attention, with a coach assigned to your
-                          course.
-                        </p>
+
                         {eligibleCoaches.length ? (
                           <div
                             role="group"
@@ -474,7 +473,7 @@ export function PrivateCourse() {
                                 }}
                                 className={`flex min-w-0 items-center gap-4 rounded-2xl border p-4 text-left transition focus-visible:ring-2 focus-visible:ring-zawana-gold ${coach?.id === c.id ? "border-zawana-950 bg-zawana-950/[.025] ring-1 ring-zawana-950" : "border-zawana-border hover:border-zawana-500"}`}
                               >
-                                <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-zawana-950/5 text-zawana-500">
+                                <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-zawana-950/5 text-zawana-500">
                                   {c.imageUrl || c.user?.avatar ? (
                                     <img
                                       src={mediaImageSrc(
@@ -527,7 +526,7 @@ export function PrivateCourse() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <h2 className="text-xl font-semibold tracking-tight">
-                        Make time for your game.
+                        Choose a date
                       </h2>
                       <p className="mt-1 text-sm text-zawana-500">
                         Choose a date for your {course?.duration}-minute
@@ -539,6 +538,7 @@ export function PrivateCourse() {
                       className="mt-1 shrink-0 text-zawana-500"
                     />
                   </div>
+                  {reschedule&&<label className="mt-5 block text-sm">Session date<input type="date" min={now.date} value={date} onChange={e=>{setDate(e.target.value);setCourt(null);setTime('');setError('');}}/></label>}
                   <div
                     role="group"
                     aria-label="Session dates"
@@ -590,7 +590,7 @@ export function PrivateCourse() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-xl font-semibold tracking-tight">
-                      Your court. Your session.
+                      Choose a court & time
                     </h2>
                     <p className="mt-1 text-sm text-zawana-500">
                       {dateLabel(date)} · {course?.duration} minutes
@@ -618,7 +618,8 @@ export function PrivateCourse() {
                     body="Please check back for court availability."
                   />
                 )}
-                {floors.map((floor) => (
+                <SegmentedControl className="member-booking-floors" label="Court floor" value={visibleFloor} onChange={setVisibleFloor} options={[{value:'all',label:'All floors'}, ...floors.map(floor => ({value:floor.label,label:floor.label}))]} />
+                {floors.filter(floor => visibleFloor === 'all' || floor.label === visibleFloor).map((floor) => (
                   <section
                     key={floor.label}
                     aria-label={floor.label}
@@ -667,7 +668,7 @@ export function PrivateCourse() {
                                   setTime("");
                                   setError("");
                                 }}
-                                className="flex min-h-24 w-full items-center gap-4 p-4 text-left transition hover:bg-zawana-950/[.015] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zawana-gold disabled:cursor-not-allowed disabled:opacity-40 sm:p-5"
+                                className="flex min-h-16 w-full items-center gap-3 p-3 text-left transition hover:bg-zawana-950/[.015] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zawana-gold disabled:cursor-not-allowed disabled:opacity-40 sm:p-5"
                               >
                                 <span
                                   aria-hidden="true"
@@ -783,62 +784,17 @@ export function PrivateCourse() {
             )}
           </motion.div>
         </div>
-        <Card className="overflow-hidden p-0 xl:sticky xl:top-24">
-          <div className="border-b border-zawana-border p-5 sm:p-6">
-            <p className="text-xs font-medium uppercase tracking-[.14em] text-zawana-500">
-              Your session
-            </p>
-            <h2 className="mt-3 text-lg font-semibold">
-              {course?.title || "A session made for you"}
-            </h2>
-            <p className="mt-1 text-xs text-zawana-500">
-              {course
-                ? `${course.duration} minutes · Private coaching`
-                : "Choose a course to get started"}
-            </p>
-          </div>
-          <div className="space-y-5 p-5 sm:p-6">
-            <dl className="space-y-4 text-sm">
-              {[
-                ["Coach", coach?.user?.name || coach?.name],
-                ["Date", course && coach ? dateLabel(date) : ""],
-                ["Court", court?.name],
-                ["Time", time],
-              ].map(([label, value]) => (
-                <div
-                  key={label}
-                  className="flex items-start justify-between gap-4"
-                >
-                  <dt className="shrink-0 text-zawana-500">{label}</dt>
-                  <dd className="text-right text-xs font-medium leading-5">
-                    {value || "—"}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            <div className="border-t border-zawana-border pt-5">
-              <p className="text-xs text-zawana-500">
-                Course price · court included
-              </p>
-              <p className="mt-1 text-3xl font-semibold tracking-tight">
-                {course ? `${coursePrice.toLocaleString(locale)} MMK` : "—"}
-              </p>
-            </div>
-            <Button
-              loading={busy}
-              disabled={!ready}
-              onClick={submit}
-              className="w-full"
-            >
-              {busy ? "Sending request…" : "Request private course"}
-              {!busy && <ArrowRight size={15} />}
-            </Button>
-            <p className="text-xs leading-relaxed text-zawana-500">
-              Your coach will review this request. Your court and time stay
-              reserved. Once accepted, you have 24 hours to pay and confirm.
-            </p>
-          </div>
-        </Card>
+        {step === 3 && <BookingActionBar hidden={reviewOpen} action={<Button disabled={!ready || busy} onClick={() => reschedule?void reviewReplacement():setReviewOpen(true)}>{reschedule?'Review replacement':'Review request'} <ArrowRight size={15}/></Button>}>
+          <span>Private course · court included</span><strong>{coursePrice.toLocaleString(locale)} MMK</strong>
+        </BookingActionBar>}
+        {reviewOpen && !reschedule && <DeskDialog title="Review private course" eyebrow="Private coaching" onClose={() => setReviewOpen(false)} busy={busy} cancelLabel="Back to selection"
+          summary={<span>Total <strong>{coursePrice.toLocaleString(locale)} MMK</strong></span>}
+          actions={<Button loading={busy} disabled={!ready || busy} onClick={submit}>{busy ? 'Sending request…' : 'Request private course'}</Button>}>
+          <h3 className="mb-5 font-semibold">{course?.title}</h3>
+          <dl className="space-y-4 text-sm">{[['Coach',coach?.user?.name || coach?.name], ['Date',dateLabel(date)], ['Court',court?.name], ['Time',time], ['Duration',`${course?.duration} minutes`], ['Payment','Pending coach approval']].map(([label,value]) => <div key={label} className="flex justify-between gap-4"><dt className="text-zawana-500">{label}</dt><dd className="text-right">{value}</dd></div>)}</dl>
+          <p className="mt-6 text-xs leading-6 text-zawana-500">Your coach will review this request. Your court and time stay reserved. Once accepted, you have 24 hours to pay and confirm.</p>
+          {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
+        </DeskDialog>}
       </div>
     </Page>
   );

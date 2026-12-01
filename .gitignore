@@ -134,3 +134,14 @@ dist
 .yarn/build-state.yml
 .yarn/install-state.gz
 .pnp.*
+
+# Generated local files
+.DS_Store
+.pnpm-store/
+artifacts/
+
+# Production release artifacts, backups and restricted deployment diagnostics
+/.releases/
+/.deploy-backups/
+/.dist-next
+/.deploy.lock

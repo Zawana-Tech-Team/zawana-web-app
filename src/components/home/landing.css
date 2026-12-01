@@ -1522,3 +1522,4 @@
   .public-header--premium .public-header__actions { gap: 16px; }
   .public-header--premium .public-header__book { display: inline-flex !important; }
 }
+@media(max-width:1100px){.public-header[data-authenticated=true] .public-dashboard{display:inline-flex;font-size:11px;min-height:44px;padding:10px 12px;gap:8px;white-space:nowrap}.public-header[data-authenticated=true] .public-header__book{display:none}.public-header[data-authenticated=true] .public-header__actions{gap:10px}}

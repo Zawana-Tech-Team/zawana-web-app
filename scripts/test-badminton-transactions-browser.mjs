@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -20,7 +21,7 @@ try {
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
   for (const mobile of [false, true]) {
-    const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 640 } : { width: 1440, height: 1000 }, isMobile: mobile, hasTouch: mobile, reducedMotion: 'no-preference' });
+    const context = await createRegressionContext(browser, { viewport: mobile ? { width: 390, height: 640 } : { width: 1440, height: 1000 }, isMobile: mobile, hasTouch: mobile, reducedMotion: 'no-preference' });
     await context.addInitScript(() => { localStorage.setItem('zawana_access_token', 'isolated-ui-fixture'); localStorage.setItem('zawana_language', 'en'); });
     const page = await context.newPage(), errors = [], external = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -44,7 +45,8 @@ try {
     await page.getByRole('button', { name: /QA Customer 0/ }).waitFor({ timeout: 15000 }).catch(async error => { console.log(JSON.stringify({ errors, body: (await page.locator('body').innerText()).slice(0, 1800) })); throw error; });
     assert.equal(await page.getByRole('link', { name: 'Court Bookings', exact: true }).count(), 0);
     assert.equal(await page.getByRole('link', { name: 'Course Bookings & Finance', exact: true }).count(), 0);
-    await page.getByRole('link', { name: 'Course operations', exact: true }).waitFor();
+    assert.equal(await page.getByRole('link', { name: 'Private course bookings', exact: true }).count(),0);
+    assert.equal(await page.getByRole('link', { name: 'Course operations', exact: true }).count(),0);
     const detailTrigger = page.getByRole('button', { name: /QA Customer 1/ });
     await detailTrigger.focus();
     await detailTrigger.click();
@@ -52,19 +54,18 @@ try {
     await page.getByRole('dialog').getByText(/Simulated confirmation.*no external charge/).waitFor();
     const dialog = page.getByRole('dialog', { name: 'Transaction details' });
     await page.waitForTimeout(300);
-    const appearance = await dialog.evaluate(element => { const box = element.getBoundingClientRect(), style = getComputedStyle(element); return { background: style.backgroundColor, overflow: style.overflowY, top: box.top, bottom: box.bottom, viewport: window.innerHeight }; });
+    const appearance = await dialog.evaluate(element => { const box = element.getBoundingClientRect(), style = getComputedStyle(element); return { background: style.backgroundColor, overflow: getComputedStyle(element.querySelector('.desk-reservation-dialog__body')).overflowY, top: box.top, bottom: box.bottom, viewport: window.innerHeight }; });
     await page.screenshot({ path: `${previewDir}/transaction-dialog-${mobile ? 'mobile' : 'desktop'}.png`, fullPage: true });
     console.log(JSON.stringify({ mobile, appearance }));
     assert.notEqual(appearance.background, 'rgba(0, 0, 0, 0)', 'Receipt dialog must have an opaque surface');
     assert.ok(['auto', 'scroll'].includes(appearance.overflow), 'Long receipt must be scrollable');
     assert.ok(appearance.top >= 8 && appearance.bottom <= appearance.viewport - 8, 'Receipt must remain inside the viewport');
-    await dialog.getByRole('link', { name: 'Open course operations' }).scrollIntoViewIfNeeded();
-    assert.ok(await dialog.getByRole('link', { name: 'Open course operations' }).isVisible());
+    assert.equal(await dialog.getByRole('link', { name: 'Open course operations' }).count(),0);
+    assert.equal(await dialog.getByRole('link', { name: 'Open booking' }).count(),0);
     await page.getByRole('button', { name: 'Close transaction details' }).click();
     await dialog.waitFor({ state: 'detached' });
     assert.ok(await detailTrigger.evaluate(element => document.activeElement === element), 'Closing restores trigger focus');
-    if (mobile) await detailTrigger.click();
-    else await page.getByRole('row').filter({ hasText: 'QA Customer 1' }).getByRole('cell').nth(1).click();
+    await detailTrigger.click();
     await dialog.waitFor();
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached' });
@@ -77,14 +78,17 @@ try {
       if (mobile) await page.locator(`select[aria-label="${label}"]`).selectOption(value);
       else { await page.getByRole('combobox', { name: label, exact: true }).click(); await page.getByRole('option', { name: option, exact: true }).click(); }
     }
+    const categoryResponse=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname.endsWith('/transactions')&&url.searchParams.get('category')==='Weekly Class'&&response.ok();});
     await select('Transaction category', 'Weekly Class', 'Weekly Class');
+    const categoryResult=await categoryResponse;
     await page.getByRole('button', { name: /QA Customer 3/ }).waitFor();
-    assert.equal(lastParams.get('category'), 'Weekly Class');
+    assert.equal(new URL(categoryResult.url()).searchParams.get('category'), 'Weekly Class');
     assert.equal(await page.getByRole('button', { name: /QA Customer 0/ }).count(), 0);
     await select('Payment method', 'Online Payment', 'Online Payment');
     await page.getByRole('button', { name: /QA Customer 3/ }).waitFor();
     await select('Payment status', 'failed', 'Failed');
     await page.getByRole('button', { name: /QA Customer 3/ }).waitFor();
+    await page.getByRole('button',{name:/^More filters/}).click();
     await page.getByLabel('From date').fill('2026-11-01');
     await page.getByLabel('To date').fill('2026-11-30');
     await select('Sort transactions', 'amount_desc', 'Amount: highest first');
@@ -97,7 +101,7 @@ try {
     reject = true; await page.getByRole('button', { name: 'Reset filters' }).click();
     await page.getByText('QA ledger unavailable', { exact: true }).waitFor();
     reject = false; empty = true; await page.getByRole('button', { name: 'Retry', exact: true }).click();
-    await page.getByText('No matching transactions', { exact: true }).waitFor();
+    await page.getByText('No matching payments', { exact: true }).waitFor();
     empty = false; await page.reload(); await page.getByRole('button', { name: /QA Customer 0/ }).waitFor({ timeout: 15000 }).catch(async error => { console.log(JSON.stringify({ stage: 'reload', mobile, errors, body: (await page.locator('body').innerText()).slice(0, 1800) })); throw error; });
     await page.screenshot({ path: `${previewDir}/badminton-transactions-${mobile ? 'mobile' : 'desktop'}.png`, fullPage: true });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false);

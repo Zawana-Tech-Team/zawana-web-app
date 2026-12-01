@@ -1,56 +1,46 @@
+import { StaffBookingWorkspace } from '../components/court-desk/StaffBookingWorkspace';
+import { StaffBookingView, staffBookingView } from '../components/court-desk/staffBookingPresentation';
+import { POS } from '../components/store/StorePOS';
+import { CafePOS } from '../components/cafe/CafePOS';
+import { BadmintonCheckIn } from '../components/badminton/BadmintonPackageActivation';
+
+import { money, today, Table, Cell, OpsModal, ConfirmDelete } from '../components/operations/OperationsPrimitives';
+import { CoachBookings } from '../components/coach/CoachBookings';
+
+import { usePersistentNotificationFeed } from '../hooks/usePersistentNotificationFeed';
+import { markNotificationsRead } from '../services/notificationInbox';
+
+import { BadmintonCheckInWorkspace } from '../components/badminton/BadmintonCheckInWorkspace';
+import { BadmintonDashboard } from '../components/badminton/BadmintonDashboard';
+
+import { AdminFinance } from '../components/AdminFinance';
+import { ContentManagement } from '../components/ContentManagement';
+import { BadmintonPackageDialog } from '../components/BadmintonPackageDialog';
+import '../components/badminton-package-management.css';
+import { HistoryPagination } from '../components/member-booking/HistoryPagination';
+import { CoachWorkspace } from '../components/coach/CoachWorkspace';
+
+import { PackageMembers } from '../components/PackageMembers';
+
+import { useBookingRevision } from '../hooks/useBookingRevision';
+
 import BadmintonTransactions from '../components/badminton/BadmintonTransactions';
-import BadmintonNotifications from '../components/badminton/BadmintonNotifications';
+import { NotificationInbox } from '../components/NotificationInbox';
 import { usePaymentRevision } from '../hooks/usePaymentRevision';
 import { startPayment } from '../services/paymentFlow';
-import { BadmintonCategoryField, BadmintonCategorySettings, categoryLabel } from '../components/BadmintonCategoryField';
-import { courtReschedulePath } from '../types/courtChanges';
-import { CourtChangeDialog } from "../components/CourtChangeDialog";
-import { CourtTimetable, type DeskBlock, type DeskStatus } from '../components/court-desk/CourtTimetable';
+import { BadmintonCategorySettings } from '../components/BadmintonCategoryField';
+
 import { courtFloor } from '../components/court-desk/timetable';
-import { emptyDeskPayment } from '../components/court-desk/DeskPaymentFields';
-import { DeskPrivateCourseDialog } from '../components/court-desk/DeskPrivateCourseDialog';
-import { shiftDateKey } from '../utils/bookingDates';
-import { QrDesk } from '../components/QrDesk';
-import { bookingClock, bookingHasStarted } from "../utils/bookingTime";
-import { useBookingClock } from "../hooks/useBookingClock";
-import { DialogSurface, SegmentedControl, useDialog } from '../components/Interactions';
-import { motion, useReducedMotion, AnimatePresence } from 'framer-motion';
-import { motionTokens } from '../design/motion';
+
+import { SegmentedControl } from '../components/Interactions';
+import { AnimatePresence } from 'framer-motion';
+
 import { Select } from '../components/Select';
-import { Children, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
+import { useState, useEffect } from 'react';
 
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
-import {
-  Plus,
-  Check,
-  X,
-  Search,
-  ScanLine,
-  Minus,
-  ShoppingCart,
-  Printer,
-  ArrowRight,
-  ChevronRight,
-  ChevronLeft,
-  CalendarDays,
-  UserPlus,
-  PackagePlus,
-  Pencil,
-  Clock3,
-  MapPin,
-  UsersRound,
-  Wrench,
-  MoreHorizontal,
-  Trash2,
-  Edit3,
-  Eye,
-  XCircle,
-  RotateCcw,
-  LockKeyhole,
-  Ban,
-  ClipboardList
-} from 'lucide-react';
+import { Plus, Check, X, Search, Minus, ArrowRight, CalendarDays, UserPlus, PackagePlus, Pencil, MapPin, UsersRound, Wrench, Trash2, Edit3, RotateCcw, ClipboardList } from 'lucide-react';
 
 import { Badge, Button, Card, Empty, Page, Pagination, Stat, Toast } from '../components/UI';
 
@@ -58,14 +48,11 @@ import { useOperations } from '../context/OperationsContext';
 
 import { useAuth } from '../context/AuthContext';
 
-import type { UserRole, Appointment, CourtBooking, Transaction, ContentItem } from '../types';
-import { publicImageSrc, publicationDate } from '../utils/publicContent';
+import type { UserRole, Appointment, Transaction } from '../types';
 
-import { get, post, patch, put, del } from '../api';
+import { get, post, patch } from '../api';
 
 import { ImageUpload, mediaImageSrc } from '../components/ImageUpload';
-
-import { CAFE_LOCATIONS, CAFE_PAYMENT_METHODS } from '../constants/cafe';
 
 import GymPrivateTraining from './GymPrivateTraining';
 import GymPackageManager from './GymPackageManager';
@@ -74,233 +61,8 @@ import { gymToday } from '../types/gym';
 
 import CoachTraining from './CoachTraining';
 
-const money = (n: number) => `${n.toLocaleString()} MMK`;
-
-const localNow = new Date();
-const today = `${localNow.getFullYear()}-${String(localNow.getMonth() + 1).padStart(2, '0')}-${String(localNow.getDate()).padStart(2, '0')}`;
-
-function Table({
-  headers,
-  children,
-  paginate = true
-}: {
-  headers: string[];
-  children: ReactNode;
-  paginate?: boolean
-}) {
-  const [page, setPage] = useState(1);
-
-  const rows = Children.toArray(children);
-
-  const pageSize = 20,
-    totalPages = Math.max(1, Math.ceil(rows.length / pageSize)),
-    currentPage = Math.min(page, totalPages);
-
-  const visibleRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-
-  return <>
-    <Card className="overflow-x-auto">
-      <table className="w-full min-w-[760px] text-left text-sm">
-        <thead>
-          <tr className="border-b border-zawana-950/8 bg-zawana-950/[.02]">
-            {headers.map(h =>
-              <th
-                key={h}
-                className="px-5 py-4 text-[10px] font-black uppercase tracking-[.16em] text-zawana-500"
-              >
-                {h}
-              </th>
-            )}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-zawana-950/8">{visibleRows}</tbody>
-      </table>
-    </Card>
-    {paginate &&
-      <Pagination
-        page={currentPage}
-        totalPages={totalPages}
-        total={rows.length}
-        onPage={setPage}
-      />}
-  </>
-}
-
-const Cell = ({ children }: { children: ReactNode }) =>
-  <td className="px-5 py-4 align-middle">{children}</td>;
-
-function OpsModal({
-  title,
-  subtitle,
-  children,
-  onClose,
-  wide = false
-}: {
-  title: string;
-  subtitle?: string;
-  children: ReactNode;
-  onClose: () => void;
-  wide?: boolean
-}) {
-  const dialogRef = useDialog(onClose);
-  const reduced = useReducedMotion();
-  return <motion.div
-    initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-    transition={{ duration: reduced ? 0 : motionTokens.dialog }}
-    className="premium-dialog-backdrop fixed inset-0 z-[120] flex items-center justify-center bg-zawana-950/55 p-4"
-    onMouseDown={e => {
-      if (e.target === e.currentTarget) onClose()
-    }}
-  >
-    <motion.div
-      ref={dialogRef} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}
-      initial={reduced ? false : { opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }}
-      transition={{ duration: reduced ? 0 : motionTokens.dialog, ease: motionTokens.ease }}
-      className={`premium-dialog-panel premium-dialog-panel--control w-full ${wide ? 'max-w-5xl' : 'max-w-2xl'} overflow-hidden rounded-[30px] border border-white/60 bg-white shadow-[0_40px_120px_rgba(29,27,71,.28)]`}
-    >
-      <div className="relative overflow-hidden bg-zawana-950 px-6 py-5 text-white">
-        <div className="absolute -right-10 -top-14 h-40 w-40 rounded-full border border-zawana-gold/25" />
-
-        <div className="relative flex items-start justify-between gap-5">
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-[.2em] text-zawana-gold">Zawana control</p>
-            <h3 className="mt-1 text-2xl font-black">{title}</h3>
-            {subtitle && <p className="mt-1 text-sm text-white/50">{subtitle}</p>}
-          </div>
-          <button
-            type="button" aria-label="Close dialog"
-            onClick={onClose}
-            className="grid h-10 w-10 place-items-center rounded-full bg-white/10 hover:bg-white/20"
-          >
-            <X size={18} />
-          </button>
-        </div>
-      </div>
-
-      <div className="max-h-[78vh] overflow-y-auto p-6">{children}</div>
-    </motion.div>
-  </motion.div>
-}
-
-function ConfirmDelete({
-  name,
-  onCancel,
-  onConfirm
-}: {
-  name: string;
-  onCancel: () => void;
-  onConfirm: () => void
-}) {
-  return <OpsModal title="Delete record?" subtitle="This cannot be undone." onClose={onCancel}>
-    <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-800">
-      <b>{name}</b> will be permanently removed.</div>
-
-    <div className="mt-5 flex justify-end gap-2">
-      <Button variant="secondary" onClick={onCancel}>Cancel</Button>
-      <Button variant="danger" onClick={onConfirm}>
-        <Trash2 size={15} /> Delete</Button>
-    </div>
-  </OpsModal>
-}
-
-function parseSlot(value: string) {
-  const v = value.trim();
-
-  const twentyFour = v.match(/^(\d{2}):(\d{2})$/);
-
-  if (twentyFour) {
-    const h = Number(twentyFour[1]);
-    const min = Number(twentyFour[2]);
-
-    return h >= 0 && h <= 23 && min >= 0 && min <= 59 ? h * 60 + min : NaN;
-  }
-
-  const m = v.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-  if (!m) return NaN;
-
-  let h = Number(m[1]);
-  const min = Number(m[2]);
-  const ap = m[3].toUpperCase();
-
-  if (h < 1 || h > 12 || min > 59) return NaN;
-
-  if (h === 12) h = 0;
-  if (ap === 'PM') h += 12;
-  return h * 60 + min;
-}
-
-function rangeOf(value: string) {
-  const parts = value.split(/\s*(?:—|–|-)\s*/);
-  if (parts.length !== 2) return null;
-  const a = parseSlot(parts[0]),
-    b = parseSlot(parts[1]);
-  return Number.isFinite(a) && Number.isFinite(b) && b > a ? { start: a, end: b } : null;
-}
-
-function slotOverlaps(a: string, b: string) {
-  const x = rangeOf(a),
-    y = rangeOf(b);
-  return !!x && !!y && x.start < y.end && y.start < x.end;
-}
-
-const courtSlots = Array.from({ length: 15 }, (_, i) => {
-  const h = 6 + i;
-  const f = (x: number) => `${x % 12 || 12}:00 ${x >= 12 ? 'PM' : 'AM'}`;
-  return `${f(h)} — ${f(h + 1)}`
-});
-
-const escapeReceiptText = (value: string) =>
-  value.replace(
-    /[&<>"']/g,
-    char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] || char));
-
-function openReceiptWindow() {
-  // Open synchronously from the cashier's click so browsers allow the later
-  // print dialog after the sale API has returned.
-  return window.open('', '_blank', 'popup,width=420,height=720');
-}
-
-async function printReceipt(
-  receipt: {
-    business: string;
-    customer: string;
-    items: { name: string; qty: number; price: number }[];
-    subtotal: number;
-    discount: number;
-    tax: number;
-    total: number;
-    paymentMethod: string;
-    reference?: string;
-    location?: string;
-    court?: string;
-    staff?: string
-  },
-  target?: Window | null
-) {
-  const printWindow = target || window.open('', '_blank', 'popup,width=420,height=720');
-  if (!printWindow)
-    throw new Error(
-      'Sale saved, but the receipt window was blocked. Allow pop-ups for this site and print the receipt again.'
-    );
-  const doc = printWindow.document;
-
-  const rows = receipt.items
-    .map(
-      i =>
-        `<tr><td>${escapeReceiptText(i.name)}</td><td style="text-align:center">${i.qty}</td><td style="text-align:right">${(i.price * i.qty).toLocaleString()}</td></tr>`
-    )
-    .join('');
-
-  doc.open();
-  doc.write(
-    `<!doctype html><html><head><meta charset="utf-8"><title>${escapeReceiptText(receipt.business)} Receipt</title><style>@page{size:80mm auto;margin:3mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;width:74mm;margin:0 auto;color:#111;font-size:12px;line-height:1.35}h1{font-size:19px;text-align:center;margin:0 0 2px;letter-spacing:2px}.muted{color:#555;font-size:10px}.center{text-align:center}.rule{border-top:1px dashed #777;margin:7px 0}table{width:100%;border-collapse:collapse}td{padding:3px 0;vertical-align:top}td:first-child{overflow-wrap:anywhere}.total{font-size:15px;font-weight:800}.no-print{margin-top:16px;width:100%;padding:10px;border:0;border-radius:6px;background:#17152f;color:white;font-weight:bold}@media print{.no-print{display:none}body{width:74mm}}</style></head><body><h1>ZAWANA</h1><div class="center"><b>${escapeReceiptText(receipt.business)}</b></div><p class="muted center">${new Date().toLocaleString()}</p><p>Customer: ${escapeReceiptText(receipt.customer)}</p>${receipt.location ? `<p>Location: ${escapeReceiptText(receipt.location)}</p>` : ''}${receipt.court ? `<p>Court: ${escapeReceiptText(receipt.court)}</p>` : ''}<div class="rule"/><table>${rows}</table><div class="rule"/><table><tr><td>Subtotal</td><td style="text-align:right">${receipt.subtotal.toLocaleString()}</td></tr><tr><td>Discount</td><td style="text-align:right">-${receipt.discount.toLocaleString()}</td></tr><tr><td>Tax</td><td style="text-align:right">${receipt.tax.toLocaleString()}</td></tr><tr class="total"><td>Total</td><td style="text-align:right">${receipt.total.toLocaleString()} MMK</td></tr></table><div class="rule"/><p>Payment: <b>${escapeReceiptText(receipt.paymentMethod)}</b></p>${receipt.reference ? `<p>Receipt: ${escapeReceiptText(receipt.reference)}</p>` : ''}${receipt.staff ? `<p>Served by: ${escapeReceiptText(receipt.staff)}</p>` : ''}<p class="center muted">Thank you for choosing Zawana.</p><button class="no-print" onclick="window.print()">Print receipt</button><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250));window.onafterprint=()=>setTimeout(()=>window.close(),500)</script></body></html>`
-  );
-  doc.close();
-}
-
 export default function OperationsPage({ role }: { role: UserRole }) {
-  const { pathname } = useLocation();
+  const { pathname,search } = useLocation();
   const o = useOperations();
 
   const { user } = useAuth();
@@ -308,16 +70,16 @@ export default function OperationsPage({ role }: { role: UserRole }) {
   const [query, setQuery] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [notice, setNotice] = useState('');
-  const [rentalTab, setRentalTab] = useState('availability');
+  const [rentalHolidayView, setRentalHolidayView] = useState(false);
+  useEffect(() => { setRentalHolidayView(false); }, [pathname, search]);
+  const rentalTab = staffBookingView(new URLSearchParams(search), 'availability');
+  const bookingTab = rentalTab === 'availability' ? 'bookings' : rentalTab;
   const [noticeType, setNoticeType] = useState<'success' | 'error' | 'info'>('success');
 
   const [cart, setCart] = useState<{ id: string; name: string; price: number; qty: number }[]>([]);
 
   const [discount, setDiscount] = useState(0);
 
-  const [newName, setNewName] = useState('');
-  const [newPrice, setNewPrice] = useState('');
-  const [newQty, setNewQty] = useState('10');
 
   const notify = (m: string, type: 'success' | 'error' | 'info' = 'success') => {
     setNotice(m);
@@ -369,7 +131,7 @@ export default function OperationsPage({ role }: { role: UserRole }) {
 
   const titleMap: Record<string, string> = {
     dashboard: 'Dashboard',
-    'badminton-packages': 'Badminton Package Management',
+    'badminton-packages': 'Badminton packages',
     'gym-packages': 'Gym Package Management',
     coaches: 'Coach Management',
     courts: 'Court Rental Management',
@@ -405,8 +167,8 @@ export default function OperationsPage({ role }: { role: UserRole }) {
   const commonTop = () => <AnimatePresence>{notice && <Toast message={notice} type={noticeType} onClose={() => setNotice('')} />}</AnimatePresence>;
 
   if (view === 'notifications')
-    return <Page title={title} eyebrow={role.replace('_', ' ')}>
-      {role === 'badminton_fo' ? <BadmintonNotifications /> : <NotificationCenter role={role} />}
+    return <Page title={title} eyebrow={role.replace('_', ' ')} showTrail={!['admin','badminton_fo'].includes(role)}>
+      {['admin','badminton_fo','coach'].includes(role) ? <NotificationInbox /> : <NotificationCenter role={role} />}
     </Page>;
 
   if ((isAdmin || role === 'owner') && view === 'dashboard')
@@ -447,19 +209,16 @@ export default function OperationsPage({ role }: { role: UserRole }) {
 
   if ((isAdmin || role === 'owner') && view === 'finance')
     return <Page title={title} eyebrow="All Businesses">
-      <Finance />
+      <AdminFinance />
     </Page>;
 
-  if (isAdmin && view === 'cms')
-    return <Page title={title} eyebrow="Community & Achievements">
-      <>
-        {commonTop()}
-        <CMS notify={notify} />
-      </>
-    </Page>;
+  if (isAdmin && view === 'cms') return <ContentManagement />;
+
+  if (isAdmin && view === 'badminton-categories')
+    return <Page title="Package categories" eyebrow="Badminton"><BadmintonCategorySettings onChanged={o.refresh}/></Page>;
 
   if (isAdmin && view === 'badminton-packages')
-    return <Page title={title} eyebrow="Badminton">
+    return <Page title={title} eyebrow="Badminton" actions={<Button onClick={()=>setShowForm(true)}><Plus size={16} aria-hidden="true"/>New package</Button>}>
       <>
         {commonTop()}
         <PackageManager
@@ -479,11 +238,10 @@ export default function OperationsPage({ role }: { role: UserRole }) {
       <CoachManager />
     </Page>;
 
-  if (isAdmin && view === 'court-rentals')
-    return <Page title="Court Rentals & Time Setup" eyebrow="Badminton" actions={<Link to="/admin/courts"><Button variant="secondary"><Wrench size={15} /> Manage courts</Button></Link>}>
+  if ((isAdmin && view === 'court-rentals') || (isBad && view === 'courts'))
+    return <Page title={rentalHolidayView?'Holiday Management':staffBookingTitles[rentalTab]} eyebrow={isBad ? "Badminton FO" : "Badminton"} actions={isAdmin&&!rentalHolidayView&&['availability','bookings'].includes(rentalTab)&&<Link to="/admin/courts"><Button variant="secondary"><Wrench size={15} /> Manage courts</Button></Link>}>
       {commonTop()}
-      <div className="mb-6"><SegmentedControl label="Court rental view" value={rentalTab} onChange={setRentalTab} options={[{ value: 'availability', label: 'Availability & times' }, { value: 'bookings', label: 'Booking history' }]} /></div>
-      {rentalTab === 'availability' ? <CourtDesk notify={notify} /> : <BookingQueue notify={notify} />}
+      <StaffBookingWorkspace notify={notify} withAvailability hideNavigation={rentalHolidayView} onHolidayChange={setRentalHolidayView}/>
     </Page>;
 
   if (isAdmin && view === 'courts')
@@ -500,57 +258,26 @@ export default function OperationsPage({ role }: { role: UserRole }) {
     </Page>;
 
   if (isBad && view === 'dashboard')
-    return <Page title="Badminton Operations" eyebrow="Front Office">
+    return <Page title="Badminton desk" eyebrow="Front Office" showTrail={false}>
       {commonTop()}
-      <FOStats business="badminton" />
-      <BookingQueue notify={notify} />
+      <BadmintonDashboard/>
     </Page>;
 
   if (isBad && view === 'bookings')
-    return <Page title={title} eyebrow="Badminton FO">
+    return <Page title={staffBookingTitles[bookingTab]} eyebrow="Badminton FO">
       {commonTop()}
-      <BookingQueue notify={notify} />
-    </Page>;
-
-  if (isBad && view === 'courts')
-    return <Page title="Court Rental Desk" eyebrow="Badminton FO">
-      <>
-        {commonTop()}
-        <CourtDesk notify={notify} />
-      </>
+      <StaffBookingWorkspace notify={notify} />
     </Page>;
 
   if (isBad && view === 'packages')
-    return <Page title={title} eyebrow="Badminton FO">
-      <BadmintonPackages />
-    </Page>;
-
-  if (isBad && view === 'students')
-    return <Page title={title} eyebrow="Badminton FO">
-      <>
-        {commonTop()}
-        <StudentManager showForm={showForm} setShowForm={setShowForm} notify={notify} />
-      </>
-    </Page>;
+    return <Page title="Packages" eyebrow="Badminton FO">{commonTop()}<BadmintonCheckIn notify={notify} activationOnly/></Page>;
 
   if (isBad && view === 'check-in')
-    return <Page title={title} eyebrow="Badminton FO">
-      <>
-        {commonTop()}
-        <QrDesk />
-        <BadmintonCheckIn key="check-in" notify={notify} />
-      </>
-    </Page>;
+    return <Page title="Check-in" eyebrow="Badminton FO" showTrail={false}><BadmintonCheckInWorkspace/></Page>;
 
   if (isBad && view === 'transactions')
-    return <Page title={title} eyebrow="Badminton FO">
+    return <Page title="Finance" eyebrow="Badminton FO">
       <BadmintonTransactions />
-    </Page>;
-
-  if (isBad && view === 'active-packages')
-    return <Page title="Active Packages" eyebrow="Badminton FO">
-      {commonTop()}
-      <BadmintonCheckIn key="active-packages" notify={notify} activationOnly />
     </Page>;
 
   if (isGym && view === 'dashboard')
@@ -709,7 +436,7 @@ export default function OperationsPage({ role }: { role: UserRole }) {
     return <Page title={isDoctor ? 'Doctor Dashboard' : 'Coach Dashboard'} eyebrow="Professional Portal">
       <>
         {commonTop()}
-        <Professional role={role} />
+        {isCoach?<CoachWorkspace/>:<Professional role={role}/>}
       </>
     </Page>;
 
@@ -734,7 +461,7 @@ export default function OperationsPage({ role }: { role: UserRole }) {
     </Page>;
 
   if (isCoach && view === 'bookings')
-    return <Page title={title} eyebrow="Coach Portal">
+    return <Page title="Bookings & requests" eyebrow="Coach Portal">
       <CoachBookings notify={notify} />
     </Page>;
 
@@ -758,602 +485,6 @@ export default function OperationsPage({ role }: { role: UserRole }) {
       <p className="text-zawana-500">This workspace is ready for the next workflow.</p>
     </Card>
   </Page>;
-}
-
-function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (s: string) => void; activationOnly?: boolean }) {
-  const today = bookingClock().date;
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [memberQuery, setMemberQuery] = useState('');
-  const [discountPercent, setDiscountPercent] = useState('0');
-
-  const [enrollments, setEnrollments] = useState<any[]>([]);
-  const [visits, setVisits] = useState<any[]>([]);
-  const [visitsError, setVisitsError] = useState('');
-  const [selected, setSelected] = useState<any>(null);
-  const [packages, setPackages] = useState<any[]>([]);
-
-  const [query, setQuery] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [purchase, setPurchase] = useState(activationOnly);
-  const [renew, setRenew] = useState(false);
-  const [packageId, setPackageId] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('Cash');
-  const [purchaseStudentId, setPurchaseStudentId] = useState('');
-  const [memberAccounts, setMemberAccounts] = useState<any[]>([]);
-  const [actionError, setActionError] = useState('');
-  const [customerType, setCustomerType] = useState<'member' | 'walkin'>('member');
-  const [walkIn, setWalkIn] = useState({ name: '', phone: '' });
-
-  const load = async () => {
-    setLoading(true);
-    try {
-      const [e, p] = await Promise.all([
-        get<any[]>('/badminton/enrollments'),
-        get<any[]>('/packages/badminton')
-      ]);
-      setEnrollments(e);
-      setPackages(p);
-      if (selected) {
-        const next = e.find(x => x.id === selected.id);
-        setSelected(next || null)
-      }
-    } catch (e: any) {
-      notify(e.message || 'Could not load package members.')
-    } finally {
-      setLoading(false)
-    }
-  };
-
-  useEffect(() => {
-    load()
-  }, []);
-
-  useEffect(() => {
-    if (purchase)
-      get<any[]>('/badminton/member-accounts')
-        .then(setMemberAccounts)
-        .catch((e: any) => setActionError(e.message || 'Could not load member accounts.'))
-  }, [purchase]);
-
-  const isActive = (x: any) => x.status === 'active' && x.expiryDate >= today && x.sessionsRemaining > 0;
-  const filtered = enrollments.filter(x =>
-    (statusFilter === 'all' || (statusFilter === 'active' ? isActive(x) : !isActive(x))) &&
-    [x.studentName, x.phone, x.packageName, x.categoryCode].some(v => String(v || '').toLowerCase().includes(query.trim().toLowerCase()))
-  );
-  const matchingMembers = memberAccounts.filter(m =>
-    [m.name, m.phone, m.email].some(v => String(v || '').toLowerCase().includes(memberQuery.trim().toLowerCase()))
-  );
-  const salePackage = packages.find(p => p.id === packageId);
-  const percent = Number(discountPercent);
-  const validDiscount = discountPercent.trim() !== '' && Number.isFinite(percent) && percent >= 0 && percent <= 100;
-  const discountAmount = validDiscount ? Math.round((salePackage?.price || 0) * percent / 100) : 0;
-  const finalAmount = (salePackage?.price || 0) - discountAmount;
-
-  const selectedStudent = memberAccounts.find((m: any) => m.id === purchaseStudentId);
-
-  const current = selected;
-  useEffect(() => {
-    setVisits([]); setVisitsError('');
-    if (!selected?.id) return;
-    let active = true;
-    get<any[]>(`/badminton/enrollments/${selected.id}/check-ins`).then(rows => { if (active) setVisits(rows); }).catch(e => { if (active) setVisitsError(e.message); });
-    return () => { active = false; };
-  }, [selected?.id, selected?.lastCheckIn]);
-
-  const selectStudent = (id: string) =>
-    setSelected(enrollments.find(x => x.studentId === id) || null);
-
-  const buy = async () => {
-    setActionError('');
-    if (!validDiscount) { setActionError('Enter a discount from 0 to 100%.'); return }
-    const member = selectedStudent;
-    if (customerType === 'member' && !member) {
-      setActionError('Select an existing member account.');
-      return }
-    if (
-      customerType === 'walkin' &&
-      (walkIn.name.trim().length < 2 || walkIn.phone.trim().length < 5)
-    ) {
-      setActionError('Enter the walk-in customer’s name and phone number.');
-      return }
-    if (!packageId) {
-      setActionError('Please select an active badminton package.');
-      return }
-    setBusy(true);
-    try {
-      const created = await post<any>('/badminton/enrollments', {
-        ...(customerType === 'member'
-          ? { userId: member.id }
-          : { walkIn: { name: walkIn.name.trim(), phone: walkIn.phone.trim() } }),
-        packageId,
-        paymentMethod,
-        discountPercent: percent
-      });
-      notify(`${created.studentName} package activated.`);
-      setPurchase(activationOnly);
-      setDiscountPercent('0');
-      setPaymentMethod('Cash');
-      setMemberQuery('');
-      setPurchaseStudentId('');
-      setWalkIn({ name: '', phone: '' });
-      setPackageId('');
-      await load();
-      setSelected(created)
-    } catch (e: any) {
-      const message = e?.message || 'Could not activate package.';
-      setActionError(message);
-      notify(message)
-    } finally {
-      setBusy(false)
-    }
-  };
-
-  const doRenew = async () => {
-    setActionError('');
-    if (!validDiscount) { setActionError('Enter a discount from 0 to 100%.'); return }
-    if (!current) {
-      setActionError('Select a package holder first.');
-      return }
-    if (!packageId) {
-      setActionError('Please select an active badminton package.');
-      return }
-    setBusy(true);
-    try {
-      const updated = await post<any>(`/badminton/enrollments/${current.id}/renew`, {
-        packageId,
-        startDate: today,
-        paymentMethod,
-        discountPercent: percent
-      });
-      notify(`${current.studentName} package renewed.`);
-      setRenew(false);
-      await load();
-      setSelected(updated)
-    } catch (e: any) {
-      const message = e?.message || 'Could not renew package.';
-      setActionError(message);
-      notify(message)
-    } finally {
-      setBusy(false)
-    }
-  };
-
-  const checkIn = async () => {
-    if (!current) return;
-    setBusy(true);
-    try {
-      const r = await post<any>('/badminton/check-ins', { enrollmentId: current.id });
-      notify(
-        r.warning
-          ? `${current.studentName} checked in. Only ${r.enrollment.sessionsRemaining} sessions remain.`
-          : `${current.studentName} · ${categoryLabel(r.categoryCode)} · ${r.enrollment.packageName}: ${r.enrollment.sessionsRemaining} sessions left.`
-      );
-      await load();
-      setSelected(r.enrollment)
-    } catch (e: any) {
-      notify(e.message || 'Check-in denied.')
-    } finally {
-      setBusy(false)
-    }
-  };
-
-  const expired = current && (current.status === 'expired' || current.expiryDate < today);
-  const low = current && !expired && Number(current.sessionsRemaining) <= 2;
-
-  const saleForm = <>
-        <div className="grid gap-4">
-          {purchase &&
-            <>
-              <div className="grid grid-cols-2 rounded-xl bg-zawana-950/5 p-1">
-                <button
-                  className={`rounded-lg px-3 py-2 text-sm font-bold ${customerType === 'member' ? 'bg-white shadow' : ''}`}
-                  onClick={() => setCustomerType('member')}
-                >Member account</button>
-                <button
-                  className={`rounded-lg px-3 py-2 text-sm font-bold ${customerType === 'walkin' ? 'bg-white shadow' : ''}`}
-                  onClick={() => setCustomerType('walkin')}
-                >Walk-in</button>
-              </div>
-              {customerType === 'member' ?
-                <div className="space-y-3">
-                <input aria-label="Search member accounts" placeholder="Search member name, phone or email" className="w-full rounded-xl border p-3" value={memberQuery} onChange={e => setMemberQuery(e.target.value)} />
-                <Select
-                  aria-label="Member account"
-                  className="rounded-xl border p-3"
-                  value={purchaseStudentId}
-                  onChange={e => {
-                    setPurchaseStudentId(e.target.value);
-                    setActionError('')
-                  }}
-                >
-                  <option value="">Select member account</option>
-                  {memberAccounts.filter(m => matchingMembers.includes(m) || m.id === purchaseStudentId).map((m: any) =>
-                    <option key={m.id} value={m.id}>
-                      {m.name} · {m.phone || m.email}
-                    </option>
-                  )}
-                </Select>
-                {!matchingMembers.length && <p className="text-sm text-zawana-500">No members match your search.</p>}
-                </div> :
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="text-xs font-bold">Customer name<input
-                      className="mt-1 w-full"
-                      value={walkIn.name}
-                      onChange={e => setWalkIn({ ...walkIn, name: e.target.value })}
-                      placeholder="Name"
-                    />
-                  </label>
-                  <label className="text-xs font-bold">Phone<input
-                      className="mt-1 w-full"
-                      value={walkIn.phone}
-                      onChange={e => setWalkIn({ ...walkIn, phone: e.target.value })}
-                      placeholder="09…"
-                      inputMode="tel"
-                    />
-                  </label>
-                </div>}
-            </>}
-          <Select
-            className="rounded-xl border p-3"
-            aria-label="Badminton package"
-            value={packageId}
-            onChange={e => {
-              setPackageId(e.target.value);
-              setActionError('')
-            }}
-          >
-            <option value="">Select active package</option>
-            {packages
-              .filter(p => p.status === 'active')
-              .map(p =>
-                <option key={p.id} value={p.id}>
-                  {p.category?.name || 'Category needs review'} · {p.title} · {p.sessions} sessions · {p.validity} days · {money(p.price)}
-                </option>
-              )}
-          </Select>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-sm font-bold">Payment method
-              <Select className="mt-1 w-full rounded-xl border p-3" value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}>
-                <option value="Cash">Cash</option><option value="Manual (simulated)">Online Payment</option>
-              </Select>
-            </label>
-            <label className="text-sm font-bold">Discount (%)
-              <input type="number" min="0" max="100" step="0.01" className="mt-1 w-full rounded-xl border p-3" value={discountPercent} onChange={e => setDiscountPercent(e.target.value)} aria-invalid={!validDiscount} />
-            </label>
-          </div>
-          {!validDiscount && <p role="alert" className="text-sm text-red-700">Enter a discount from 0 to 100%.</p>}
-          <div className="space-y-2 rounded-xl border bg-zawana-950/[.02] p-3 text-sm">
-            <div className="flex justify-between"><span>Package price</span><b>{money(salePackage?.price || 0)}</b></div>
-            <div className="flex justify-between"><span>Discount {validDiscount ? `(${percent}%)` : ''}</span><span>−{money(discountAmount)}</span></div>
-            <div className="flex justify-between border-t pt-2"><b>Total due · {paymentMethod}</b><b>{money(finalAmount)}</b></div>
-            <p className="text-xs text-zawana-500">Confirm payment has been received before activating. Activation and the finance transaction are recorded immediately.</p>
-          </div>
-          {purchase && customerType === 'member' && !memberAccounts.length &&
-            <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-              <b>No member accounts found.</b> You can still activate a walk-in package.</p>}
-          {!packages.filter(p => p.status === 'active').length &&
-            <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-              <b>No active packages.</b> Create or activate a badminton package in Admin Package Management.</p>}
-          {actionError &&
-            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-800">
-              <b>Activation failed:</b> {actionError}
-            </div>}
-        </div>
-        <div className="mt-6 flex justify-end gap-2">
-          {!activationOnly && <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={() => {
-              setPurchase(false);
-              setRenew(false);
-              setActionError('')
-            }}
-          >Cancel</Button>}
-          <Button
-            disabled={
-              busy ||
-              !packageId ||
-              !validDiscount ||
-              (purchase && customerType === 'member' && !selectedStudent) ||
-              (purchase &&
-                customerType === 'walkin' &&
-                (walkIn.name.trim().length < 2 || walkIn.phone.trim().length < 5)) ||
-              (!purchase && !current)
-            }
-            onClick={purchase ? buy : doRenew}
-          >
-            {busy
-              ?(purchase
-                ? 'Activating…'
-                : 'Renewing…'):(purchase
-                ? 'Activate package'
-                : 'Renew package')}
-          </Button>
-        </div>
-  </>;
-
-  if (activationOnly) return <div className="mx-auto max-w-6xl">
-    <div className="mb-7 max-w-xl">
-      <p className="text-xs font-semibold uppercase tracking-[.18em] text-zawana-500">Package activation</p>
-      <h2 className="mt-2 text-3xl font-semibold tracking-tight text-zawana-950">A fresh start, in a few steps.</h2>
-      <p className="mt-2 text-sm leading-relaxed text-zawana-500">Choose your customer and package. Confirm payment to activate.</p>
-    </div>
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="min-w-0 space-y-5">
-        <Card className="p-5 sm:p-7">
-          <div className="mb-5 flex items-center gap-3"><span className="grid h-7 w-7 place-items-center rounded-full border border-zawana-border text-xs font-semibold text-zawana-500">1</span><h3 className="text-base font-semibold">Customer</h3></div>
-          <div className="mb-5 inline-flex rounded-xl bg-zawana-950/[.04] p-1" role="group" aria-label="Customer type">
-            {(['member', 'walkin'] as const).map(type => <button key={type} disabled={busy} aria-pressed={customerType === type} onClick={() => { setCustomerType(type); setActionError('') }} className={`min-h-10 rounded-lg px-5 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zawana-gold ${customerType === type ? 'bg-white font-semibold text-zawana-950 shadow-sm' : 'text-zawana-500 hover:text-zawana-950'}`}>{type === 'member' ? 'Member account' : 'Walk-in'}</button>)}
-          </div>
-          {customerType === 'member' ? <div>
-            {selectedStudent ? <div className="flex items-center gap-3 rounded-xl border border-zawana-gold/40 bg-zawana-gold/5 p-4">
-              <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-zawana-950 text-sm font-semibold text-white">{selectedStudent.name?.slice(0, 1)}</span>
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{selectedStudent.name}</p><p className="truncate text-xs text-zawana-500">{selectedStudent.phone || selectedStudent.email}</p></div>
-              <button disabled={busy} onClick={() => { setPurchaseStudentId(''); setMemberQuery('') }} className="min-h-10 rounded-lg px-2 text-xs font-semibold text-zawana-500 hover:text-zawana-950 focus-visible:ring-2 focus-visible:ring-zawana-gold">Change</button>
-            </div> : <>
-              <div className="flex items-center gap-3 rounded-xl border border-zawana-border bg-zawana-950/[.015] px-4 focus-within:border-zawana-gold focus-within:ring-1 focus-within:ring-zawana-gold">
-                <Search size={17} className="shrink-0 text-zawana-500" aria-hidden="true" />
-                <input disabled={busy} aria-label="Search member accounts" placeholder="Search name, phone or email" className="min-w-0 flex-1 !border-0 !bg-transparent !px-0 !py-3.5 text-sm !shadow-none !outline-none !ring-0" value={memberQuery} onChange={e => setMemberQuery(e.target.value)} />
-              </div>
-              <div className="mt-2 max-h-56 overflow-y-auto" role="group" aria-label="Matching members">
-                {matchingMembers.slice(0, 20).map(m => <button key={m.id} disabled={busy} aria-label={`Select ${m.name}`} onClick={() => { setPurchaseStudentId(m.id); setActionError('') }} className="flex min-h-16 w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-zawana-950/[.035] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zawana-gold">
-                  <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-zawana-950/5 text-xs font-semibold text-zawana-500">{m.name?.slice(0, 1)}</span>
-                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{m.name}</span><span className="block truncate text-xs text-zawana-500">{m.phone || m.email}</span></span><Plus size={15} className="text-zawana-500" aria-hidden="true" />
-                </button>)}
-                {!matchingMembers.length && <p className="px-3 py-6 text-center text-sm text-zawana-500">No members found. Try another name or choose Walk-in.</p>}
-                {matchingMembers.length > 20 && <p className="px-3 py-2 text-xs text-zawana-500">Search to narrow down {matchingMembers.length} members.</p>}
-              </div>
-            </>}
-          </div> : <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-xs font-medium text-zawana-500">Customer name<input disabled={busy} autoComplete="name" className="mt-2 w-full rounded-xl border p-3 text-sm text-zawana-950" value={walkIn.name} onChange={e => setWalkIn({ ...walkIn, name: e.target.value })} placeholder="Full name" /></label>
-            <label className="text-xs font-medium text-zawana-500">Phone<input disabled={busy} autoComplete="tel" inputMode="tel" className="mt-2 w-full rounded-xl border p-3 text-sm text-zawana-950" value={walkIn.phone} onChange={e => setWalkIn({ ...walkIn, phone: e.target.value })} placeholder="09…" /></label>
-          </div>}
-        </Card>
-        <Card className="p-5 sm:p-7">
-          <div className="mb-5 flex items-center gap-3"><span className="grid h-7 w-7 place-items-center rounded-full border border-zawana-border text-xs font-semibold text-zawana-500">2</span><h3 className="text-base font-semibold">Choose a package</h3></div>
-          <div className="grid gap-3 sm:grid-cols-2" role="group" aria-label="Badminton package">
-            {packages.filter(p => p.status === 'active').map(p => <button key={p.id} disabled={busy} aria-pressed={packageId === p.id} aria-label={`Select ${p.title}`} onClick={() => { setPackageId(p.id); setActionError('') }} className={`relative min-w-0 rounded-2xl border p-5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zawana-gold ${packageId === p.id ? 'border-zawana-950 bg-zawana-950/[.025] ring-1 ring-zawana-950' : 'border-zawana-border hover:border-zawana-500/50'}`}>
-              <span className="flex items-start justify-between gap-3"><span className="text-sm font-semibold">{p.title}</span><span aria-hidden="true" className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${packageId === p.id ? 'border-zawana-950 bg-zawana-950 text-white' : 'border-zawana-border'}`}>{packageId === p.id && <Check size={12} />}</span></span>
-              <span className="mt-2 block text-xs text-zawana-500">{p.category?.name || 'Category needs review'} · {p.sessions} sessions <span className="mx-1">·</span> {p.validity} days</span>
-              <span className="mt-5 block text-lg font-semibold tracking-tight">{money(p.price)}</span>
-            </button>)}
-          </div>
-          {!packages.some(p => p.status === 'active') && <p className="py-6 text-center text-sm text-zawana-500">{loading ? 'Loading packages…' : 'No active packages available.'}</p>}
-        </Card>
-      </div>
-      <Card className="overflow-hidden lg:sticky lg:top-6">
-        <div className="border-b border-zawana-border p-5 sm:p-6"><p className="text-xs font-medium uppercase tracking-[.14em] text-zawana-500">Payment summary</p><h3 className="mt-3 text-lg font-semibold">{salePackage?.title || 'Select a package'}</h3><p className="mt-1 truncate text-xs text-zawana-500">{customerType === 'member' ? selectedStudent?.name || 'Select a customer to continue' : walkIn.name || 'Walk-in customer'}</p></div>
-        <div className="space-y-6 p-5 sm:p-6">
-          <fieldset disabled={busy}><legend className="mb-2 text-xs font-medium text-zawana-500">Payment method</legend><div className="grid grid-cols-2 gap-2">{['Cash', 'Manual (simulated)'].map(method => <button key={method} type="button" aria-pressed={paymentMethod === method} onClick={() => setPaymentMethod(method)} className={`min-h-11 rounded-xl border text-sm font-medium transition focus-visible:ring-2 focus-visible:ring-zawana-gold ${paymentMethod === method ? 'border-zawana-950 bg-zawana-950 text-white' : 'border-zawana-border text-zawana-500 hover:border-zawana-500'}`}>{method === 'Cash' ? 'Cash' : 'Online Payment'}</button>)}</div></fieldset>
-          <label className="block text-xs font-medium text-zawana-500">Discount (%)<div className="relative mt-2"><input disabled={busy} type="number" min="0" max="100" step="0.01" className="w-full rounded-xl border !pr-10 text-sm text-zawana-950" value={discountPercent} onChange={e => setDiscountPercent(e.target.value)} aria-invalid={!validDiscount} aria-describedby={!validDiscount ? 'activation-discount-error' : undefined} /><span aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-zawana-500">%</span></div></label>
-          {!validDiscount && <p id="activation-discount-error" role="alert" className="text-xs text-red-700">Enter a discount from 0 to 100%.</p>}
-          <dl className="space-y-3 text-sm"><div className="flex justify-between gap-3"><dt className="text-zawana-500">Package price</dt><dd>{money(salePackage?.price || 0)}</dd></div><div className="flex justify-between gap-3"><dt className="text-zawana-500">Discount{validDiscount && percent > 0 ? ` (${percent}%)` : ''}</dt><dd className={discountAmount > 0 ? 'text-emerald-700' : ''}>−{money(discountAmount)}</dd></div></dl>
-          <div className="border-t border-zawana-border pt-5"><p className="text-xs text-zawana-500">Total due · {paymentMethod}</p><p aria-live="polite" className="mt-1 text-3xl font-semibold tracking-tight">{money(finalAmount)}</p></div>
-          {actionError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{actionError}</p>}
-          <div><Button className="w-full" loading={busy} disabled={!packageId || !validDiscount || (customerType === 'member' ? !selectedStudent : walkIn.name.trim().length < 2 || walkIn.phone.trim().length < 5)} onClick={buy}>{busy ? 'Activating…' : 'Activate package'}{!busy && <ArrowRight size={16} aria-hidden="true" />}</Button><p className="mt-3 text-center text-xs leading-relaxed text-zawana-500">Activate after receiving payment.<br />Package access starts immediately.</p></div>
-        </div>
-      </Card>
-    </div>
-  </div>;
-
-  return <div className="space-y-6">
-    <div className="grid gap-4 sm:grid-cols-3">
-      <Stat
-        label="Active package holders"
-        value={
-          enrollments.filter(
-            x => x.status === 'active' && x.expiryDate >= today && x.sessionsRemaining > 0
-          ).length
-        }
-      />
-      <Stat
-        label="Low sessions"
-        value={
-          enrollments.filter(
-            x => x.status === 'active' && x.expiryDate >= today && x.sessionsRemaining <= 2
-          ).length
-        }
-        sub="2 or fewer remaining"
-      />
-      <Stat
-        label="Expired / exhausted"
-        value={
-          enrollments.filter(
-            x => x.status !== 'active' || x.expiryDate < today || x.sessionsRemaining <= 0
-          ).length
-        }
-      />
-    </div>
-
-    <div className="grid gap-6 xl:grid-cols-[360px_1fr]">
-      <Card className="p-5">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-xs font-black uppercase tracking-widest text-zawana-gold">Package members</p>
-            <h2 className="mt-1 text-xl font-black">Check-in desk</h2>
-          </div>
-          <Button
-            className="px-3 py-2"
-            onClick={() => {
-              setActionError('');
-              setPurchase(true);
-              setPurchaseStudentId('');
-              setWalkIn({ name: '', phone: '' });
-              setCustomerType('member');
-              setPackageId(packages.find((p: any) => p.status === 'active')?.id || '');
-              setPaymentMethod('Cash');
-              setDiscountPercent('0');
-              setMemberQuery('')
-            }}
-          >
-            <PackagePlus size={15} /> Activate package</Button>
-        </div>
-
-        <div className="mt-4 flex items-center gap-2 rounded-xl border px-3 py-2">
-          <Search size={16} className="text-zawana-500" />
-          <input
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            aria-label="Search package holders"
-            placeholder="Search name, phone or package"
-            className="w-full bg-transparent text-sm outline-none"
-          />
-        </div>
-
-        <Select aria-label="Package status" className="mt-3 w-full rounded-xl border p-3" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-          <option value="all">All packages</option>
-          <option value="active">Active packages</option>
-          <option value="blocked">Expired / exhausted / inactive</option>
-        </Select>
-        <div className="mt-4 space-y-2">
-          {loading ?
-            <p className="p-5 text-sm text-zawana-500">Loading...</p> :
-            filtered.map(x =>
-              <button
-                key={x.id}
-                onClick={() => setSelected(x)}
-                className={`w-full rounded-2xl border p-4 text-left ${current?.id === x.id ? 'border-zawana-gold bg-zawana-gold/10' : 'border-zawana-950/8'}`}
-              >
-                <div className="flex items-center justify-between">
-                  <b>{x.studentName}</b>
-                  <span
-                    className={`rounded-full px-2 py-1 text-[9px] font-black uppercase ${x.status === 'active' && x.expiryDate >= today && x.sessionsRemaining > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}
-                  >
-                    {!x.categoryCode ? 'REVIEW' : x.expiryDate < today ? 'EXPIRED' : x.sessionsRemaining <= 0 ? 'EXHAUSTED' : x.startDate > today ? 'PENDING' : x.status.toUpperCase()}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-zawana-500">
-                  {x.phone} · {x.packageName} · {categoryLabel(x.categoryCode)}
-                </p>
-                <div className="mt-3 flex justify-between text-xs">
-                  <span>
-                    {x.sessionsRemaining}/{x.sessionsTotal} sessions</span>
-                  <span>{x.startDate} – {x.expiryDate}</span>
-                </div>
-              </button>
-          )}
-          {!filtered.length &&
-            <Empty
-              title="No package holder"
-              body="Sell a package to a student or search another name."
-            />}
-        </div>
-      </Card>
-
-      <div className="space-y-6">
-        {!current ?
-          <Card className="grid min-h-[360px] place-items-center p-8 text-center">
-            <div>
-              <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-zawana-gold/15">
-                <UserPlus size={26} />
-              </div>
-              <h2 className="mt-4 text-2xl font-black">Select a package holder</h2>
-              <p className="mt-2 max-w-md text-sm text-zawana-500">Check eligibility before allowing the student onto the court or into a package session.</p>
-            </div>
-          </Card> :
-          <>
-            <Card
-              className={`overflow-hidden p-0 ${expired || Number(current.sessionsRemaining) <= 0 ? 'border-2 border-red-500' : ''}`}
-            >
-              <div
-                className={`p-6 text-white ${expired || Number(current.sessionsRemaining) <= 0 ? 'bg-red-600' : 'bg-zawana-950'}`}
-              >
-                <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-                  <div>
-                    <p className="text-xs font-black uppercase tracking-widest text-white/60">Selected student</p>
-                    <h2 className="mt-1 text-3xl font-black">{current.studentName}</h2>
-                    <p className="mt-1 text-sm text-white/60">
-                      {current.phone} · {current.packageName} · {categoryLabel(current.categoryCode)}
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        setActionError('');
-                        setRenew(true);
-                        setDiscountPercent('0');
-                        setPaymentMethod('Cash');
-                        setPackageId(current.packageId)
-                      }}
-                    >
-                      <RotateCcw size={15} /> Renew</Button>
-                    <Button
-                      disabled={busy || !current.categoryCode}
-                      onClick={checkIn}
-                    >
-                      <Check size={16} /> Check in</Button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid gap-4 p-6 md:grid-cols-4">
-                <div className="rounded-2xl bg-zawana-950/4 p-4">
-                  <p className="text-xs text-zawana-500">Sessions remaining</p>
-                  <b className="mt-1 block text-2xl">
-                    {current.sessionsRemaining}
-                    <span className="text-sm font-normal"> / {current.sessionsTotal}</span>
-                  </b>
-                </div>
-                <div className="rounded-2xl bg-zawana-950/4 p-4">
-                  <p className="text-xs text-zawana-500">Valid until</p>
-                  <b className="mt-1 block">{current.expiryDate}</b>
-                </div>
-                <div className="rounded-2xl bg-zawana-950/4 p-4">
-                  <p className="text-xs text-zawana-500">Started</p>
-                  <b className="mt-1 block">{current.startDate}</b>
-                </div>
-                <div
-                  className={`rounded-2xl p-4 ${expired || Number(current.sessionsRemaining) <= 0 ? 'bg-red-50 text-red-700' : low ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}
-                >
-                  <p className="text-xs opacity-70">Access status</p>
-                  <b className="mt-1 block">
-                    {expired
-                      ? 'EXPIRED'
-                      : Number(current.sessionsRemaining) <= 0
-                        ? 'NO SESSIONS'
-                        : low
-                          ? 'LOW SESSIONS'
-                          : 'READY TO CHECK IN'}
-                  </b>
-                </div>
-              </div>
-
-              {(expired || Number(current.sessionsRemaining) <= 0) &&
-                <div className="mx-6 mb-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-                  <b>Selected package unavailable.</b> {expired
-                    ? 'This package has expired.'
-                    : 'This package has no sessions remaining.'} Check-in will use another eligible package in the same category if available.</div>}
-
-              {low && !expired && Number(current.sessionsRemaining) > 0 &&
-                <div className="mx-6 mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-                  <b>Low-session warning.</b> Only {current.sessionsRemaining} session{Number(current.sessionsRemaining) === 1 ? '' : 's'} remain. Consider renewing after this visit.</div>}
-              <section className="border-t border-zawana-border p-5 sm:p-6" aria-label="Package attendance history"><h3 className="text-sm font-semibold">Session history</h3><p className="mt-1 text-xs text-zawana-500">{categoryLabel(current.categoryCode)} · {current.packageName}</p>{visitsError ? <p role="alert" className="mt-3 text-xs text-red-700">{visitsError}</p> : !visits.length ? <p className="mt-4 text-xs text-zawana-500">No recorded visits for this package.</p> : <ol className="mt-3 divide-y divide-zawana-border">{visits.map(v => <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"><span>{v.date} · {v.time}<span className="mt-1 block text-zawana-500">{v.source || 'Legacy'} · {categoryLabel(v.categoryCode)}</span></span><span>{v.sessionsUsed} session{v.sessionsUsed === 1 ? '' : 's'} · {v.status}</span></li>)}</ol>}</section>
-            </Card>
-          </>}
-      </div>
-    </div>
-
-    <AnimatePresence>{(purchase || renew) &&
-      <OpsModal
-        title={purchase ? 'Activate badminton package' : 'Renew badminton package'}
-        subtitle={
-          purchase
-            ? 'Start package access for an online or walk-in member.'
-            : 'Add a new package term. Existing packages keep their balances and expiry dates.'
-        }
-        onClose={() => {
-          if (!busy) {
-            setPurchase(false);
-            setRenew(false);
-            setActionError('')
-          }
-        }}
-      >
-        {saleForm}
-      </OpsModal>}</AnimatePresence>
-  </div>;
 }
 
 function DashboardStats() {
@@ -1542,15 +673,6 @@ function OperationalAlerts() {
 
 function FOStats({ business }: { business: string }) {
   const o = useOperations();
-  const badminton = business === 'badminton';
-  const [data, setData] = useState<any>(null),
-    [error, setError] = useState('');
-  useEffect(() => {
-    if (badminton)
-      get<any>('/dashboard')
-        .then(setData)
-        .catch((e: any) => setError(e.message || 'Could not load Badminton operations.'))
-  }, [badminton]);
   const rev = o.transactions
     .filter(
       t =>
@@ -1561,49 +683,6 @@ function FOStats({ business }: { business: string }) {
     .reduce((a, t) => a + t.finalAmount, 0);
   const active = o.memberships.filter(m => m.status === 'active').length;
   const count = o.memberships.filter(m => m.status === 'pending').length;
-  if (badminton)
-    return <div className="mb-6">
-      {error &&
-        <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </p>}
-      {!data ?
-        <div className="grid animate-pulse gap-4 sm:grid-cols-2 xl:grid-cols-5">
-          {[1, 2, 3, 4, 5].map(n =>
-            <Card key={n} className="h-24 bg-zawana-950/5" />
-          )}
-        </div> :
-        <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-            <Stat label="Today's revenue" value={money(data.revenueToday)} />
-            <Stat label="Today's bookings" value={data.bookingsToday} />
-            <Stat label="Upcoming bookings" value={data.bookingsUpcoming} />
-            <Stat
-              label="Active packages"
-              value={data.activePackages}
-              sub={`${data.walkIns} walk-in customers`}
-            />
-            <Stat
-              label="Today's check-ins"
-              value={data.checkInsToday}
-              sub={`${data.availableCourts} courts currently available`}
-            />
-          </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link to="/badminton-fo/check-in">
-              <Button>
-                <PackagePlus size={15} /> Activate package</Button>
-            </Link>
-            <Link to="/badminton-fo/courts">
-              <Button variant="secondary">
-                <CalendarDays size={15} /> Court availability</Button>
-            </Link>
-            <Link to="/badminton-fo/bookings">
-              <Button variant="secondary">All court bookings</Button>
-            </Link>
-          </div>
-        </>}
-    </div>;
   return <div className="mb-6 grid gap-4 sm:grid-cols-3">
     <Stat label="Today's revenue" value={money(rev)} />
     <Stat label="Pending memberships" value={count} />
@@ -1677,269 +756,7 @@ function CafeStats() {
   </div>
 }
 
-function courtBookingRow(b: any) {
-  let customerName = '';
-  try {
-    customerName = JSON.parse(b.meta || '{}')?.customerName || ''
-  } catch {}
-  return {
-    ...b,
-    customer: b.user?.name || customerName || 'Walk-in',
-    court: b.court?.name || b.location
-  }
-}
-
-function BookingQueue({ notify }: { notify: (s: string, type?: 'success' | 'error' | 'info') => void }) {
-  const [changeBooking, setChangeBooking] = useState<string | null>(null);
-  const { user } = useAuth();
-  const o = useOperations();
-  const [rows, setRows] = useState<any[]>([]),
-    [page, setPage] = useState(1),
-    [pageInfo, setPageInfo] = useState<any>({ total: 0, totalPages: 0 }),
-    [busy, setBusy] = useState(''),
-    [error, setError] = useState('');
-  const [filters, setFilters] = useState({
-    q: '',
-    from: '',
-    to: '',
-    status: '',
-    paymentStatus: '',
-    courtId: '',
-    timeFrom: '',
-    timeTo: ''
-  });
-  useEffect(() => {
-    const timer = window.setTimeout(
-      () => {
-        const params = new URLSearchParams({ page: String(page), limit: '20', kind: 'court' });
-        for (const [k, v] of Object.entries(filters)) if (v) params.set(k, v);
-        get<any>(`/bookings?${params}`)
-          .then(r => {
-            setRows(
-              (r.data || []).map(courtBookingRow)
-            );
-            setPageInfo(r.pagination || { total: 0, totalPages: 0 });
-            setError('')
-          })
-          .catch((e: any) => setError(e.message || 'Could not load court bookings.'))
-      },
-      filters.q ? 250 : 0
-    );
-    return () => window.clearTimeout(timer)
-  }, [page, filters]);
-  const setFilter = (key: string, value: string) => {
-    setPage(1);
-    setFilters(f => ({ ...f, [key]: value }))
-  };
-  const update = async (b: any, status: 'cancelled' | 'completed') => {
-    setBusy(b.id);
-    setError('');
-    try {
-      await o.updateCourtBooking(b.id, status);
-      notify(`Booking ${status}.`);
-      const params = new URLSearchParams({ page: String(page), limit: '20', kind: 'court' });
-      for (const [k, v] of Object.entries(filters)) if (v) params.set(k, v);
-      const r = await get<any>(`/bookings?${params}`);
-      setRows((r.data || []).map(courtBookingRow));
-      setPageInfo(r.pagination)
-    } catch (e: any) {
-      const message = e.message || 'Could not update booking.';
-      setError(message);
-      notify(message, 'error')
-    } finally {
-      setBusy('')
-    }
-  };
-  return <div>
-    {changeBooking && <CourtChangeDialog bookingId={changeBooking} onClose={() => setChangeBooking(null)} onChanged={() => { setFilters(f => ({ ...f })); notify('Booking updated.'); }} />}
-
-    <div className="mb-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-      <input
-        aria-label="Search bookings"
-        className="rounded-xl border p-3"
-        placeholder="Search member, booking, court"
-        value={filters.q}
-        onChange={e => setFilter('q', e.target.value)}
-      />
-      <Select
-        aria-label="Status"
-        className="rounded-xl border p-3"
-        value={filters.status}
-        onChange={e => setFilter('status', e.target.value)}
-      >
-        <option value="">All statuses</option>
-        {[
-          'CONFIRMED',
-          'COMPLETED',
-          'CANCELLED',
-          'PENDING_COACH_CONFIRMATION',
-          'AWAITING_PAYMENT'
-        ].map(s =>
-          <option key={s} value={s}>
-            {s.replaceAll('_', ' ')}
-          </option>
-        )}
-      </Select>
-      <Select
-        aria-label="Payment status"
-        className="rounded-xl border p-3"
-        value={filters.paymentStatus}
-        onChange={e => setFilter('paymentStatus', e.target.value)}
-      >
-        <option value="">All payment statuses</option>
-        {['paid', 'pending', 'refunded'].map(s =>
-          <option key={s} value={s}>
-            {s}
-          </option>
-        )}
-      </Select>
-      <Select
-        aria-label="Court"
-        className="rounded-xl border p-3"
-        value={filters.courtId}
-        onChange={e => setFilter('courtId', e.target.value)}
-      >
-        <option value="">All courts</option>
-        {o.managedCourts.map(c =>
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>)}
-      </Select>
-      <input
-        aria-label="Specific date"
-        type="date"
-        className="rounded-xl border p-3"
-        value={filters.from && filters.from === filters.to ? filters.from : ''}
-        onChange={e => {
-          setPage(1);
-          setFilters(f => ({ ...f, from: e.target.value, to: e.target.value }))
-        }}
-      />
-      <input
-        aria-label="From date"
-        type="date"
-        className="rounded-xl border p-3"
-        value={filters.from}
-        onChange={e => setFilter('from', e.target.value)}
-      />
-      <input
-        aria-label="To date"
-        type="date"
-        className="rounded-xl border p-3"
-        value={filters.to}
-        onChange={e => setFilter('to', e.target.value)}
-      />
-      <input
-        aria-label="Time from"
-        type="time"
-        className="rounded-xl border p-3"
-        value={filters.timeFrom}
-        onChange={e => setFilter('timeFrom', e.target.value)}
-      />
-      <input
-        aria-label="Time to"
-        type="time"
-        className="rounded-xl border p-3"
-        value={filters.timeTo}
-        onChange={e => setFilter('timeTo', e.target.value)}
-      />
-    </div>
-    {error &&
-      <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">
-        {error}
-      </p>}
-    <div className="hidden md:block">
-      <Table
-        headers={['Customer', 'Court', 'Date', 'Time', 'Price', 'Payment', 'Status', 'Action']}
-      >
-        {rows.map(b =>
-          <tr key={b.id}>
-            <Cell>
-              <b>{b.customer}</b>
-              <p className="text-xs text-zawana-500">{b.code || b.id}</p>
-            </Cell>
-            <Cell>{b.court}</Cell>
-            <Cell>{b.date}</Cell>
-            <Cell>{b.time}</Cell>
-            <Cell>{money(b.price)}</Cell>
-            <Cell>
-              <Badge>{b.paymentStatus}</Badge>
-            </Cell>
-            <Cell>
-              <Badge>{String(b.status).replaceAll('_', ' ')}</Badge>
-            </Cell>
-            <Cell>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" onClick={() => setChangeBooking(b.id)}>Details & history</Button>
-                {String(b.status).toLowerCase() === 'confirmed' && <Link to={courtReschedulePath(b.id, user?.role)}><Button variant="secondary">Reschedule</Button></Link>}
-                {!['cancelled', 'completed'].includes(String(b.status).toLowerCase()) &&
-                  <Button
-                    variant="danger"
-                    className="px-3 py-2"
-                    disabled={busy === b.id}
-                    onClick={() => setChangeBooking(b.id)}
-                  >Cancel</Button>}
-                {String(b.status).toLowerCase() === 'confirmed' && b.date <= today &&
-                  <Button
-                    variant="secondary"
-                    className="px-3 py-2"
-                    disabled={busy === b.id}
-                    onClick={() => void update(b, 'completed')}
-                  >Complete</Button>}
-              </div>
-            </Cell>
-          </tr>
-        )}
-      </Table>
-    </div>
-    <div className="space-y-3 md:hidden">
-      {rows.map(b =>
-        <Card key={b.id} className="p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <b>{b.customer}</b>
-              <p className="text-xs text-zawana-500">{b.code || b.id}</p>
-            </div>
-            <Badge>{String(b.status).replaceAll('_', ' ')}</Badge>
-          </div>
-          <p className="mt-3 text-sm font-bold">
-            {b.court} · {b.time}
-          </p>
-          <p className="mt-1 text-xs text-zawana-500">
-            {b.date} · {money(b.price)} · {b.paymentStatus}
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => setChangeBooking(b.id)}>Details & history</Button>
-                {String(b.status).toLowerCase() === 'confirmed' && <Link to={courtReschedulePath(b.id, user?.role)}><Button variant="secondary">Reschedule</Button></Link>}
-            {!['cancelled', 'completed'].includes(String(b.status).toLowerCase()) &&
-              <Button
-                variant="danger"
-                className="min-h-11 px-4"
-                disabled={busy === b.id}
-                onClick={() => setChangeBooking(b.id)}
-              >Cancel</Button>}
-            {String(b.status).toLowerCase() === 'confirmed' && b.date <= today &&
-              <Button
-                variant="secondary"
-                className="min-h-11 px-4"
-                disabled={busy === b.id}
-                onClick={() => void update(b, 'completed')}
-              >Complete</Button>}
-          </div>
-        </Card>)}
-    </div>
-    {!rows.length && !error &&
-      <div className="mt-4">
-        <Empty title="No matching court bookings" body="Try changing the search or filters." />
-      </div>}
-    <Pagination
-      page={page}
-      totalPages={pageInfo.totalPages || 0}
-      total={pageInfo.total || 0}
-      onPage={setPage}
-    />
-  </div>
-}
+const staffBookingTitles: Record<StaffBookingView, string> = { availability: 'Court rentals', bookings: 'Booking history', requests: 'Requests', refunds: 'Refund requests' };
 
 function BadmintonPackages() {
   const o = useOperations();
@@ -1959,9 +776,9 @@ function BadmintonPackages() {
     void refreshPurchases()
   }, []);
 
-  return <div className="space-y-6"><BadmintonCategorySettings />
+  return <div className="badminton-package-management space-y-6">
     {purchases.length > 0 &&
-      <section>
+      <details className="package-legacy-records"><summary>Legacy purchase records</summary>
         <div className="mb-3">
           <h2 className="text-lg font-black">Legacy pending purchase records</h2>
           <p className="text-sm text-zawana-500">These requests were created before immediate package activation. They remain in history and cannot be manually approved.</p>
@@ -1985,11 +802,10 @@ function BadmintonPackages() {
             </tr>
           )}
         </Table>
-      </section>}
+      </details>}
 
-    <div className="grid gap-3 sm:grid-cols-3">{[['Packages', o.badmintonPackages.length], ['Active', o.badmintonPackages.filter(p => p.status === 'active').length], ['Coming soon', o.badmintonPackages.filter(p => p.status === 'coming_soon').length]].map(([label, value]) => <Card key={label} className="p-5"><p className="text-xs text-zawana-500">{label}</p><p className="mt-2 text-2xl font-semibold tracking-tight">{value}</p></Card>)}</div>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3 rounded-xl border bg-white px-4 sm:w-80"><Search size={16} className="shrink-0 text-zawana-500" /><input aria-label="Search packages" placeholder="Search packages" value={query} onChange={e => setQuery(e.target.value)} className="min-w-0 w-full !border-0 !bg-transparent !px-0 !shadow-none !outline-none !ring-0" /></div><Select aria-label="Package catalog status" className="min-w-40 text-sm" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="coming_soon">Coming soon</option><option value="inactive">Inactive</option></Select></div>
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{shown.map((p: any) => <Card key={p.id} className="flex flex-col overflow-hidden p-0"><div className="flex-1 p-5 sm:p-6"><div className="flex items-start justify-between gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-zawana-gold/10 text-zawana-950"><PackagePlus size={18} /></span><Badge good={p.status === 'active'}>{p.status === 'coming_soon' ? 'Coming soon' : p.status}</Badge></div><h3 className="mt-5 text-lg font-semibold tracking-tight">{p.title}</h3><p className="mt-1 text-xs text-zawana-500">{p.category?.name || 'Category needs review'}{p.category?.code ? ` · ${p.category.code}` : ''}</p><p className="mt-2 line-clamp-2 text-sm leading-relaxed text-zawana-500">{p.description || 'Badminton session package'}</p><p className="mt-5 text-2xl font-semibold tracking-tight">{money(p.price)}</p><div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-zawana-500"><span>{p.sessions} sessions</span><span>{p.validity} days validity</span></div><p className="mt-4 border-t border-zawana-border pt-4 text-xs leading-relaxed text-zawana-500">{p.availableFrom && p.availableUntil ? `${p.availableFrom}–${p.availableUntil} · ` : ''}{p.scheduleNotes || 'Flexible schedule'}{p.courtRules ? ` · ${p.courtRules}` : ''}</p></div><div className="flex items-center justify-between border-t border-zawana-border bg-zawana-950/[.015] px-5 py-3"><span className="text-xs text-zawana-500">Manage package</span><div className="flex gap-2"><PackageEdit item={p} kind="badminton" /><PackageDelete id={p.id} name={p.title} kind="badminton" /></div></div></Card>)}</div>
+    <div className="package-management-grid">{shown.map((p:any)=><Card key={p.id} className="package-management-card"><div className="category-card-heading"><span className="package-management-icon"><PackagePlus size={20}/></span><Badge good={p.status==='active'}>{p.status==='coming_soon'?'Coming soon':p.status}</Badge></div><h3>{p.title}</h3><p className="package-management-category">{p.category?.name||'Category needs review'}{p.category&&!p.category.active?' · Archived':''}</p><p className="package-management-price">{money(p.price)}</p><div className="package-management-facts"><span>{p.sessions} sessions</span><span>{p.validity} days</span></div><div className="package-management-days" aria-label={`Available days for ${p.title}`}>{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(day=><span key={day} data-available={!p.availableDays?.length||p.availableDays.includes(day)}>{day}</span>)}</div>{(p.description||p.scheduleNotes||p.courtRules||p.availableFrom||p.availableUntil)&&<details className="package-management-details"><summary>Package details</summary>{p.description&&<p>{p.description}</p>}{(p.availableFrom||p.availableUntil)&&<p>{p.availableFrom||'Any time'} – {p.availableUntil||'Any time'}</p>}{p.scheduleNotes&&<p>{p.scheduleNotes}</p>}{p.courtRules&&<p>{p.courtRules}</p>}</details>}<div className="package-management-actions"><PackageMembers packageId={p.id} name={p.title}/><PackageEdit item={p} kind="badminton"/><PackageDelete id={p.id} name={p.title} kind="badminton"/></div></Card>)}</div>
     {!shown.length && <Empty title="No matching packages" body="Try another search or create a new package." />}
   </div>
 }
@@ -1997,6 +813,7 @@ function BadmintonPackages() {
 function PackageEdit({ item, kind }: { item: any; kind: 'badminton' | 'gym' }) {
   const o = useOperations();
   const { user } = useAuth();
+  const [uploadBusy, setUploadBusy] = useState(false);
   const [classifyLegacy, setClassifyLegacy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -2006,6 +823,8 @@ function PackageEdit({ item, kind }: { item: any; kind: 'badminton' | 'gym' }) {
     benefits: Array.isArray(item.benefits) ? item.benefits.join(', ') : item.benefits || ''
   });
   const save = async () => {
+    if (saving || uploadBusy) return;
+    if (kind === 'badminton' && (![+form.sessions, +form.validity].every(value => Number.isInteger(value) && value > 0))) { setSaveError('Sessions and validity must be positive whole numbers.'); return; }
     setSaving(true); setSaveError('');
     try {
       if (kind === 'badminton')
@@ -2016,7 +835,9 @@ function PackageEdit({ item, kind }: { item: any; kind: 'badminton' | 'gym' }) {
           validity: +form.validity,
           description: form.description,
           status: form.status,
-          categoryId: form.categoryId
+          categoryId: form.categoryId,
+          availableDays: form.availableDays || [],
+          imageUrl: form.imageUrl || null
         });
       else
         await o.updateGymPackage(item.id, {
@@ -2046,22 +867,20 @@ function PackageEdit({ item, kind }: { item: any; kind: 'badminton' | 'gym' }) {
     } finally { setSaving(false); }
   };
   return <>
-    {/* eslint-disable-next-line */}
     <button
       className="rounded-xl p-2 hover:bg-zawana-900"
-      onClick={() => setOpen(true)}
+      onClick={() => { setForm({ ...item, benefits: Array.isArray(item.benefits) ? item.benefits.join(', ') : item.benefits || '' }); setSaveError(''); setClassifyLegacy(false); setOpen(true); }}
       title="Edit"
       aria-label={`Edit ${item.title}`}
     >
       <Edit3 size={15} />
     </button>
-    <AnimatePresence>{open &&
-      <OpsModal
+    <AnimatePresence>{open && (kind==='badminton'?<BadmintonPackageDialog editing value={form} onChange={changes=>setForm((current:any)=>({...current,...changes}))} busy={saving} uploadBusy={uploadBusy} onUploadBusy={setUploadBusy} onClose={()=>{if(!saving&&!uploadBusy)setOpen(false);}} onSave={()=>save()} error={saveError} legacyReview={classifyLegacy} onLegacyReview={user?.role==='admin'?setClassifyLegacy:undefined}/>:<OpsModal
         title={`Edit ${kind} package`}
         subtitle="Update pricing, sessions, validity and status."
-        onClose={() => setOpen(false)}
+        onClose={() => { if (!saving && !uploadBusy) setOpen(false); }}
       >
-        {kind === 'badminton' && <div className="mb-5 space-y-3"><BadmintonCategoryField value={form.categoryId} onChange={categoryId => setForm({ ...form, categoryId })} />{user?.role === 'admin' && <label className="flex items-start gap-3 text-xs leading-relaxed"><input type="checkbox" checked={classifyLegacy} onChange={e => setClassifyLegacy(e.target.checked)} /><span>I reviewed this package’s legacy records. Apply this category to its unclassified enrollments and matching attendance history. Existing classified categories and session balances stay unchanged.</span></label>}</div>}{saveError && <p role="alert" className="mb-4 text-sm text-red-700">{saveError}</p>}<div className="grid gap-4 md:grid-cols-2">
+        {saveError && <p role="alert" className="mb-4 text-sm text-red-700">{saveError}</p>}<h4 className="mb-3 font-bold">Package Information</h4><div className="grid gap-4 md:grid-cols-2">
           <label>Title<input
               value={form.title || ''}
               onChange={e => setForm({ ...form, title: e.target.value })}
@@ -2073,21 +892,7 @@ function PackageEdit({ item, kind }: { item: any; kind: 'badminton' | 'gym' }) {
               onChange={e => setForm({ ...form, price: e.target.value })}
             />
           </label>
-          {kind === 'badminton' ?
-            <>
-              <label>Sessions<input
-                  type="number"
-                  value={form.sessions ?? ''}
-                  onChange={e => setForm({ ...form, sessions: e.target.value })}
-                />
-              </label>
-              <label>Validity days<input
-                  type="number"
-                  value={form.validity ?? ''}
-                  onChange={e => setForm({ ...form, validity: e.target.value })}
-                />
-              </label>
-            </> :
+
             <>
               <label>Duration days<input
                   type="number"
@@ -2107,7 +912,7 @@ function PackageEdit({ item, kind }: { item: any; kind: 'badminton' | 'gym' }) {
                   onChange={e => setForm({ ...form, benefits: e.target.value })}
                 />
               </label>
-            </>}
+            </>
           <label className="md:col-span-2">Description<textarea
               value={form.description || ''}
               onChange={e => setForm({ ...form, description: e.target.value })}
@@ -2118,17 +923,16 @@ function PackageEdit({ item, kind }: { item: any; kind: 'badminton' | 'gym' }) {
               onChange={e => setForm({ ...form, status: e.target.value })}
             >
               <option value="active">Active</option>
-              {kind === 'badminton' && <option value="coming_soon">Coming Soon</option>}
               <option value="inactive">Inactive</option>
             </Select>
           </label>
         </div>
-        <div className="mt-6 flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
-          <Button disabled={saving} onClick={save}>
+        <div className="sticky -bottom-4 z-10 -mx-4 mt-6 flex justify-end gap-2 border-t bg-white px-4 py-4 sm:-bottom-6 sm:-mx-6 sm:px-6">
+          <Button variant="secondary" disabled={saving || uploadBusy} onClick={() => setOpen(false)}>Cancel</Button>
+          <Button disabled={saving || uploadBusy} onClick={save}>
             <Check size={15} /> Save changes</Button>
         </div>
-      </OpsModal>}</AnimatePresence>
+      </OpsModal>)}</AnimatePresence>
   </>
 }
 
@@ -2186,6 +990,10 @@ function PackageManager({
   notify: (s: string) => void
 }) {
   const o = useOperations();
+  const [uploadBusy, setUploadBusy] = useState(false);
+  const [packageSaving, setPackageSaving] = useState(false);
+  const [packageError,setPackageError] = useState('');
+  useEffect(()=>{if(showForm)setPackageError('');},[showForm]);
   const [categoryId, setCategoryId] = useState('');
   const [name, setName] = useState(''),
     [price, setPrice] = useState(''),
@@ -2202,9 +1010,11 @@ function PackageManager({
     [imageUrl, setImageUrl] = useState('');
 
   const save = async () => {
-    if (!name.trim() || !price || (kind === 'badminton' && !categoryId)) {
+    if (packageSaving || uploadBusy) return;
+    if (!name.trim() || !price || (kind === 'badminton' && (!categoryId || !Number.isInteger(+number) || +number < 1 || !Number.isInteger(+validity) || +validity < 1))) {
       notify('Please enter a package title, category and price.');
       return }
+    setPackageSaving(true);setPackageError('');
     try {
       if (kind === 'badminton')
         await o.addBadmintonPackage({
@@ -2242,26 +1052,28 @@ function PackageManager({
       setValidity('60');
       setDescription('');
       setBenefits('Gym access');
+      setImageUrl('');
+      setAvailableDays([]);
       setShowForm(false);
       notify(`${kind === 'badminton' ? 'Badminton' : 'Gym'} package created.`)
     } catch (e: any) {
-      notify(e.message || 'Could not save package.')
-    }
+      setPackageError(e.message || 'Could not save package.');notify(e.message || 'Could not save package.')
+    } finally { setPackageSaving(false); }
   };
 
   return <div>
     <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-      <p className="max-w-xl text-sm leading-relaxed text-zawana-500">Manage session packages, prices and access rules in one place.</p>
-      <Button onClick={() => setShowForm(true)}>
-        <Plus size={16} /> New package</Button>
+      <p className="max-w-xl text-sm leading-relaxed text-zawana-500">Manage packages and student access.</p>
+      {kind!=='badminton'&&<Button onClick={() => {setPackageError('');setShowForm(true);}}>
+        <Plus size={16} /> New package</Button>}
+      {kind==='badminton'&&<Link className="package-category-link" to="/admin/badminton-categories">Manage categories</Link>}
     </div>
-    <AnimatePresence>{showForm &&
-      <OpsModal
+    <AnimatePresence>{showForm && (kind==='badminton'?<BadmintonPackageDialog value={{title:name,price,sessions:number,validity,categoryId,description,availableDays,imageUrl,availableFrom,availableUntil,scheduleNotes,courtRules}} onChange={changes=>{if(changes.title!==undefined)setName(changes.title);if(changes.price!==undefined)setPrice(String(changes.price));if(changes.sessions!==undefined)setNumber(String(changes.sessions));if(changes.validity!==undefined)setValidity(String(changes.validity));if(changes.categoryId!==undefined)setCategoryId(changes.categoryId);if(changes.description!==undefined)setDescription(changes.description);if(changes.availableDays!==undefined)setAvailableDays(changes.availableDays);if(changes.imageUrl!==undefined)setImageUrl(changes.imageUrl||'');if(changes.availableFrom!==undefined)setAvailableFrom(changes.availableFrom);if(changes.availableUntil!==undefined)setAvailableUntil(changes.availableUntil);if(changes.scheduleNotes!==undefined)setScheduleNotes(changes.scheduleNotes);if(changes.courtRules!==undefined)setCourtRules(changes.courtRules);}} busy={packageSaving} uploadBusy={uploadBusy} onUploadBusy={setUploadBusy} onClose={()=>{if(!uploadBusy&&!packageSaving)setShowForm(false);}} onSave={()=>save()} error={packageError}/>:<OpsModal
         title={`Create ${kind} package`}
         subtitle="Set session access, pricing and availability for your members."
-        onClose={() => setShowForm(false)}
+        onClose={() => { if (!uploadBusy && !packageSaving) setShowForm(false); }}
       >
-        <div className="grid gap-4 md:grid-cols-2">
+        <h4 className="mb-3 font-bold">Package Information</h4><div className="grid gap-4 md:grid-cols-2">
           <input
             placeholder="Package title"
             value={name}
@@ -2273,71 +1085,13 @@ function PackageManager({
             value={price}
             onChange={e => setPrice(e.target.value)}
           />
-          {kind === 'badminton' ?
-            <><BadmintonCategoryField value={categoryId} onChange={setCategoryId} />
-              <input
-                type="number"
-                placeholder="Sessions"
-                value={number}
-                onChange={e => setNumber(e.target.value)}
-              />
-              <input
-                type="number"
-                placeholder="Validity days"
-                value={validity}
-                onChange={e => setValidity(e.target.value)}
-              />
-              <div className="md:col-span-2">
-                <p className="mb-2 text-xs font-bold text-zawana-500">Available days</p>
-                <div className="flex flex-wrap gap-2">
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d =>
-                    <label
-                      key={d}
-                      className="flex items-center gap-1 rounded-lg border px-3 py-2 text-xs"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={availableDays.includes(d)}
-                        onChange={e =>
-                          setAvailableDays(
-                            e.target.checked
-                              ? [...availableDays, d]
-                              : availableDays.filter(x => x !== d)
-                          )
-                        }
-                      />
-                      {d}
-                    </label>)}
-                </div>
-              </div>
-              <input
-                type="time"
-                aria-label="Available from"
-                value={availableFrom}
-                onChange={e => setAvailableFrom(e.target.value)}
-              />
-              <input
-                type="time"
-                aria-label="Available until"
-                value={availableUntil}
-                onChange={e => setAvailableUntil(e.target.value)}
-              />
-              <input
-                placeholder="Schedule notes"
-                value={scheduleNotes}
-                onChange={e => setScheduleNotes(e.target.value)}
-              />
-              <input
-                placeholder="Court rules"
-                value={courtRules}
-                onChange={e => setCourtRules(e.target.value)}
-              />
-              <input
-                placeholder="Image URL (optional)"
-                value={imageUrl}
-                onChange={e => setImageUrl(e.target.value)}
-              />
-            </> :
+          <textarea
+            className="md:col-span-2"
+            placeholder="Description"
+            value={description}
+            onChange={e => setDescription(e.target.value)}
+          />
+
             <>
               <input
                 type="number"
@@ -2357,24 +1111,19 @@ function PackageManager({
                 value={benefits}
                 onChange={e => setBenefits(e.target.value)}
               />
-            </>}
-          <textarea
-            className="md:col-span-2"
-            placeholder="Description"
-            value={description}
-            onChange={e => setDescription(e.target.value)}
-          />
+            </>
+
         </div>
-        <div className="mt-6 flex justify-end gap-2">
-          <Button variant="secondary" onClick={save}>
+        <div className="sticky -bottom-4 z-10 -mx-4 mt-6 flex justify-end gap-2 border-t bg-white px-4 py-4 sm:-bottom-6 sm:-mx-6 sm:px-6">
+          <Button variant="secondary" disabled={uploadBusy || packageSaving} loading={packageSaving} onClick={save}>
             <Plus size={15} /> Create</Button>
         </div>
-      </OpsModal>}</AnimatePresence>
+      </OpsModal>)}</AnimatePresence>
     {kind === 'badminton' ? <BadmintonPackages /> : <GymEnrollments />}
   </div>
 }
 
-function GymMemberships() {
+export function GymMemberships() {
   const o = useOperations();
   return <Table headers={['Package', 'Price', 'Duration', 'Sessions', 'Benefits', 'Status', 'Actions']}>
     {o.gymPackages.map(p =>
@@ -2891,17 +1640,22 @@ function CourtManager() {
   const [form, setForm] = useState({
     name: '',
     type: 'Premium' as 'Premium' | 'Standard',
-    surface: 'Yonex Tournament',
+    surface: '',
+    floor: '2nd Floor',
     price: '18000',
     features: 'Air conditioned, LED lighting'
   });
 
-  const save = () => {
+  const [savingCourt, setSavingCourt] = useState(false);
+  const [courtError, setCourtError] = useState('');
+  const save = async () => {
+    if (savingCourt) return;
     if (!form.name || !form.price) return;
     const data = {
       name: form.name,
       type: form.type,
       surface: form.surface,
+      floor: form.floor as "2nd Floor" | "6th Floor",
       price: +form.price,
       status: 'available' as const,
       features: form.features
@@ -2909,17 +1663,21 @@ function CourtManager() {
         .map(x => x.trim())
         .filter(Boolean)
     };
-    if (editing) o.updateCourt(editing, data);
-    else o.addCourt(data);
+    setSavingCourt(true); setCourtError('');
+    try {
+    if (editing) await o.updateCourt(editing, data);
+    else await o.addCourt(data);
     setOpen(false);
     setEditing(null);
     setForm({
       name: '',
       type: 'Premium',
-      surface: 'Yonex Tournament',
+      surface: '',
+    floor: '2nd Floor',
       price: '18000',
       features: 'Air conditioned, LED lighting'
-    })
+    });
+    } catch (error: any) { setCourtError(error.message || 'Could not save court.'); } finally { setSavingCourt(false); }
   };
 
   const edit = (id: string) => {
@@ -2929,6 +1687,7 @@ function CourtManager() {
       name: c.name,
       type: c.type,
       surface: c.surface,
+      floor: c.floor || (courtFloor(c) === "6th floor" ? "6th Floor" : "2nd Floor"),
       price: String(c.price),
       features: c.features.join(', ')
     });
@@ -3007,11 +1766,7 @@ function CourtManager() {
             <option>Premium</option>
             <option>Standard</option>
           </Select>
-          <input
-            placeholder="Surface"
-            value={form.surface}
-            onChange={e => setForm({ ...form, surface: e.target.value })}
-          />
+          <label>Floor<Select required value={form.floor} onChange={e => setForm({ ...form, floor: e.target.value })}><option>2nd Floor</option><option>6th Floor</option></Select></label>
           <input
             type="number"
             placeholder="Price / 60 min"
@@ -3026,7 +1781,7 @@ function CourtManager() {
           />
         </div>
         <div className="mt-5 flex gap-2">
-          <Button onClick={save}>{editing ? 'Save changes' : 'Create court'}</Button>
+          {courtError && <p role="alert" className="text-red-700">{courtError}</p>}<Button disabled={savingCourt} loading={savingCourt} onClick={save}>{editing ? 'Save changes' : 'Create court'}</Button>
           <Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
         </div>
       </Card>}
@@ -3060,7 +1815,7 @@ function CourtManager() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="font-black">{c.name}</h3>
-                <p className="mt-1 text-xs text-zawana-500">{c.surface}</p>
+                <p className="mt-1 text-xs text-zawana-500">{courtFloor(c)}</p>
               </div>
               <Badge good={c.status === 'available'}>{c.status}</Badge>
             </div>
@@ -3326,166 +2081,6 @@ function StudentManager({
   </div>
 }
 
-function Finance() {
-  const paymentRevision = usePaymentRevision();
-  const [business, setBusiness] = useState('');
-  const [page, setPage] = useState(1);
-  const [rows, setRows] = useState<any[]>([]);
-  const [pageInfo, setPageInfo] = useState<any>({ total: 0, totalPages: 0 });
-  const [summary, setSummary] = useState<any>({ gross: 0, discounts: 0, net: 0 });
-  const [error, setError] = useState('');
-  const [filters, setFilters] = useState({
-    from: '',
-    to: '',
-    status: '',
-    paymentMethod: '',
-    q: ''
-  });
-  useEffect(() => {
-    const timer = window.setTimeout(
-      () => {
-        const p = new URLSearchParams({ page: String(page), limit: '20' });
-        if (business) p.set('business', business);
-        for (const [k, v] of Object.entries(filters)) if (v) p.set(k, v);
-        get<any>(`/transactions?${p}`)
-          .then(r => {
-            setRows(r.data || []);
-            setPageInfo(r.pagination || { total: 0, totalPages: 0 });
-            setSummary(r.summary || { gross: 0, discounts: 0, net: 0 });
-            setError('')
-          })
-          .catch((e: any) => setError(e.message || 'Could not load finance transactions.'))
-      },
-      filters.q ? 250 : 0
-    );
-    return () => window.clearTimeout(timer)
-  }, [page, business, filters, paymentRevision]);
-  const setFilter = (key: string, value: string) => {
-    setPage(1);
-    setFilters(f => ({ ...f, [key]: value }))
-  };
-  return <div>
-    <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-      <input
-        aria-label="Search transactions"
-        className="rounded-xl border p-3"
-        placeholder="Search customer, item or ID"
-        value={filters.q}
-        onChange={e => setFilter('q', e.target.value)}
-      />
-      <input
-        aria-label="From date"
-        type="date"
-        className="rounded-xl border p-3"
-        value={filters.from}
-        onChange={e => setFilter('from', e.target.value)}
-      />
-      <input
-        aria-label="To date"
-        type="date"
-        className="rounded-xl border p-3"
-        value={filters.to}
-        onChange={e => setFilter('to', e.target.value)}
-      />
-      <Select
-        aria-label="Transaction status"
-        className="rounded-xl border p-3"
-        value={filters.status}
-        onChange={e => setFilter('status', e.target.value)}
-      >
-        <option value="">All statuses</option>
-        {['paid', 'pending', 'refunded', 'cancelled'].map(s =>
-          <option key={s}>{s}</option>
-        )}
-      </Select>
-      <Select
-        aria-label="Payment method"
-        className="rounded-xl border p-3"
-        value={filters.paymentMethod}
-        onChange={e => setFilter('paymentMethod', e.target.value)}
-      >
-        <option value="">All payment types</option>
-        {['Cash', 'Manual (simulated)', 'Pay Later', 'Temporarily disabled'].map(s =>
-          <option key={s}>{s}</option>
-        )}
-      </Select>
-    </div>
-    <SegmentedControl label="Finance business" value={business} className="mb-5 w-fit"
-      onChange={value => { setBusiness(value); setPage(1); }}
-      options={['', 'Gym', 'Badminton', 'Clinic', 'Store', 'Cafe', 'Academy'].map(value => ({ value, label: value || 'All businesses' }))} />
-    {error &&
-      <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
-        {error}
-      </p>}
-    <div className="mb-6 grid gap-4 sm:grid-cols-3">
-      <Stat label="Gross · filtered total" value={money(summary.gross)} />
-      <Stat label="Discounts · filtered total" value={money(summary.discounts)} />
-      <Stat label="Net · filtered total" value={money(summary.net)} />
-    </div>
-    <div className="hidden md:block">
-      <Table
-        headers={[
-          'ID',
-          'Date',
-          'Customer',
-          'Business',
-          'Item',
-          'Amount',
-          'Discount',
-          'Final',
-          'Payment',
-          'Staff'
-        ]}
-      >
-        {rows.map(t =>
-          <tr key={t.id}>
-            <Cell>{t.id}</Cell>
-            <Cell>{t.date}</Cell>
-            <Cell>{t.customer}</Cell>
-            <Cell>
-              <Badge>{t.business}</Badge>
-            </Cell>
-            <Cell>{t.item}</Cell>
-            <Cell>{money(t.amount)}</Cell>
-            <Cell>{money(t.discount)}</Cell>
-            <Cell>
-              <b>{money(t.finalAmount)}</b>
-            </Cell>
-            <Cell>{t.paymentMethod}{t.status === "paid" && t.confirmationMode && t.confirmationMode !== "LEGACY" && <p className="mt-1 text-[10px] text-zawana-500">{t.confirmationMode === "SIMULATED" ? "Simulated confirmation" : "Manually confirmed"}</p>}</Cell>
-            <Cell>{t.staff}</Cell>
-          </tr>
-        )}
-      </Table>
-    </div>
-    <div className="space-y-3 md:hidden">
-      {rows.map(t =>
-        <Card key={t.id} className="p-4">
-          <div className="flex justify-between gap-2">
-            <b>{t.customer}</b>
-            <b>{money(t.finalAmount)}</b>
-          </div>
-          <p className="mt-2 text-sm">{t.item}</p>
-          <p className="mt-1 text-xs text-zawana-500">
-            {t.date} · {t.business} · {t.paymentMethod} · {t.status}
-          </p>
-          <p className="mt-1 text-[10px] text-zawana-400">
-            {t.id} · {t.staff}
-          </p>
-        </Card>)}
-    </div>
-    {!rows.length && !error &&
-      <div className="mt-4">
-        <Empty title="No matching transactions" body="Try another date range or filter." />
-      </div>}
-    <Pagination
-      page={page}
-      totalPages={pageInfo.totalPages || 0}
-      total={pageInfo.total || 0}
-      onPage={setPage}
-    />
-  </div>
-}
-
 function Transactions({ business }: { business: Transaction['business'] }) {
   const paymentRevision = usePaymentRevision();
   const [rows, setRows] = useState<any[]>([]),
@@ -3614,246 +2209,6 @@ function Transactions({ business }: { business: Transaction['business'] }) {
         body="Try another product, item or status filter."
       />}
   </div>
-}
-
-function CMS({ notify }: { notify: (s: string) => void }) {
-  const o = useOperations();
-  const [editing, setEditing] = useState<ContentItem | null>(null);
-  const [deleting, setDeleting] = useState<ContentItem | null>(null);
-  const [open, setOpen] = useState(false);
-  const [publishingId, setPublishingId] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [imageUploading, setImageUploading] = useState(false);
-  const [kindFilter, setKindFilter] = useState('all');
-  const emptyForm: Omit<ContentItem, 'id'> = {
-    kind: 'achievement',
-    category: 'Milestones',
-    body: '',
-    title: '',
-    description: '',
-    image: '',
-    googleFormLink: '',
-    status: 'draft',
-    publishDate: gymToday()
-  };
-  const [form, setForm] = useState(emptyForm);
-  const contentToday = gymToday();
-
-  const start = (item?: ContentItem, kind: ContentItem['kind'] = 'achievement') => {
-    setEditing(item || null);
-    setForm(
-      item
-        ? { ...emptyForm, ...item }
-        : { ...emptyForm, kind }
-    );
-    setOpen(true);
-  };
-  const isLive = (item: ContentItem) =>
-    item.status === 'published' && Boolean(item.publishDate) && item.publishDate <= contentToday;
-  const isScheduled = (item: ContentItem) =>
-    item.status === 'published' && Boolean(item.publishDate) && item.publishDate > contentToday;
-  const save = async () => {
-    if (saving || imageUploading) return;
-    if (!form.title.trim()) {
-      notify('Content title is required.');
-      return }
-    setSaving(true);
-    try {
-      if (editing)
-        await o.updateContent(editing.id, {
-          title: form.title,
-          kind: form.kind,
-          category: form.category,
-          body: form.body,
-          description: form.description,
-          image: form.image,
-          googleFormLink: form.googleFormLink,
-          status: form.status,
-          publishDate: form.publishDate || contentToday
-        });
-      else await o.addContent({ ...form, publishDate: form.publishDate || contentToday });
-      notify(editing ? 'Content updated.' : 'Content created.');
-      setOpen(false);
-    } catch (e: any) {
-      notify(e.message || 'Could not save content.')
-    } finally {
-      setSaving(false);
-    }
-  };
-  const remove = async () => {
-    if (!deleting) return;
-    try {
-      await o.deleteContent(deleting.id);
-      notify(deleting.title + ' deleted.');
-      setDeleting(null);
-    } catch (e: any) {
-      notify(e.message || 'Delete failed.')
-    }
-  };
-  const publish = async (item: ContentItem) => {
-    setPublishingId(item.id);
-    try {
-      await o.publishContent(item.id);
-      notify(item.title + (item.kind === 'achievement' ? ' is live on the achievements page.' : ' is live on the homepage.'));
-    } catch (e: any) {
-      notify(e.message || 'Publish failed.')
-    } finally {
-      setPublishingId('')
-    }
-  };
-
-  return <div>
-    <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-      <div>
-        <p className="max-w-xl text-sm text-zawana-500">Publish achievement articles or community updates. Achievement stories appear on their own public page.</p>
-        <p className="mt-1 text-xs text-zawana-400">Future publish dates are scheduled. Use Publish now to show an item immediately.</p>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={() => start(undefined, 'community')}><Plus size={16} /> Community update</Button>
-        <Button onClick={() => start()}><Plus size={16} /> New achievement</Button>
-      </div>
-    </div>
-    <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Filter content type">
-      {[['all', 'All content'], ['achievement', 'Achievements'], ['community', 'Community']].map(([value, label]) =>
-        <Button key={value} variant={kindFilter === value ? 'primary' : 'secondary'} aria-pressed={kindFilter === value} onClick={() => setKindFilter(value)}>{label}</Button>)}
-      <Link to="/achievements" className="ml-auto inline-flex items-center gap-2 text-sm font-semibold"><Eye size={16} /> View achievements</Link>
-    </div>
-    <Table headers={['Content', 'Status', 'Publish date', 'Destination', 'Actions']}>
-      {o.content.filter(c => kindFilter === 'all' || c.kind === kindFilter).map(c => {
-        const live = isLive(c);
-        const scheduled = isScheduled(c);
-        const dateLabel = c.publishDate
-          ? publicationDate(c.publishDate)
-          : 'No date';
-        return <tr key={c.id}>
-          <Cell>
-            <div className="flex items-center gap-3">
-              <div className="h-12 w-16 overflow-hidden rounded-xl bg-zawana-900">
-                {c.image &&
-                  <img src={publicImageSrc(c.image)} alt={c.title} className="h-full w-full object-cover" />}
-              </div>
-              <div>
-                <b>{c.title}</b>
-                <p className="mt-1 text-xs font-semibold text-zawana-500">{c.kind === 'achievement' ? `Achievement · ${c.category}` : 'Community update'}</p>
-                <p className="max-w-sm truncate text-xs text-zawana-500">{c.description}</p>
-              </div>
-            </div>
-          </Cell>
-          <Cell>
-            <Badge good={live}>{live ? 'Live' : scheduled ? 'Scheduled' : 'Draft'}</Badge>
-          </Cell>
-          <Cell>{dateLabel}</Cell>
-          <Cell>
-            {c.kind === 'achievement' ? 'Achievements page' : 'Homepage / community'}
-            <p className="mt-1 text-xs text-zawana-500">{live ? 'Public' : scheduled ? 'Scheduled for ' + dateLabel : 'Hidden draft'}</p>
-          </Cell>
-          <Cell>
-            <div className="flex flex-wrap gap-2">
-              <button
-                className="rounded-xl p-2 hover:bg-zawana-900"
-                onClick={() => start(c)}
-                title="Edit"
-                aria-label={'Edit ' + c.title}
-              >
-                <Edit3 size={15} />
-              </button>
-              {live && c.kind === 'achievement' && <Link to={`/achievements/${c.id}`} className="rounded-xl p-2 hover:bg-zawana-900" aria-label={`View ${c.title}`}><Eye size={15} /></Link>}
-              <button
-                className="rounded-xl p-2 text-red-600 hover:bg-red-50"
-                onClick={() => setDeleting(c)}
-                title="Delete"
-                aria-label={'Delete ' + c.title}
-              >
-                <Trash2 size={15} />
-              </button>
-              {!live &&
-                <Button
-                  className="px-3 py-2"
-                  disabled={Boolean(publishingId)}
-                  onClick={() => publish(c)}
-                >
-                  {publishingId === c.id ? 'Publishing…' : 'Publish now'}
-                </Button>}
-            </div>
-          </Cell>
-        </tr>
-      })}
-    </Table>
-    {!o.content.some(c => kindFilter === 'all' || c.kind === kindFilter) && <Empty title="Your next story starts here" body="Create an achievement to celebrate your players, or a community update for the homepage." />}
-    <AnimatePresence>{open &&
-      <OpsModal
-        title={editing ? 'Edit content' : 'Create a new story'}
-        subtitle="Save a draft, publish today, or choose a future date to schedule your story. Dates use Yangon time."
-        onClose={() => { if (!saving && !imageUploading) setOpen(false); }}
-      >
-        <div className="grid gap-4 md:grid-cols-2">
-          <label className="text-sm font-semibold">Post type
-          <Select aria-label="Post type" value={form.kind} onChange={e => setForm({ ...form, kind: e.target.value as ContentItem['kind'] })}>
-            <option value="achievement">Achievement article</option><option value="community">Community update</option>
-          </Select></label>
-          <label className="text-sm font-semibold">Category
-          <Select aria-label="Story category" value={form.category} onChange={e => setForm({ ...form, category: e.target.value as ContentItem['category'] })}>
-            {['Milestones', 'Tournaments', 'Academy', 'Community'].map(category => <option key={category} value={category}>{category}</option>)}
-          </Select></label>
-          <label className="text-sm font-semibold md:col-span-2">Title
-          <input className="mt-2 w-full" aria-label="Story title" maxLength={180}
-            placeholder="Give your story a title"
-            value={form.title || ''}
-            onChange={e => setForm({ ...form, title: e.target.value })}
-          /></label>
-          <div className="md:col-span-2"><ImageUpload label="Story cover image" value={form.image} onBusyChange={setImageUploading} onChange={url => setForm(current => ({ ...current, image: url || '' }))} /></div>
-          <label className="text-sm font-semibold">Or use an image URL / path
-          <input className="mt-2 w-full" aria-label="Cover image URL" placeholder="https://… or /facilities/…"
-            value={form.image || ''}
-            onChange={e => setForm({ ...form, image: e.target.value })}
-          /></label>
-          <label className="text-sm font-semibold">Registration / more information (optional)
-          <input className="mt-2 w-full" aria-label="More information URL" type="url" placeholder="https://…"
-            value={form.googleFormLink || ''}
-            onChange={e => setForm({ ...form, googleFormLink: e.target.value })}
-          /></label>
-          <label className="text-sm font-semibold md:col-span-2">{form.kind === 'achievement' ? 'Summary' : 'Description'}
-          <textarea className="mt-2 w-full" aria-label="Story summary" rows={3} maxLength={3000} placeholder="A short introduction for readers"
-            value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
-          </label>
-          {form.kind === 'achievement' && <label className="text-sm font-semibold md:col-span-2">Full article
-            <textarea className="mt-2 w-full" aria-label="Full article" rows={12} maxLength={100000} placeholder="Tell the full story…"
-              value={form.body} onChange={e => setForm({ ...form, body: e.target.value })} />
-            <span className="mt-1 block text-xs font-normal text-zawana-500">Plain text. Leave a blank line between paragraphs. A summary and full article are required to publish.</span>
-          </label>}
-          <label className="text-sm font-semibold">Publication status
-          <Select
-            aria-label="Content status"
-            value={form.status || 'draft'}
-            onChange={e => setForm({ ...form, status: e.target.value as ContentItem['status'] })}
-          >
-            <option value="draft">Draft</option>
-            <option value="published">Published</option>
-          </Select></label>
-          <label className="text-sm font-semibold text-zawana-600">Publish date
-     <input
-              className="mt-2 w-full"
-              type="date"
-              aria-label="Publish date"
-              value={form.publishDate || ''}
-              onChange={e => setForm({ ...form, publishDate: e.target.value })}
-            />
-            <span className="mt-1 block text-xs font-normal text-zawana-400">Published {form.kind === 'achievement' ? 'articles appear on the achievements page' : 'updates appear on the homepage'} on this date.</span>
-          </label>
-        </div>
-        <div className="mt-6 flex justify-end gap-2">
-          <Button variant="secondary" disabled={saving || imageUploading} onClick={() => setOpen(false)}>Cancel</Button>
-          <Button disabled={saving || imageUploading} onClick={save}>
-            <Check size={15} /> {saving ? 'Saving…' : imageUploading ? 'Uploading cover…' : 'Save story'}</Button>
-        </div>
-      </OpsModal>}</AnimatePresence>
-    <AnimatePresence>{deleting &&
-      <ConfirmDelete
-        name={deleting.title}
-        onCancel={() => setDeleting(null)}
-        onConfirm={remove}
-      />}</AnimatePresence>
-  </div>;
 }
 
 function ProductManager({ notify }: { notify: (s: string) => void }) {
@@ -4794,1007 +3149,8 @@ function CafeMenu() {
   </div>
 }
 
-function CafePOS({ notify }: { notify: (s: string) => void }) {
-  const { user } = useAuth();
-  const [items, setItems] = useState<
-    { id: string; name: string; price: number; qty: number; imageUrl?: string | null }[]
-  >([]);
-  const [location, setLocation] = useState<(typeof CAFE_LOCATIONS)[number]>('Cafe');
-  const [courtId, setCourtId] = useState('');
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('All');
-  const [paymentMethod, setPaymentMethod] = useState<(typeof CAFE_PAYMENT_METHODS)[number]>('CASH');
-  const [customer, setCustomer] = useState('');
-  const [discount, setDiscount] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const o = useOperations();
-
-  const menu = o.menu.filter(
-    item =>
-      item.available &&
-      (!search ||
-        `${item.name} ${item.description}`.toLowerCase().includes(search.toLowerCase())) &&
-      (category === 'All' || item.category === category)
-  );
-  const categories = ['All', ...new Set(o.menu.map(item => item.category))];
-  const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const total = Math.max(0, subtotal - discount);
-  const usesCourt = location.includes('Badminton Court');
-
-  const add = (item: any) =>
-    setItems(current => {
-      const row = current.find(entry => entry.id === item.id);
-      return row
-        ? current.map(entry =>entry.id === item.id ? { ...entry, qty: entry.qty + 1 } : entry)
-        : [
-            ...current,
-            { id: item.id, name: item.name, price: item.price, qty: 1, imageUrl: item.imageUrl }
-          ]
-    });
-
-  const changeQty = (id: string, delta: number) =>
-    setItems(current =>
-      current.flatMap(item =>
-        item.id !== id ? [item] : item.qty + delta < 1 ? [] : [{ ...item, qty: item.qty + delta }]
-      )
-    );
-
-  const checkout = async () => {
-    if (!items.length) return;
-    const printTarget = paymentMethod === 'CASH' ? openReceiptWindow() : null;
-    let receiptWarning = '';
-    setBusy(true);
-    try {
-      const result: any = await o.addCafeOrder({
-        location,
-        ...(usesCourt && courtId ? { courtId } : {}),
-        ...(customer.trim() ? { customer: customer.trim() } : {}),
-        items: items.map(item => ({ id: item.id, quantity: item.qty })),
-        discount,
-        paymentMethod, confirmed: true
-      });
-      const order = result?.order;
-      if (paymentMethod === 'CASH') {
-        try {
-          await printReceipt(
-            {
-              business: 'ZAWANA CAFE',
-              customer: customer || 'Walk-in Customer',
-              items: items.map(item => ({ name: item.name, qty: item.qty, price: item.price })),
-              subtotal: Number(order?.subtotal ?? subtotal),
-              discount: Number(order?.discount ?? discount),
-              tax: Number(order?.tax ?? 0),
-              total: Number(order?.total ?? total),
-              paymentMethod: 'Cash',
-              reference: order?.orderNumber,
-              location,
-              staff: user?.name || "Cafe",
-              court: o.managedCourts.find(row => row.id === courtId)?.name
-            },
-            printTarget
-          )
-        } catch (printError: any) {
-          receiptWarning = printError.message || 'Order saved; receipt printing failed.'
-        }
-      }
-      setItems([]);
-      setDiscount(0);
-      setCustomer('');
-      notify(receiptWarning || result?.message || `Order ${order?.orderNumber || ''} created.`)
-    } catch (e: any) {
-      printTarget?.close();
-      notify(e.message || 'Could not create cafe order.')
-    } finally {
-      setBusy(false)
-    }
-  };
-
-  return <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
-    <section className="min-w-0">
-      <Card className="mb-4 p-4">
-        <div className="flex flex-col gap-3 md:flex-row">
-          <label className="relative flex-1">
-            <Search className="absolute left-3 top-3.5 text-zawana-400" size={16} />
-            <input
-              className="w-full pl-10"
-              aria-label="Search cafe menu"
-              placeholder="Search coffee, food, drinks…"
-              value={search}
-              onChange={event => setSearch(event.target.value)}
-            />
-          </label>
-          <SegmentedControl label="Menu category" value={category} onChange={setCategory}
-            options={categories.map(value => ({ value, label: value }))} />
-        </div>
-      </Card>
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {menu.map(item =>
-          <button
-            key={item.id}
-            onClick={() => add(item)}
-            className="overflow-hidden rounded-2xl border bg-white text-left transition hover:-translate-y-0.5 hover:border-zawana-gold hover:shadow-lg"
-          >
-            <div className="h-36 bg-zawana-50">
-              {item.imageUrl ?
-                <img
-                  src={mediaImageSrc(item.imageUrl)}
-                  alt={item.name}
-                  className="h-full w-full object-cover"
-                /> :
-                <div className="grid h-full place-items-center text-xs font-bold text-zawana-400">Zawana Cafe</div>}
-            </div>
-            <div className="p-4">
-              <p className="text-[10px] font-black uppercase tracking-widest text-zawana-gold">
-                {item.category}
-              </p>
-              <b className="mt-1 block">{item.name}</b>
-              <span className="mt-2 block text-sm font-black">{money(item.price)}</span>
-            </div>
-          </button>)}
-      </div>
-
-      {!menu.length &&
-        <Card className="p-6">
-          <p className="text-sm text-zawana-500">No menu items match that search.</p>
-        </Card>}
-    </section>
-
-    <Card className="h-fit p-5 xl:sticky xl:top-5">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <ShoppingCart size={18} />
-          <h2 className="text-xl font-black">Current order</h2>
-        </div>
-        <Badge>{items.reduce((sum, item) => sum + item.qty, 0)} items</Badge>
-      </div>
-
-      <div className="mt-4 max-h-[32vh] space-y-2 overflow-y-auto">
-        {items.map(item =>
-          <div key={item.id} className="flex items-center gap-3 rounded-xl bg-zawana-50 p-2">
-            <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-white">
-              {item.imageUrl &&
-                <img
-                  src={mediaImageSrc(item.imageUrl)}
-                  alt=""
-                  className="h-full w-full object-cover"
-                />}
-            </div>
-            <div className="min-w-0 flex-1">
-              <b className="block truncate text-sm">{item.name}</b>
-              <span className="text-xs text-zawana-500">{money(item.price)} each</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                aria-label={`Remove one ${item.name}`}
-                className="grid h-8 w-8 place-items-center rounded-lg border bg-white"
-                onClick={() => changeQty(item.id, -1)}
-              >
-                <Minus size={14} />
-              </button>
-              <b className="min-w-4 text-center">{item.qty}</b>
-              <button
-                aria-label={`Add one ${item.name}`}
-                className="grid h-8 w-8 place-items-center rounded-lg border bg-white"
-                onClick={() => changeQty(item.id, 1)}
-              >
-                <Plus size={14} />
-              </button>
-            </div>
-          </div>
-        )}
-        {!items.length &&
-          <div className="rounded-xl border border-dashed p-8 text-center text-sm text-zawana-400">Select menu items to start an order.</div>}
-      </div>
-
-      <div className="mt-4 grid gap-3">
-        <label className="text-[10px] font-black uppercase tracking-widest text-zawana-500">Order location<Select
-            className="mt-1 w-full"
-            value={location}
-            onChange={event => {
-              setLocation(event.target.value as (typeof CAFE_LOCATIONS)[number]);
-              setCourtId('')
-            }}
-          >
-            {CAFE_LOCATIONS.map(option =>
-              <option key={option}>{option}</option>
-            )}
-          </Select>
-        </label>
-        {usesCourt &&
-          <label className="text-[10px] font-black uppercase tracking-widest text-zawana-500">Court (optional)<Select
-              className="mt-1 w-full"
-              value={courtId}
-              onChange={event => setCourtId(event.target.value)}
-            >
-              <option value="">Choose court</option>
-              {o.managedCourts.map(court =>
-                <option key={court.id} value={court.id}>
-                  {court.name}
-                </option>
-              )}
-            </Select>
-          </label>}
-        <input
-          aria-label="Customer name"
-          className="w-full"
-          placeholder="Customer or table name"
-          value={customer}
-          onChange={event => setCustomer(event.target.value)}
-        />
-        <label className="text-[10px] font-black uppercase tracking-widest text-zawana-500">Discount<input
-            className="mt-1 w-full"
-            type="number"
-            min="0"
-            max={subtotal}
-            value={discount || ''}
-            onChange={event =>
-              setDiscount(Math.min(subtotal, Math.max(0, Number(event.target.value))))
-            }
-          />
-        </label>
-      </div>
-
-      <div className="mt-4 space-y-2 border-t pt-4 text-sm">
-        <div className="flex justify-between">
-          <span>Subtotal</span>
-          <b>{money(subtotal)}</b>
-        </div>
-        <div className="flex justify-between">
-          <span>Discount</span>
-          <b>âˆ’{money(discount)}</b>
-        </div>
-        <div className="flex justify-between text-xl font-black">
-          <span>Total</span>
-          <b>{money(total)}</b>
-        </div>
-      </div>
-
-      <p className="mt-3 text-[11px] text-zawana-500">Confirm a manual/simulated payment when placing an order. No external charge is made.</p>
-      <div className="mt-3 grid grid-cols-3 gap-2">
-        {CAFE_PAYMENT_METHODS.map(method =>
-          <button
-            key={method}
-            onClick={() => setPaymentMethod(method)}
-            className={`min-h-11 rounded-xl border px-2 text-[10px] font-black ${paymentMethod === method ? 'border-zawana-950 bg-zawana-950 text-white' : 'bg-white'}`}
-          >
-            {method.replace('_', ' ')}
-          </button>
-        )}
-      </div>
-      <Button
-        disabled={!items.length || busy}
-        className="mt-3 w-full"
-        onClick={() => void checkout()}
-      >
-        {busy
-          ? 'Saving order…'
-          : paymentMethod === 'CASH'
-            ? 'Record cash & send'
-            : 'Confirm simulated payment & send'}
-      </Button>
-    </Card>
-  </div>
-}
-
-function POS({
-  mode,
-  cart,
-  setCart,
-  discount,
-  setDiscount,
-  notify
-}: {
-  mode: 'store' | 'badminton';
-  cart: any[];
-  setCart: (x: any[]) => void;
-  discount: number;
-  setDiscount: (x: number) => void;
-  notify: (s: string) => void
-}) {
-  const o = useOperations();
-  const [productQuery, setProductQuery] = useState(''),
-    [discountRate, setDiscountRate] = useState(0),
-    [customer, setCustomer] = useState('Walk-in Customer'),
-    [dueDate, setDueDate] = useState(
-      new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
-    );
-  const allProducts =
-    mode === 'store'
-      ? o.products.filter(p => p.status === 'active')
-      : o.badmintonPackages
-          .filter(p => p.status === 'active')
-          .map(p => ({ id: p.id, name: p.title, price: p.price, tax: 0 }));
-  const products = allProducts.filter(
-    p =>
-      !productQuery ||
-      `${p.name} ${'sku' in p ? p.sku : ''} ${'barcode' in p ? p.barcode : ''}`
-        .toLowerCase()
-        .includes(productQuery.toLowerCase())
-  );
-  const subtotal = cart.reduce((sum, x) => sum + x.price * x.qty, 0),
-    taxBase =
-      mode === 'store'
-        ? cart.reduce((sum, x) => sum +x.price * x.qty * (x.tax || 0) / 100, 0)
-        : 0,
-    discountAmount = Math.min(subtotal, Math.round(subtotal * discountRate / 100)),
-    tax = subtotal ? Math.round(taxBase * (subtotal - discountAmount) / subtotal) : 0,
-    final = subtotal - discountAmount + tax;
-  const [busy, setBusy] = useState(false);
-  const add = (p: any) => {
-    const found = cart.find(x => x.id === p.id);
-    setCart(
-      found
-        ? cart.map(x =>x.id === p.id ? { ...x, qty: x.qty + 1 } : x)
-        : [...cart, { id: p.id, name: p.name, price: p.price, tax: p.tax || 0, qty: 1 }]
-    )
-  };
-  const complete = async (paymentMethod: 'Cash' | 'Pay Later' | 'Pay Online') => {
-    if (!cart.length) {
-      notify('Cart is empty.');
-      return }
-    if (paymentMethod === 'Pay Later' && !customer.trim()) {
-      notify('Customer name is required for pay later.');
-      return }
-    const printTarget = paymentMethod === 'Cash' && mode === 'store' ? openReceiptWindow() : null;
-    let receiptWarning = '';
-    setBusy(true);
-    const business = mode === 'store' ? 'Store' : 'Badminton';
-    const items = cart.map(x => ({ name: x.name, qty: x.qty, price: x.price }));
-    try {
-      let savedOrder: any = null;
-      if (mode === 'store') {
-        savedOrder = await o.addStoreOrder({
-          customer: customer.trim() || 'Walk-in Customer',
-          total: final,
-          discount: discountAmount,
-          tax,
-          paid: paymentMethod === 'Pay Later' ? 0 : final,
-          itemSummary: items.map(x => `${x.name} ×${x.qty}`).join(', '),
-          dueDate: paymentMethod === 'Pay Later' ? dueDate : undefined,
-          status: paymentMethod === 'Pay Later' ? 'pending' : 'paid',
-          paymentMethod, confirmed: paymentMethod !== 'Pay Later',
-          items: cart.map(x => ({ productId: x.id, quantity: x.qty }))
-        });
-      } else {
-        await o.addTransaction({
-          date: today,
-          customer: customer || 'Walk-in Customer',
-          business,
-          item: items.map(x => x.name).join(', '),
-          amount: subtotal,
-          discount: discountAmount,
-          tax,
-          finalAmount: final,
-          paymentMethod,
-          staff: 'Badminton FO',
-          status: paymentMethod === 'Pay Later' ? 'pending' : 'paid'
-        });
-      }
-      if (paymentMethod === 'Cash' && mode === 'store') {
-        try {
-          const savedItems = Array.isArray(savedOrder?.items)
-            ? savedOrder.items.map((line: any) => ({
-                name: String(line.name || 'Item'),
-                qty: Number(line.quantity || 1),
-                price: Number(line.price || 0)
-              }))
-            : items;
-          const savedDiscount = Number(savedOrder?.discount ?? discountAmount),
-            savedTax = Number(savedOrder?.tax ?? tax),
-            savedTotal = Number(savedOrder?.total ?? final);
-          await printReceipt(
-            {
-              business,
-              customer: customer || 'Walk-in Customer',
-              items: savedItems,
-              subtotal: savedTotal + savedDiscount - savedTax,
-              discount: savedDiscount,
-              tax: savedTax,
-              total: savedTotal,
-              paymentMethod,
-              reference: savedOrder?.id
-                ? `STORE-${String(savedOrder.id).slice(-8).toUpperCase()}`
-                : `ZW-${Date.now().toString().slice(-6)}`
-            },
-            printTarget
-          )
-        } catch (printError: any) {
-          receiptWarning = printError.message || 'Sale saved; receipt printing failed.'
-        }
-      }
-      setCart([]);
-      setDiscount(0);
-      setDiscountRate(0);
-      notify(
-        receiptWarning ||
-          (paymentMethod === 'Pay Later'
-            ? 'Pay-later order saved.'
-            : `Cash sale recorded · ${money(final)}.`)
-      )
-    } catch (e: any) {
-      printTarget?.close();
-      notify(e.message || 'Could not complete this sale.')
-    } finally {
-      setBusy(false)
-    }
-  };
-  return <div className="grid gap-6 lg:grid-cols-[1.3fr_.7fr]">
-    <Card className="p-5 md:p-6">
-      <div className="mb-4 grid gap-3 md:grid-cols-[1fr_220px]">
-        <div className="flex items-center gap-3 rounded-xl border px-3">
-          <ScanLine />
-          <input
-            autoFocus
-            className="w-full border-0 p-3 outline-none"
-            placeholder="Scan barcode or search product"
-            value={productQuery}
-            onChange={e => setProductQuery(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter') {
-                const p = products.find(
-                  x =>
-                    x.name.toLowerCase() === productQuery.toLowerCase() ||
-                    ('barcode' in x && x.barcode === productQuery)
-                );
-                if (p) {
-                  add(p);
-                  setProductQuery('')
-                }
-              }
-            }}
-          />
-        </div>
-        {mode === 'store' &&
-          <input
-            className="rounded-xl border p-3"
-            placeholder="Customer name"
-            value={customer}
-            onChange={e => setCustomer(e.target.value)}
-          />}
-      </div>
-      <div className="mb-4 flex items-center justify-between">
-        <div>
-          <h2 className="font-black">
-            {mode === 'store' ? 'Store products' : 'Badminton packages'}
-          </h2>
-          <p className="text-xs text-zawana-500">{products.length} items available</p>
-        </div>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {products.map(p =>
-          <button
-            key={p.id}
-            onClick={() => add(p)}
-            className="overflow-hidden rounded-2xl border bg-white text-left transition hover:border-zawana-gold"
-          >
-            {'imageUrl' in p && typeof p.imageUrl === 'string' && p.imageUrl ?
-              <img
-                src={mediaImageSrc(p.imageUrl)}
-                alt={p.name}
-                className="h-32 w-full object-cover"
-              /> :
-              <div className="grid h-32 place-items-center bg-zawana-50 text-xs text-zawana-400">
-                {mode === 'store' && 'stock' in p ? `Stock ${p.stock}` : 'Zawana'}
-              </div>}
-            <div className="p-4">
-              <b>{p.name}</b>
-              <p className="mt-1 text-sm text-zawana-500">
-                {money(p.price)}
-                {mode === 'store' && 'tax' in p &&
-                  <span className="ml-2">· {p.tax}% tax excl.</span>}
-              </p>
-            </div>
-          </button>)}
-      </div>
-      {!products.length &&
-        <Empty title="No matching products" body="Search another product name or barcode." />}
-    </Card>
-    <Card className="h-fit p-5 md:sticky md:top-5 md:p-6">
-      <div className="flex items-center gap-2">
-        <ShoppingCart size={18} />
-        <h2 className="text-xl font-black">Cart <span className="text-sm text-zawana-500">({cart.reduce((sum, x) => sum + x.qty, 0)})</span>
-        </h2>
-      </div>
-      <div className="my-5 max-h-72 space-y-3 overflow-y-auto">
-        {cart.map(x =>
-          <div
-            key={x.id}
-            className="flex items-center justify-between gap-3 rounded-xl bg-zawana-950/4 p-3"
-          >
-            <div>
-              <b>{x.name}</b>
-              <p className="text-xs text-zawana-500">
-                {x.qty} × {money(x.price)}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <b>{money(x.qty * x.price)}</b>
-              <button
-                aria-label={`Remove ${x.name}`}
-                onClick={() => setCart(cart.filter(i => i.id !== x.id))}
-              >
-                <X size={16} />
-              </button>
-            </div>
-          </div>
-        )}
-        {!cart.length &&
-          <p className="rounded-xl border border-dashed p-5 text-center text-sm text-zawana-400">Scan or select an item to begin.</p>}
-      </div>
-      <div>
-        <p className="mb-2 text-xs font-black uppercase tracking-wider text-zawana-500">Discount preset</p>
-        <div className="grid grid-cols-5 gap-2">
-          {[0, 5, 10, 15, 20].map(rate =>
-            <button
-              key={rate}
-              onClick={() => {
-                setDiscountRate(rate);
-                setDiscount(Math.round(subtotal * rate / 100))
-              }}
-              className={`rounded-lg border px-2 py-2 text-xs font-black ${discountRate === rate ? 'border-zawana-950 bg-zawana-950 text-white' : ''}`}
-            >
-              {rate}%</button>)}
-        </div>
-      </div>
-      {mode === 'store' && discountRate > 0 &&
-        <p className="mt-2 text-xs text-zawana-500">Preset discount: {money(discountAmount)}</p>}
-      {mode === 'store' &&
-        <input
-          className="mt-3 w-full rounded-xl border p-3"
-          type="date"
-          aria-label="Pay later due date"
-          value={dueDate}
-          onChange={e => setDueDate(e.target.value)}
-        />}
-      <div className="mt-4 space-y-2 border-t pt-4 text-sm">
-        <div className="flex justify-between">
-          <span>Subtotal · tax exclusive</span>
-          <b>{money(subtotal)}</b>
-        </div>
-        <div className="flex justify-between">
-          <span>Discount · {discountRate}%</span>
-          <b>-{money(discountAmount)}</b>
-        </div>
-        {mode === 'store' &&
-          <div className="flex justify-between">
-            <span>Tax</span>
-            <b>{money(tax)}</b>
-          </div>}
-        <div className="flex justify-between border-t pt-3 text-xl">
-          <span>Total</span>
-          <b>{money(final)}</b>
-        </div>
-      </div>
-      <div className="mt-4 grid gap-2 sm:grid-cols-3">
-        <Button disabled={busy || !cart.length} onClick={() => void complete('Cash')}>Pay cash</Button>
-        <Button
-          disabled={busy || !cart.length}
-          variant="secondary"
-          onClick={() => void complete('Pay Later')}
-        >Pay later</Button>
-        <Button
-          disabled={busy || !cart.length}
-          variant="secondary"
-          onClick={() => void complete('Pay Online')}
-        >Pay online</Button>
-      </div>
-      <p className="mt-3 text-center text-[11px] text-zawana-500">Explicit manual/simulated confirmation. No external charge is made.</p>
-    </Card>
-  </div>
-}
-
-function CourtDesk({ notify }: { notify: (s: string) => void }) {
-  const o = useOperations();
-  const navigate = useNavigate();
-  const deskLocation = useLocation();
-  const [courtQuery, setCourtQuery] = useState('');
-  const [floorFilter, setFloorFilter] = useState('all');
-  const [reservationType, setReservationType] = useState('rental');
-  const [statusFilter, setStatusFilter] = useState<DeskStatus>('all');
-  const [changeBooking, setChangeBooking] = useState<string | null>(null);
-  const [inspectedBlock, setInspectedBlock] = useState<DeskBlock | null>(null);
-  const [calendarDate, setCalendarDate] = useState('');
-  const [calendarError, setCalendarError] = useState('');
-  const availabilityRequest = useRef(0);
-  const now = useBookingClock();
-
-  const [date, setDate] = useState(() => bookingClock().date);
-
-  const [court, setCourt] = useState<any>(null);
-  const [slot, setSlot] = useState('');
-  const [walkInName, setWalkInName] = useState('');
-  const [deskPayment, setDeskPayment] = useState(emptyDeskPayment);
-  const rentalRetry = useRef({ payload: '', key: '' });
-  const [courseBookings, setCourseBookings] = useState<any[]>([]);
-
-  const [saving, setSaving] = useState(false);
-  const [blocks, setBlocks] = useState<any[]>([]);
-  const [holiday, setHoliday] = useState<any>(null);
-  const [dateOverride, setDateOverride] = useState<any>(null);
-  const [overrideType, setOverrideType] = useState<'open' | 'closed'>('open');
-  const [overrideTitle, setOverrideTitle] = useState('Holiday');
-  const [overrideReason, setOverrideReason] = useState('');
-  const [classTitle, setClassTitle] = useState('Badminton Class');
-
-  const bookings = o.courtBookings.filter(b => b.date === date);
-
-  const dayName = new Date(`${date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long' });
-
-  const dayOfWeek = new Date(`${date}T00:00:00`).getDay();
-
-  const to24 = (value: string) => {
-    const r = rangeOf(value);
-    if (!r) return null;
-    const f = (m: number) =>
-      `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-    return { start: f(r.start), end: f(r.end) };
-  };
-
-  const refreshBlocks = useCallback(async () => {
-    const request = ++availabilityRequest.current;
-    setCalendarError('');
-    try {
-      const [availability, weekly, privateBookings] = await Promise.all([
-        get<any>(`/bookings/availability?date=${date}`),
-
-        get<any[]>(`/court-blocks?date=${date}&courtId=`),
-        get<any[]>(`/staff/private-courses/bookings?date=${date}`),
-      ]);
-
-      const merged = [...(weekly || []), ...(availability.blocks || [])];
-
-      const unique = Array.from(new Map(merged.map((b: any) => [b.id, b])).values());
-      if (request !== availabilityRequest.current) return;
-
-      setBlocks(unique);
-      setCourseBookings(privateBookings.filter(b => b.date === date && ['PENDING_COACH_CONFIRMATION', 'AWAITING_PAYMENT', 'CONFIRMED', 'confirmed'].includes(b.status)));
-      setHoliday(availability.holiday || null);
-      setDateOverride(availability.dateOverride || null);
-      setOverrideType(availability.dateOverride?.type || 'open');
-      setOverrideTitle(availability.dateOverride?.title || 'Holiday');
-      setOverrideReason(availability.dateOverride?.reason || '');
-      setCalendarDate(date);
-    } catch {
-      if (request !== availabilityRequest.current) return;
-      setCalendarDate('');
-      setCalendarError('Availability could not be loaded. Refresh before making a reservation.');
-    }
-  }, [date]);
-
-  const saveDateOverride = async () => {
-    setSaving(true);
-    try {
-      const result = await put<any>(`/badminton/date-overrides/${date}`, {
-        type: overrideType,
-        title: overrideTitle.trim() || 'Holiday',
-        reason: overrideReason.trim() || undefined
-      });
-      setDateOverride(result);
-      await refreshBlocks();
-      notify(
-        `One-day ${result.type === 'open' ? 'open availability' : 'closure'} saved for ${date}. Weekly schedules are unchanged.`
-      )
-    } catch (e: any) {
-      notify(e.message || 'Could not save the date override.')
-    } finally {
-      setSaving(false)
-    }
-  };
-
-  const removeDateOverride = async () => {
-    setSaving(true);
-    try {
-      await del(`/badminton/date-overrides/${date}`);
-      setDateOverride(null);
-      await refreshBlocks();
-      notify('Date override removed. The normal weekly schedule applies again.')
-    } catch (e: any) {
-      notify(e.message || 'Could not remove the date override.')
-    } finally {
-      setSaving(false)
-    }
-  };
-
-  useEffect(() => {
-    void refreshBlocks();
-  }, [refreshBlocks, o.courtBookings]);
-
-  const isBlocked = (c: any, t: string) =>
-    blocks.some(
-      b => b.courtId === c.id && b.active !== false && slotOverlaps(`${b.start} — ${b.end}`, t)
-    );
-
-  const isBusy = (c: any, t: string) =>
-    bookingHasStarted(date, t, now) ||
-    c.status !== 'available' ||
-    bookings.some(
-      b => b.court === c.name && slotOverlaps(b.time, t) && !['cancelled'].includes(b.status)
-    ) ||
-    courseBookings.some(b => b.courtId === c.id && slotOverlaps(b.time, t)) ||
-    isBlocked(c, t);
-
-  const status = (c: any, t: string) =>
-    bookingHasStarted(date, t, now)
-      ? 'elapsed'
-      : c.status !== 'available'
-      ? 'maintenance'
-      : isBlocked(c, t)
-        ? 'class'
-        : isBusy(c, t)
-          ? 'booked'
-          : 'open';
-
-  const slotPrice = (c: any, t: string) =>
-    holiday?.active
-      ? Number(holiday.price)
-      : Number(c.price) + (courtSlots.indexOf(t) >= 9 ? 5000 : 0);
-
-  const reserveClass = async () => {
-    if (!court || !slot || bookingHasStarted(date, slot) || isBusy(court, slot)) {
-      notify('Select an open court slot first.');
-      return }
-
-    const range = to24(slot);
-    if (!range) {
-      notify('Invalid court slot.');
-      return }
-
-    setSaving(true);
-
-    try {
-      await post('/court-blocks', {
-        courtId: court.id,
-        dayOfWeek,
-        start: range.start,
-        end: range.end,
-        title: classTitle || 'Badminton Class',
-        type: 'class',
-        active: true
-      });
-
-      await refreshBlocks();
-      setSlot('');
-      notify(`${court.name} reserved every ${dayName} · ${slot}.`);
-    } catch (e: any) {
-      notify(e.message || 'Could not reserve class time.');
-
-      await refreshBlocks();
-    } finally {
-      setSaving(false)
-    }
-  };
-
-  const unreserve = async (block: any) => {
-    if (
-      !confirm(
-        `Unreserve ${block.title || 'this class'} every ${dayName} at ${block.start}–${block.end}?`
-      )
-    )
-      return;
-
-    setSaving(true);
-
-    try {
-      await del(`/court-blocks/${block.id}`);
-      await refreshBlocks();
-      notify(`${block.title || 'Class'} has been unreserved.`)
-    } catch (e: any) {
-      notify(e.message || 'Could not unreserve class.')
-    } finally {
-      setSaving(false)
-    }
-  };
-
-  const bookWalkIn = async () => {
-    if (!court || !slot || bookingHasStarted(date, slot) || isBusy(court, slot)) {
-      notify('That court slot is no longer available.');
-      return }
-    setSaving(true);
-    try {
-      if (!walkInName.trim() || !deskPayment.method) { notify('Enter the customer and choose a payment method.'); return; }
-      const payload = { courtId: court.id, date, time: slot, customer: walkInName.trim(), expectedPrice: slotPrice(court, slot), payment: { method: deskPayment.method } };
-      const serialized = JSON.stringify(payload);
-      if (rentalRetry.current.payload !== serialized) rentalRetry.current = { payload: serialized, key: crypto.randomUUID() };
-      await post('/staff/court-desk/rentals', { ...payload, requestKey: rentalRetry.current.key });
-      await o.refresh();
-      notify(`${court.name} reserved for ${walkInName || 'Walk-in Customer'} · ${slot}.`);
-      setCourt(null);
-      setSlot('')
-    } catch (e: any) {
-      notify(e.message || 'Walk-in booking failed.');
-      await o.refresh()
-    } finally {
-      setSaving(false)
-    }
-  };
-
-  const activeClassBlocks = blocks.filter(
-    b => calendarDate === date && b.courtId === court?.id && b.type === 'class' && b.active !== false
-  );
-
-  const floors = [...new Set(o.managedCourts.map(courtFloor))];
-  const visibleCourts = o.managedCourts.filter(c => c.name.toLowerCase().includes(courtQuery.trim().toLowerCase()) && (floorFilter === 'all' || courtFloor(c) === floorFilter))
-    .sort((a, b) => courtFloor(a).localeCompare(courtFloor(b)) || a.name.localeCompare(b.name, undefined, { numeric: true }));
-  const changeDate = (value: string) => { if (value) { setDate(value); setCourt(null); setSlot(''); setInspectedBlock(null); } };
-  const openCourt = (selected: typeof o.managedCourts[number], time = '', block: DeskBlock | null = null) => {
-    setCourt(selected); setSlot(time); setInspectedBlock(block); setDeskPayment(emptyDeskPayment());
-  };
-  const calendarLoading = calendarDate !== date || !!calendarError;
-
-  return <div className="court-desk">
-    {changeBooking && <CourtChangeDialog bookingId={changeBooking} onClose={() => setChangeBooking(null)} onChanged={() => { void o.refresh(); void refreshBlocks(); }} />}
-    <div className="desk-toolbar">
-      <div className="desk-toolbar__date">
-        <Button variant="secondary" aria-label="Previous Day" onClick={() => changeDate(shiftDateKey(date, -1))}><ChevronLeft size={16} /></Button>
-        <label><span>Operating day</span><input type="date" value={date} onChange={e => changeDate(e.target.value)} /></label>
-        <Button variant="secondary" aria-label="Next Day" onClick={() => changeDate(shiftDateKey(date, 1))}><ChevronRight size={16} /></Button>
-        <Button variant="secondary" onClick={() => changeDate(bookingClock().date)}>Today</Button>
-      </div>
-      <SegmentedControl label="Reservation type" value={reservationType} onChange={setReservationType} options={[{ value: 'rental', label: 'Court Rental' }, { value: 'weekly', label: 'Weekly Class' }, { value: 'private', label: 'Private Course' }]} />
-    </div>
-    <div className="desk-filters">
-      <label className="desk-search"><Search size={16} aria-hidden="true" /><input aria-label="Search courts" placeholder="Search courts" value={courtQuery} onChange={e => setCourtQuery(e.target.value)} /></label>
-      <label><span>Floor</span><Select aria-label="Court floor" value={floorFilter} onChange={event => setFloorFilter(event.target.value)}><option value="all">All courts</option>{floors.map(floor => <option key={floor} value={floor}>{floor}</option>)}</Select></label>
-      <label><span>Status</span><Select aria-label="Timetable status" value={statusFilter} onChange={event => setStatusFilter(event.target.value as DeskStatus)}>
-        <option value="all">All statuses</option><option value="open">Available</option><option value="booked">Booked rentals</option><option value="pending">Pending bookings</option><option value="weekly">Weekly classes</option><option value="private">Private courses</option><option value="blocked">Blocked periods</option><option value="maintenance">Maintenance</option>
-      </Select></label>
-      <Button variant="secondary" onClick={() => void refreshBlocks()}>Refresh availability</Button>
-    </div>
-    <div className="desk-legend" aria-label="Timetable legend"><span data-kind="open">Available</span><span data-kind="booked">Court rental</span><span data-kind="weekly">Weekly class</span><span data-kind="pending">Pending booking</span><span data-kind="blocked">Blocked / unavailable</span></div>
-    {calendarError && <div className="desk-load-error" role="alert">{calendarError}</div>}
-    {visibleCourts.length > 0 && <CourtTimetable courts={visibleCourts} bookings={bookings} blocks={calendarDate === date ? [...blocks, ...courseBookings.flatMap(b => { const range = to24(b.time); return range ? [{ id: b.id, courtId: b.courtId, ...range, type: 'private', status: b.status, paymentStatus: b.paymentStatus, title: `${b.user?.name || 'Member'} · ${b.title}`, coach: b.coach, note: `Booking: ${b.status.replaceAll('_', ' ')} · Payment: ${b.paymentStatus}` }] : []; })] : []} slots={courtSlots} date={date}
-      statusFilter={statusFilter} parseRange={rangeOf} slotStatus={status} loading={calendarLoading}
-      onSelectCourt={selected => openCourt(selected)} onSelectSlot={(selected, time) => openCourt(selected, time)}
-      onSelectBooking={booking => setChangeBooking(booking.id)}
-      onSelectBlock={(selected, block) => { if (block.type === 'private') { navigate(`${deskLocation.pathname.startsWith('/admin') ? '/admin' : '/badminton-fo'}/course-finance?booking=${encodeURIComponent(block.id)}`); return; } setReservationType(block.type === 'class' ? 'weekly' : 'rental'); openCourt(selected, `${block.start} — ${block.end}`, block); }}
-    />}
-    {!!o.managedCourts.length && !visibleCourts.length && <Empty title="No matching courts" body="Try a different court name or floor." />}
-
-    <details className="mb-5 rounded-2xl border border-zawana-border bg-white p-5" open={!!dateOverride}>
-      <summary className="cursor-pointer text-sm font-semibold">Special opening hours <span className="ml-2 text-xs font-normal text-zawana-500">One-day opening or closure</span></summary>
-      <div className="mt-5">
-      <div className="grid gap-4 md:grid-cols-[1fr_180px_1fr_auto] md:items-end">
-        <label className="text-xs font-bold">One-day availability override<input
-            className="mt-2 w-full"
-            type="date"
-            value={date}
-            onChange={e => setDate(e.target.value)}
-          />
-        </label>
-        <label className="text-xs font-bold">Override type<Select
-            className="mt-2 w-full"
-            value={overrideType}
-            onChange={e => setOverrideType(e.target.value as 'open' | 'closed')}
-          >
-            <option value="open">Holiday · open</option>
-            <option value="closed">Closed all day</option>
-          </Select>
-        </label>
-        <label className="text-xs font-bold">Holiday / closure label<input
-            className="mt-2 w-full"
-            value={overrideTitle}
-            onChange={e => setOverrideTitle(e.target.value)}
-            placeholder="e.g. Public holiday"
-          />
-        </label>
-        <div className="flex gap-2">
-          <Button disabled={saving} onClick={saveDateOverride}>
-            {saving ? 'Saving…' : 'Apply to date'}
-          </Button>
-          {dateOverride &&
-            <Button variant="secondary" disabled={saving} onClick={removeDateOverride}>Remove</Button>}
-        </div>
-      </div>
-      <p className="mt-3 text-xs leading-5 text-zawana-500">This affects {date} only. Holiday · open makes courts bookable despite recurring weekday reservations; bookings, maintenance and date-specific court blocks still apply. Removing it restores the normal weekly schedule.</p>
-      {dateOverride &&
-        <p className="mt-2 text-xs font-bold text-zawana-accent">Active for this date: {dateOverride.title} · {dateOverride.type === 'open' ? 'weekly schedule bypassed' : 'courts closed'}
-          {dateOverride.reason ? ` · ${dateOverride.reason}` : ''}
-        </p>}
-      </div>
-    </details>
-
-    {holiday?.active && calendarDate === date &&
-      <div className="mb-5 rounded-2xl border border-zawana-gold/30 bg-zawana-gold/10 p-4 text-sm font-black">Public holiday · {holiday.title} · {Number(holiday.price).toLocaleString()} MMK / hour</div>}
-
-    {!o.managedCourts.length &&
-      <Empty
-        title="No courts configured"
-        body="Admin must create courts before the FO can accept rentals."
-      />}
-
-    <AnimatePresence>{court && reservationType === 'private' && <DeskPrivateCourseDialog court={court} date={date} initialTime={slot} onClose={() => { setCourt(null); setSlot(''); }} onCreated={() => { setCourt(null); setSlot(''); void o.refresh(); void refreshBlocks(); notify('Payment recorded. Awaiting assigned coach confirmation.'); }} />}{court && reservationType !== 'private' &&
-      <DialogSurface title={`${court.name} · availability`} onClose={() => { if (!saving) { setCourt(null); setSlot(''); setInspectedBlock(null) } }} className="desk-reservation-dialog">
-        <header className="desk-reservation-dialog__header"><div><p className="text-[10px] font-medium uppercase tracking-[.16em] text-zawana-500">{inspectedBlock ? 'Reservation management' : reservationType === 'weekly' ? 'Weekly class reservation' : 'Court rental reservation'}</p><h2 className="mt-1 text-xl font-semibold tracking-tight">{court.name}</h2><p className="mt-1 text-xs text-zawana-500">{new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} · One-hour sessions</p></div><button type="button" aria-label="Close dialog" disabled={saving} onClick={() => { setCourt(null); setSlot('') }} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-zawana-500 transition hover:bg-zawana-950/5 focus-visible:ring-2 focus-visible:ring-zawana-gold"><X size={18} /></button></header>
-        <div className="desk-reservation-dialog__body">
-        <div className="desk-selection" aria-label="Selected reservation"><span><small>Court</small><strong>{court.name}</strong></span><span><small>Date</small><strong>{date}</strong></span><span><small>Time</small><strong>{slot || 'Choose a time'}</strong></span></div>
-        {inspectedBlock && <div className="desk-inspected-block"><strong>{inspectedBlock.title || 'Blocked period'}</strong><p>{inspectedBlock.type === 'class' ? `Weekly class · Every ${dayName}` : 'Blocked period'} · {inspectedBlock.start}–{inspectedBlock.end}</p>{inspectedBlock.note && <p>{inspectedBlock.note}</p>}</div>}
-        {calendarError && <p className="desk-load-error" role="alert">{calendarError}</p>}
-        <div className="desk-reservation-dialog__layout">
-          <div>
-            <div className="mb-4 flex items-start justify-between gap-3"><div><h3 className="text-sm font-semibold">Choose a time</h3><p className="mt-1 text-xs text-zawana-500">{courtSlots[0].split(' — ')[0]} – {courtSlots.at(-1)?.split(' — ')[1]} · Select an available session</p></div><span className="mt-1 flex items-center gap-1.5 text-[10px] text-zawana-500"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Available</span></div>
-            <div className="desk-time-grid">
-              {courtSlots.map(t => {
-                const st = status(court, t);
-                const booking = bookings.find(
-                  b =>
-                    b.court === court.name && slotOverlaps(b.time, t) && b.status !== 'cancelled'
-                );
-                const block = blocks.find(
-                  b =>
-                    b.courtId === court.id &&
-                    b.active !== false &&
-                    slotOverlaps(`${b.start} — ${b.end}`, t)
-                );
-                const reserved = st === 'class';
-                return <button
-                  key={t}
-                  onClick={() => {
-                    if (st === 'open') { setSlot(t); setDeskPayment(emptyDeskPayment()); }
-                  }}
-                  disabled={st !== 'open' || calendarLoading}
-                  aria-label={`${t} ${reserved ? `reserved every ${dayName}` : st !== 'open' ? st : 'available'}`}
-                  aria-pressed={slot === t}
-                  className={`desk-time-slot ${slot === t ? 'desk-time-slot--selected' : ''}`}
-                >
-                  <span className="desk-time-slot__time">{t.replace(' — ', ' – ')}{slot === t && <Check size={12} aria-hidden="true" />}</span>
-                  <span className="desk-time-slot__status">{st === 'open' ? money(slotPrice(court, t)) : reserved ? block?.title || 'Weekly class' : st === 'elapsed' ? 'Time passed' : court.status !== 'available' ? 'Maintenance' : `Booked${booking?.customer ? ` · ${booking.customer}` : ''}`}</span>
-                </button>
-              })}
-            </div>
-
-            <details open={!!inspectedBlock} className="mt-5 rounded-xl border border-zawana-border p-4"><summary className="cursor-pointer text-xs font-semibold">Weekly reservations <span className="ml-1 font-normal text-zawana-500">({activeClassBlocks.length})</span></summary><div className="mt-3">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-widest text-zawana-purple">Weekly reservations · {dayName}
-                  </p>
-                  <p className="mt-1 text-xs text-zawana-500">These repeat every {dayName} until you unreserve them.</p>
-                </div>
-              </div>
-              {activeClassBlocks.length ?
-                <div className="mt-3 space-y-2">
-                  {activeClassBlocks.map(b =>
-                    <div
-                      key={b.id}
-                      className="flex items-center justify-between gap-3 rounded-xl bg-white p-3"
-                    >
-                      <div>
-                        <b className="text-sm">{b.title}</b>
-                        <p className="text-xs text-zawana-500">Every {dayName} · {b.start}–{b.end}
-                        </p>
-                      </div>
-                      <Button
-                        variant="danger"
-                        className="px-3 py-2"
-                        disabled={saving}
-                        onClick={() => unreserve(b)}
-                      >
-                        <RotateCcw size={14} /> Unreserve</Button>
-                    </div>
-                  )}
-                </div> :
-                <p className="mt-3 text-xs text-zawana-500">No weekly class reservation for this court/day.</p>}
-            </div></details>
-          </div>
-          <div className="desk-reservation-form">
-            <p className="text-[10px] font-medium uppercase tracking-[.14em] text-zawana-500">Reservation details</p>
-            <div className="my-3"><SegmentedControl label="Reservation type" value={reservationType} onChange={setReservationType} options={[{ value: 'rental', label: 'Rental' }, { value: 'weekly', label: 'Weekly' }, { value: 'private', label: 'Private' }]} /></div>
-            {reservationType === 'rental' ? <label className="block text-xs font-medium text-zawana-500">Customer name<input maxLength={100} disabled={saving} className="mt-2 w-full rounded-xl bg-white text-sm text-zawana-950" value={walkInName} onChange={e => { setWalkInName(e.target.value); setDeskPayment(emptyDeskPayment()); }} /></label> : <label className="block text-xs font-medium text-zawana-500">Weekly class / facility block<input disabled={saving} className="mt-2 w-full rounded-xl bg-white text-sm text-zawana-950" value={classTitle} onChange={e => setClassTitle(e.target.value)} /></label>}
-            {reservationType === 'weekly' && <p className="desk-recurrence"><CalendarDays size={15} aria-hidden="true" />Repeats every {dayName}</p>}
-            {reservationType === 'rental' && <fieldset disabled={saving} className="desk-payment-fields"><legend>Payment method</legend><SegmentedControl label="Rental payment method" value={deskPayment.method} onChange={method => setDeskPayment({ ...emptyDeskPayment(), method: method as 'CASH' | 'ONLINE' })} options={[{ value: 'CASH', label: 'Cash' }, { value: 'ONLINE', label: 'Online payment' }]} /><p className="mt-3 text-xs text-zawana-500">Booking records payment together. Online payments are simulated; no external charge.</p></fieldset>}
-            <p className="mt-3 text-xs leading-relaxed text-zawana-500">{reservationType === 'rental' ? 'Reserve this one-hour session for your customer.' : `Reserves this time every ${dayName} until you remove it.`}</p>
-          </div>
-        </div>
-        </div>
-        <footer className="desk-reservation-dialog__footer">
-          <div><p>{reservationType === 'rental' ? 'Total rental' : 'Weekly court reservation'}</p><strong>{reservationType === 'rental' ? slot ? money(slotPrice(court, slot)) : 'Choose a time' : 'Recurring class'}</strong></div>
-          <Button loading={saving} disabled={!slot || saving || calendarLoading || isBusy(court, slot) || (reservationType === 'rental' && (!walkInName.trim() || !deskPayment.method))} onClick={reservationType === 'rental' ? bookWalkIn : reserveClass}>{saving ? 'Reserving…' : reservationType === 'rental' ? 'Record rental & payment' : 'Reserve weekly class'}{!saving && <ArrowRight size={15} />}</Button>
-        </footer>
-      </DialogSurface>}</AnimatePresence>
-  </div>
-}
-
 function Professional({ role }: { role: UserRole }) {
+  const bookingRevision = useBookingRevision(role === 'coach');
   const o = useOperations();
   const [coachBookings, setCoachBookings] = useState<any[]>([]);
   const [error, setError] = useState('');
@@ -5812,7 +3168,7 @@ function Professional({ role }: { role: UserRole }) {
     return () => {
       active = false
     }
-  }, [role]);
+  }, [role, bookingRevision]);
 
   const bookings = role === 'doctor' ? o.appointments : coachBookings;
 
@@ -5896,172 +3252,6 @@ function Professional({ role }: { role: UserRole }) {
   </div>
 }
 
-function CoachBookings({ notify }: { notify: (s: string) => void }) {
-  const [rows, setRows] = useState<any[]>([]),
-    [error, setError] = useState(''),
-    [busy, setBusy] = useState(''),
-    [page, setPage] = useState(1),
-    [pageInfo, setPageInfo] = useState<any>({ total: 0, totalPages: 0 });
-  const [filters, setFilters] = useState({ q: '', status: '', from: '', to: '' });
-
-  const load = () => {
-    const p = new URLSearchParams({ page: String(page), limit: '20', kind: 'private_course' });
-    for (const [k, v] of Object.entries(filters)) if (v) p.set(k, v);
-    return get<any>(`/bookings?${p}`)
-      .then(r => {
-        setRows(r.data || []);
-        setPageInfo(r.pagination || { total: 0, totalPages: 0 });
-        setError('')
-      })
-      .catch((e: any) => setError(e.message || 'Could not load assigned bookings.'))
-  };
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => void load(), filters.q ? 250 : 0);
-    return () => window.clearTimeout(timer)
-  }, [page, filters]);
-
-  const setFilter = (key: string, value: string) => {
-    setPage(1);
-    setFilters(f => ({ ...f, [key]: value }))
-  };
-
-  const complete = async (id: string) => {
-    setBusy(id);
-    try {
-      await post(`/coach/private-courses/${id}/complete`, {});
-      await load();
-      notify('Course marked complete.')
-    } catch (e: any) {
-      notify(e.message || 'Could not update booking.')
-    } finally {
-      setBusy('')
-    }
-  };
-
-  return <div>
-    {error && <p className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-
-    <div className="mb-4 rounded-2xl border border-zawana-accent/30 bg-zawana-accent/10 p-4">
-      <p className="text-xs font-black uppercase tracking-widest text-zawana-accent">Assigned sessions</p>
-      <p className="mt-1 text-sm text-zawana-600">Review request details here. Confirm or decline new requests from the notification bell or Notifications page.</p>
-    </div>
-
-    <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-      <input
-        className="rounded-xl border p-3"
-        placeholder="Search member, request or course"
-        aria-label="Search assigned sessions"
-        value={filters.q}
-        onChange={e => setFilter('q', e.target.value)}
-      />
-      <Select
-        className="rounded-xl border p-3"
-        aria-label="Filter status"
-        value={filters.status}
-        onChange={e => setFilter('status', e.target.value)}
-      >
-        <option value="">All statuses</option>
-        {[
-          'PENDING_COACH_CONFIRMATION',
-          'AWAITING_PAYMENT',
-          'CONFIRMED',
-          'COACH_DECLINED',
-          'EXPIRED',
-          'CANCELLED',
-          'COMPLETED'
-        ].map(x =>
-          <option key={x}>{x}</option>
-        )}
-      </Select>
-      <input
-        className="rounded-xl border p-3"
-        type="date"
-        aria-label="From date"
-        value={filters.from}
-        onChange={e => setFilter('from', e.target.value)}
-      />
-      <input
-        className="rounded-xl border p-3"
-        type="date"
-        aria-label="To date"
-        value={filters.to}
-        onChange={e => setFilter('to', e.target.value)}
-      />
-    </div>
-
-    <div className="hidden md:block">
-      <Table headers={['Member', 'Course', 'Date', 'Time', 'Court', 'Status', 'Action']}>
-        {rows.map(b =>
-          <tr key={b.id}>
-            <Cell>
-              <b>{b.user?.name || 'Member'}</b>
-              <p className="text-xs text-zawana-500">{b.user?.email}</p>
-            </Cell>
-            <Cell>{b.title}</Cell>
-            <Cell>{b.date}</Cell>
-            <Cell>{b.time}</Cell>
-            <Cell>{b.court?.name || b.location}</Cell>
-            <Cell>
-              <Badge good={b.status === 'CONFIRMED'}>
-                {String(b.status).replaceAll('_', ' ')}
-              </Badge>
-              {b.paymentExpiresAt && b.status === 'AWAITING_PAYMENT' &&
-                <p className="mt-1 text-[10px] text-zawana-500">Due {new Date(b.paymentExpiresAt).toLocaleString()}
-                </p>}
-            </Cell>
-            <Cell>
-              {b.status === 'PENDING_COACH_CONFIRMATION' ?
-                <span className="text-xs font-bold text-amber-800">Respond from Notifications</span> : b.status === 'CONFIRMED' && b.date <= today ?
-                <Button
-                  disabled={!!busy}
-                  className="px-3 py-2"
-                  onClick={() => void complete(b.id)}
-                >
-                  {busy === b.id ? 'Saving…' : 'Complete'}
-                </Button> : b.status === 'COMPLETED' ?
-                <span className="text-xs text-zawana-500">Completed</span> : b.status === 'AWAITING_PAYMENT' ?
-                <span className="text-xs text-amber-700">Waiting for member payment</span> :
-                <span className="text-xs text-zawana-500">—</span>}
-            </Cell>
-          </tr>
-        )}
-      </Table>
-    </div>
-    <div className="space-y-3 md:hidden">
-      {rows.map(b =>
-        <Card key={b.id} className="p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <b>{b.user?.name || 'Member'}</b>
-              <p className="text-xs text-zawana-500">{b.title}</p>
-            </div>
-            <Badge good={b.status === 'CONFIRMED'}>{String(b.status).replaceAll('_', ' ')}</Badge>
-          </div>
-          <p className="mt-3 text-sm">
-            {b.date} · {b.time} · {b.court?.name || b.location}
-          </p>
-          {b.paymentExpiresAt && b.status === 'AWAITING_PAYMENT' &&
-            <p className="mt-1 text-xs text-amber-700">Payment due {new Date(b.paymentExpiresAt).toLocaleString()}
-            </p>}
-          {b.status === 'PENDING_COACH_CONFIRMATION' &&
-            <p className="mt-3 text-xs font-bold text-amber-800">Confirm or decline from Notifications.</p>}
-          {b.status === 'CONFIRMED' && b.date <= today &&
-            <Button className="mt-3" disabled={!!busy} onClick={() => void complete(b.id)}>Complete</Button>}
-        </Card>)}
-    </div>
-
-    {!rows.length && !error &&
-      <Card className="mt-4 p-8 text-center text-sm text-zawana-500">No private course sessions assigned to this coach account.</Card>}
-    <Pagination
-      page={page}
-      totalPages={pageInfo.totalPages || 0}
-      total={pageInfo.total || 0}
-      onPage={setPage}
-    />
-  </div>
-}
-
 function CoachClients() {
   const [rows, setRows] = useState<any[]>([]);
   useEffect(() => {
@@ -6118,29 +3308,11 @@ function ProfileCard({ name, role }: { name: string; role: string }) {
 }
 
 function NotificationCenter({ role }: { role: UserRole }) {
-  const [items, setItems] = useState<any[]>([]),
-    [error, setError] = useState(''),
-    [loading, setLoading] = useState(true),
-    [busy, setBusy] = useState('');
-
-  const load = () =>
-    get<any[]>('/notifications')
-      .then(setItems)
-      .catch((e: any) => setError(e.message || 'Could not load notifications.'))
-      .finally(() => setLoading(false));
-
-  useEffect(() => {
-    void load()
-  }, []);
-
-  const markRead = async (id: string) => {
-    try {
-      await patch(`/notifications/${id}/read`, {});
-      setItems(rows => rows.filter(item => item.id !== id))
-    } catch (e: any) {
-      setError(e.message || 'Could not update notification.')
-    }
-  };
+  const [page,setPage]=useState(1),[busy,setBusy]=useState(''),[actionError,setError]=useState(''),[acted,setActed]=useState<string[]>([]);
+  const feed=usePersistentNotificationFeed({page,onPage:setPage});
+  const items=feed.data.map(item=>acted.includes(item.id)?{...item,read:true,actionAvailable:false}:item);
+  const error=actionError||feed.error,loading=feed.loading&&!items.length;
+  const load=feed.refresh,markRead=feed.markRead;
 
   const decide = async (item: any, decision: 'accept' | 'decline') => {
     if (!item.entityId || busy) return;
@@ -6148,8 +3320,8 @@ function NotificationCenter({ role }: { role: UserRole }) {
     setError('');
     try {
       const result = await post<{ paymentStatus: string }>(`/coach/private-courses/${item.entityId}/decision`, { decision });
-      await patch(`/notifications/${item.id}/read`, {});
-      setItems(rows => rows.filter(n => n.id !== item.id));
+      await markNotificationsRead([item.id]).catch(()=>{});
+      setActed(ids=>[...ids,item.id]);void load();
       window.dispatchEvent(
         new CustomEvent('zawana-toast', {
           detail:
@@ -6185,8 +3357,8 @@ function NotificationCenter({ role }: { role: UserRole }) {
     setError('');
     try {
       await post(`/member/private-courses/${item.entityId}/cancel`, {});
-      await patch(`/notifications/${item.id}/read`, {}).catch(() => {});
-      setItems(rows => rows.filter(n => n.id !== item.id));
+      await markNotificationsRead([item.id]).catch(()=>{});
+      setActed(ids=>[...ids,item.id]);void load();
       window.dispatchEvent(
         new CustomEvent('zawana-toast', {
           detail: 'Private course cancelled. The court and coach reservation were released.'
@@ -6201,27 +3373,28 @@ function NotificationCenter({ role }: { role: UserRole }) {
 
   if (loading) return <Card className="p-6">Loading notifications…</Card>;
 
-  return <div className="space-y-3">
+  return <div className="space-y-3" aria-busy={feed.loading}>
     {error &&
       <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
         {error}
       </p>}
     {items.map(item => {
       const courseRequest =
-        role === 'coach' &&
+        role === 'coach' && item.actionAvailable!==false &&
         item.type === 'booking' &&
         item.entityType === 'booking' &&
         item.entityId &&
         item.title?.toLowerCase().includes('private course request');
       const memberPay =
-        role === 'member' &&
+        role === 'member' && item.actionAvailable!==false &&
         item.type === 'booking' &&
         item.entityType === 'booking' &&
         item.entityId &&
         item.title === 'Coach confirmed your private course';
       return <Card
         key={item.id}
-        className={`p-5 ${item.read ? 'opacity-70' : 'border-zawana-gold/40'}`}
+        data-notification-id={item.id}
+        className={`p-5 ${item.read ? '' : 'border-zawana-gold/40 bg-zawana-accent/[0.035]'}`}
       >
         <div className="flex items-center justify-between gap-2">
           <Badge>{role.replace('_', ' ')}</Badge>
@@ -6229,7 +3402,7 @@ function NotificationCenter({ role }: { role: UserRole }) {
             {new Date(item.createdAt).toLocaleString()}
           </span>
         </div>
-        <h3 className="mt-3 text-lg font-black">{item.title}</h3>
+        <h3 className={`mt-3 flex items-center gap-2 text-lg ${item.read?"font-medium":"font-semibold"}`}>{item.title}{!item.read&&<span className="h-2 w-2 shrink-0 rounded-full bg-zawana-accent"><span className="sr-only">Unread</span></span>}</h3>
         <p className="mt-1 text-sm text-zawana-500">{item.body}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           {courseRequest ?
@@ -6265,7 +3438,7 @@ function NotificationCenter({ role }: { role: UserRole }) {
               >
                 {item.actionLabel || 'Open'}
               </Link>}
-          {!courseRequest && !memberPay &&
+          {!courseRequest && !memberPay && !item.read &&
             <Button
               variant="secondary"
               className="px-4 py-2"
@@ -6279,6 +3452,7 @@ function NotificationCenter({ role }: { role: UserRole }) {
         title="You’re all caught up"
         body="New booking and payment updates will appear here."
       />}
+    <HistoryPagination page={page} totalPages={feed.pagination.totalPages} total={feed.pagination.total} pageSize={20} noun="notifications" label="Notification history pagination" disabled={feed.loading} onPage={setPage}/>
   </div>
 }
 

@@ -1,5 +1,6 @@
+import { z } from 'zod';
 import type { Express, Request, RequestHandler, Response } from "express";
-import type { PrismaClient, Role } from "@prisma/client";
+import { BookingStatus, type PrismaClient, type Role } from "@prisma/client";
 import { addDateKeyDays, isDateKey } from "../utils/dateKeys.js";
 import { paginationMetadata, readPagination } from "../utils/pagination.js";
 
@@ -53,6 +54,7 @@ export function registerBookingQueryRoutes({
     "/api/bookings",
     auth,
     asyncRoute(async (req: BookingRequest, res: Response) => {
+      res.setHeader("Cache-Control", "no-store");
       await expireReservations();
       const { hasPage, page, limit } = readPagination(req.query as Record<string, unknown>);
       const broadRoles: Role[] = ["admin", "owner", "gym_fo", "badminton_fo", "clinic_fo"];
@@ -67,6 +69,7 @@ export function registerBookingQueryRoutes({
           ? { coachId: coach?.id || "__no_coach__" }
           : { userId: req.user!.id };
       if (req.user!.role === 'badminton_fo') filters.AND = [{ kind: { in: ['court', 'private_course'] } }];
+      if(req.query.booking)filters.id=z.string().min(1).max(200).parse(req.query.booking);
       const q = String(req.query.q || "").trim();
       if (q)
         filters.OR = [
@@ -98,7 +101,7 @@ export function registerBookingQueryRoutes({
           return res.status(400).json({ message: "Choose a valid booking status." });
         const normalized = value.toLowerCase();
         filters.status = ["pending", "confirmed", "completed", "cancelled"].includes(normalized)
-          ? { in: [...new Set([normalized, normalized.toUpperCase()])] }
+          ? { in: Object.values(BookingStatus).filter(status => status.toLowerCase() === normalized) }
           : value.toUpperCase();
       }
       if (req.query.paymentStatus) filters.paymentStatus = String(req.query.paymentStatus);
@@ -171,14 +174,14 @@ export function registerBookingQueryRoutes({
         privateCoursePayment: { select: { paymentSource: true, paymentMethod: true, status: true } },
         court: true,
         coach: true,
-        user: { select: { id: true, name: true, email: true, phone: true } }
+        user: { select: { id: true, name: true, email: true, phone: true, role: true } }
       };
       if (!hasPage)
         return res.json(
           await prisma.booking.findMany({
             where,
             include,
-            orderBy: { createdAt: "desc" },
+            orderBy: [{ createdAt: "desc" },{ id:"desc" }],
             take: 100
           })
         );
@@ -187,7 +190,7 @@ export function registerBookingQueryRoutes({
         prisma.booking.findMany({
           where,
           include,
-          orderBy: { createdAt: "desc" },
+          orderBy: [{ createdAt: "desc" },{ id:"desc" }],
           skip: (page - 1) * limit,
           take: limit
         }),

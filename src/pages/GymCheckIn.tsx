@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { Check, Clock3, LogIn, Search, UserRound } from 'lucide-react';
+import { Clock3, LogIn, Search, UserRound } from 'lucide-react';
 
 import { Badge, Button, Card, Empty, Page, Stat } from '../components/UI';
 

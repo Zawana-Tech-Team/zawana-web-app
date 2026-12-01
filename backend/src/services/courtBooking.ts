@@ -1,3 +1,4 @@
+import { blockOccurs } from './blockSchedule.js';
 import { recordCourtRentalPayment } from "./courtRentalPayment.js";
 import { createHash } from "node:crypto";
 import type {
@@ -226,13 +227,11 @@ export async function createCourtBooking(
         for (const item of requested) {
           const r = range(item.time),
             court = currentById.get(item.courtId);
-          const override = overrideByDate.get(item.date),
-            dow = new Date(`${item.date}T12:00:00Z`).getUTCDay();
+          const override = overrideByDate.get(item.date);
           const dateBlocks = blocks.filter(
             (x) =>
               x.courtId === item.courtId &&
-              (x.date === item.date ||
-                (override?.type !== "open" && x.dayOfWeek === dow)),
+              blockOccurs(x, item.date, override),
           );
           let reason = "";
           if (override?.type === "closed")

@@ -1,3 +1,5 @@
+import { useAuth } from '../../context/AuthContext';
+import { homeByRole } from '../../services/roleHome';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, MoveUpRight } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -368,6 +370,7 @@ export function RecoveryExperience() {
 }
 
 export function ClosingSection() {
+  const {user,loading}=useAuth();
   return (
     <LocalizedTree>
       <section className="closing-section" aria-labelledby="closing-heading">
@@ -380,7 +383,7 @@ export function ClosingSection() {
           </h2>
           <FadeUp>
             <p>A new game. A stronger you. A place to belong.</p>
-            <div className="public-actions"><MagneticButton to="/book/court">Book a Court</MagneticButton><MagneticButton to="/signup" variant="outline">Join ZAWANA</MagneticButton></div>
+            <div className="public-actions"><MagneticButton to="/book/court">Book a Court</MagneticButton>{user?<MagneticButton to={homeByRole[user.role]} variant="outline">Go to my dashboard</MagneticButton>:!loading&&<MagneticButton to="/signup" variant="outline">Join ZAWANA</MagneticButton>}</div>
           </FadeUp>
           <span className="closing-signature">THE ART OF PERFORMANCE.</span>
         </div>
@@ -390,6 +393,7 @@ export function ClosingSection() {
 }
 
 export function PublicFooter() {
+  const {user,loading}=useAuth();
   return (
     <LocalizedTree>
       <footer className="public-footer">
@@ -428,10 +432,7 @@ export function PublicFooter() {
             </nav>
             <div className="footer-account">
               <span className="public-small">YOUR ZAWANA</span>
-              <Link to="/signup" className="public-text-link">
-                Become a member <ArrowUpRight size={18} aria-hidden="true" />
-              </Link>
-              <Link to="/login">Member login</Link>
+              <>{user?<Link to={homeByRole[user.role]} className="public-text-link">Go to my dashboard <ArrowUpRight size={18} aria-hidden="true"/></Link>:!loading&&<><Link to="/signup" className="public-text-link">Become a member <ArrowUpRight size={18} aria-hidden="true"/></Link><Link to="/login">Member login</Link></>}</>
               <a
                 href="https://www.facebook.com/103013559107437"
                 target="_blank"

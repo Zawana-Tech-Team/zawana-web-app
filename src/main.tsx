@@ -1,3 +1,6 @@
+import { NotificationOptIn } from './components/notification/NotificationOptIn';
+import { BrowserNotificationsProvider } from './context/BrowserNotificationsContext';
+import { OperationalActionsProvider } from './context/OperationalActionsContext';
 import { MotionConfig } from 'framer-motion';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -16,7 +19,7 @@ import { LanguageProvider } from './context/LanguageContext';
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MotionConfig reducedMotion="user"><BrowserRouter>
-      <AuthProvider>
+      <AuthProvider><BrowserNotificationsProvider><NotificationOptIn/><OperationalActionsProvider>
         <AppProvider>
           <OperationsProvider>
             <LanguageProvider>
@@ -24,7 +27,7 @@ createRoot(document.getElementById('root')!).render(
             </LanguageProvider>
           </OperationsProvider>
         </AppProvider>
-      </AuthProvider>
+      </OperationalActionsProvider></BrowserNotificationsProvider></AuthProvider>
     </BrowserRouter></MotionConfig>
   </StrictMode>
 );

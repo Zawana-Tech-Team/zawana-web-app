@@ -171,7 +171,7 @@ router.post(
           paid,
           dueDate: body.paymentMethod === "Pay Later" ? body.dueDate || null : null,
           status: isPaid ? "paid" : "pending",
-          items: lines.map(({ taxRate, ...line }) => line)
+          items: lines.map(({ taxRate, ...line }) => { void taxRate; return line; })
         }
       });
       await tx.transaction.create({

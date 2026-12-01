@@ -1,41 +1,54 @@
-import { badmintonCategories, categoryWhere, presentTransactions, transactionOrder, onlinePaymentMethods } from './services/transactionPresentation.js';
+import { registerUserManagementRoutes } from './routes/userManagement.js';
+import { registerBadmintonPackageRoutes } from './routes/badmintonPackages.js';
+import { registerReadinessRoute } from './routes/readiness.js';
+import { createBrowserPushRouter } from './routes/browserPush.js';
+import { startBrowserPushWorker } from './services/browserPush.js';
+import { createBadmintonCheckInRosterRouter } from './routes/badmintonCheckInRoster.js';
+import { deactivateBadmintonEnrollments, quoteBadmintonRenewal, renewBadmintonPackage, memberRenewalInput } from './services/badmintonRenewals.js';
+import { createAdminDashboardRouter } from './routes/adminDashboard.js';
+import { notifyBadmintonStaff } from './services/notificationEvents.js';
+import { createPackageManagementRouter } from './routes/packageManagement.js';
+import { completeElapsedBookings } from './services/bookingCompletion.js';
+import { createHolidayRouter } from './routes/holidays.js';
+import { expirePrivateReschedules } from './services/privateRescheduling.js';
+import { createReschedulingRouter } from './routes/rescheduling.js';
+import { blockOccurs, blockExcludedDates } from './services/blockSchedule.js';
+import { recognizedLedgerRevenue } from './services/transactionPresentation.js';
+import { registerTransactionQueryRoutes } from './routes/transactionQueries.js';
 import { paymentOperation, operationMetadata } from "./middleware/paymentOperation.js";
 import { requestContextMiddleware } from "./utils/requestContext.js";
 import { createCourtDeskRouter } from './routes/courtDesk.js';
 import { notifyExpiredBadmintonPackages } from "./services/attendanceNotifications.js";
 import { createNotificationRouter } from "./routes/notifications.js";
-import { createPackageSecurity, recordPackageMutation } from "./services/packageSecurity.js";
+import { createPackageSecurity } from "./services/packageSecurity.js";
 import { createPrivateCourseFinanceRouter } from './routes/privateCourseFinance.js';
-import { categoryCodeInput, packageCategory, checkInTransaction, classifyLegacyPackage } from "./services/badmintonCategory.js";
+import { packageCategory, checkInTransaction } from "./services/badmintonCategory.js";
 import "dotenv/config";
 import { createBadmintonVisit } from "./services/badmintonAttendance.js";
 import { badmintonSaleFields, badmintonSaleTotals } from "./services/badmintonSale.js";
 import express, { type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
-import bcrypt from "bcryptjs";
+import "bcryptjs";
 import crypto from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { z } from "zod";
-import { Role, BookingStatus, CourtStatus, TransactionBusiness } from "@prisma/client";
+import { BookingStatus, CourtStatus } from "@prisma/client";
 import storeRoutes from "./routes/store.js";
 import menuRoutes from "./routes/menu.js";
 import authRoutes from "./routes/auth.js";
-import { hybrid } from "./modules/auth/hybrid.service.js";
-import { requireRecentSession } from "./modules/auth/hybrid.policy.js";
-import { releaseDeletedAccountEmail } from "./services/deletedAccount.js";
+
 import mediaRoutes from "./routes/media.js";
 import cafeRoutes from "./routes/cafe.js";
 import gymTrainingRoutes from "./routes/gymTraining.js";
 import { createGymManagementRoutes } from "./routes/gymManagement.js";
-import { activateGymEnrollment } from "./services/gymEnrollments.js";
-import { gymError, lockEnrollment } from "./services/gymPolicy.js";
+
 import { checkGymSchedule } from "./services/gymSessions.js";
 import { auth, roles } from "./middleware/auth.js";
 import type { AuthRequest } from "./types/auth.js";
 import { env } from "./config/env.js";
-import { confirmManualPayment, operationId } from "./services/manualPayments.js";
+import { confirmManualPayment, operationId, fingerprint } from "./services/manualPayments.js";
 import { createManualPaymentRouter } from "./routes/manualPayments.js";
 import { prisma } from "./lib/prisma.js";
 import { toSafeAppUser } from "./services/userSerializer.js";
@@ -47,7 +60,7 @@ import { range as courseTimeRange } from "./services/courtPolicy.js";
 import { isDateKey } from "./utils/dateKeys.js";
 import { asyncRoute } from "./utils/asyncRoute.js";
 import { isStoredImageUrl } from "./services/mediaStorage.js";
-import { firebaseAdminAuth, firebaseConfiguration } from "./services/firebaseAdmin.js";
+import { firebaseConfiguration } from "./services/firebaseAdmin.js";
 import { contentInput } from "./services/contentPolicy.js";
 import { apiFailureDiagnostic, isBookingDatabaseConflict } from "./utils/apiDiagnostics.js";
 import { createPublicStoriesRoutes } from "./routes/publicStories.js";
@@ -94,7 +107,11 @@ app.use(
     }
   })
 );
+app.use('/api/admin/dashboard',createAdminDashboardRouter(prisma));
+app.use('/api/badminton/check-in-students',createBadmintonCheckInRosterRouter(prisma));
 app.use("/api/staff/private-courses", createPrivateCourseFinanceRouter(prisma, expirePrivateCourseReservations));
+app.use('/api/holidays', createHolidayRouter(prisma));
+app.use('/api/rescheduling', createReschedulingRouter(prisma));
 app.use('/api/staff/court-desk', createCourtDeskRouter(prisma, expirePrivateCourseReservations));
 app.use("/uploads/coaches", express.static(coachUploadPath));
 app.use("/uploads/courses", express.static(courseUploadPath));
@@ -109,6 +126,7 @@ app.use(
 const packageSecurity = createPackageSecurity(prisma);
 app.use("/api/package-security", packageSecurity.router);
 app.use("/api", packageSecurity.protect);
+app.use("/api/packages/badminton", createPackageManagementRouter(prisma));
 app.use("/api/store", storeRoutes);
 app.use("/api/menu", menuRoutes);
 app.use("/api/auth", authRoutes);
@@ -121,6 +139,7 @@ app.use("/api", gymTrainingRoutes);
 app.use("/api", createPublicStoriesRoutes(prisma));
 app.use("/api", createGymManagementRoutes(prisma));
 app.use("/api/payments", createManualPaymentRouter(prisma));
+app.use("/api/notifications/push",createBrowserPushRouter(prisma));
 app.use("/api/notifications", createNotificationRouter());
 app.use("/api", createCourtBookingRoutes(prisma, expirePrivateCourseReservations));
 
@@ -154,9 +173,11 @@ const today = () => {
 const code = (prefix: string) =>
   `${prefix}-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 const publicApiUrl = () => env.publicApiUrl.replace(/\/$/, "");
-const clientUrl = () => env.clientUrls[0].replace(/\/$/, "");
+export const clientUrl = () => env.clientUrls[0].replace(/\/$/, "");
 
 async function expirePrivateCourseReservations() {
+  await completeElapsedBookings(prisma);
+  await deactivateBadmintonEnrollments(prisma);
   const now = new Date();
   const expired = await prisma.booking.findMany({
     where: {
@@ -190,7 +211,7 @@ async function expirePrivateCourseReservations() {
       booking.status === "AWAITING_PAYMENT"
         ?(booking.paymentExpiresAt || booking.reservationExpiresAt): booking.reservationExpiresAt;
     if (!deadline || deadline > now) continue;
-    const result = await prisma.$transaction(async tx => {
+    await prisma.$transaction(async tx => {
       const changed = await tx.booking.updateMany({
         where: {
           id: booking.id,
@@ -283,7 +304,6 @@ const normalizeTime24 = (value: string) => {
   const m = v.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
   if (!m) return null;
   let h = Number(m[1]);
-  const min = Number(m[2]);
   if (h === 12) h = 0;
   if (m[3].toUpperCase() === "PM") h += 12;
   return `${String(h).padStart(2, "0")}:${m[2]}`;
@@ -858,7 +878,7 @@ async function courtBlocks(date?: string, courtId?: string) {
     throw Object.assign(new Error("Choose a valid court-block date (YYYY-MM-DD)."), { statusCode: 400 });
   const dow = date ? new Date(`${date}T12:00:00Z`).getUTCDay() : undefined;
   const override = date ? await courtDateOverride(date) : null;
-  const recurring = date && override?.type !== "open";
+  const recurring = date && !(override?.type === "open" && !override.weeklyOnly);
   const where =
     date && courtId
       ? `WHERE (cb.date = ? AND cb.active = 1${recurring ? " OR (cb.dayOfWeek = ? AND cb.active = 1)" : ""}) AND cb.courtId = ?`
@@ -877,11 +897,13 @@ async function courtBlocks(date?: string, courtId?: string) {
           : [date]) : courtId
           ? [courtId]
           : [];
-  return rawQuery<any[]>(
+  const rows = await rawQuery<any[]>(
     prisma,
     `SELECT cb.*, c.name as courtName FROM "CourtBlock" cb JOIN "Court" c ON c.id = cb.courtId ${where} ORDER BY cb.start ASC`,
     ...params
   );
+  const normalized = rows.map(row => ({ ...row, excludedDates: blockExcludedDates(row) }));
+  return date ? normalized.filter(row => blockOccurs(row, date, override)) : normalized;
 }
 
 async function holidayRate(date: string) {
@@ -892,6 +914,8 @@ async function holidayRate(date: string) {
   );
   return rows[0] || null;
 }
+
+registerReadinessRoute(app, prisma);
 
 app.get("/api/health", (_req, res) =>
   res.json({ ok: true, service: "zawana-api", time: new Date().toISOString() })
@@ -936,467 +960,7 @@ app.post(
   })
 );
 
-// Users / members
-async function syncManagedFirebaseIdentity(input: {
-  userId: string;
-  email: string;
-  password?: string;
-  name: string;
-  firebaseUid?: string | null;
-  disabled?: boolean
-}) {
-  const auth = firebaseAdminAuth();
-  const changes = {
-    displayName: input.name,
-    emailVerified: true,
-    ...(input.password ? { password: input.password } : {}),
-    ...(typeof input.disabled === "boolean" ? { disabled: input.disabled } : {}),
-  };
-  if (input.firebaseUid) return auth.updateUser(input.firebaseUid, changes);
-  try {
-    const existing = await auth.getUserByEmail(input.email);
-    const linkedUser = await hybrid.resolve(existing.uid);
-    if (!linkedUser || linkedUser.id !== input.userId)
-      throw Object.assign(
-        new Error("This Firebase account is already linked to a different Zawana user."),
-        { statusCode: 409 }
-      );
-    return await auth.updateUser(existing.uid, changes);
-  } catch (error: any) {
-    if (error?.code !== "auth/user-not-found") throw error;
-    return auth.createUser({ email: input.email, ...changes });
-  }
-}
-
-app.get(
-  "/api/users",
-  auth,
-  roles("admin", "owner"),
-  asyncRoute(async (req, res) => {
-    const hasPage = typeof req.query.page !== "undefined",
-      page = Math.max(1, Number(req.query.page) || 1),
-      limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
-    const role = String(req.query.role || "all"),
-      search = String(req.query.search || "").trim();
-    if (role !== "all" && !Object.values(Role).includes(role as Role))
-      return res.status(400).json({ message: "Choose a valid role filter." });
-    const where: any = {
-      deletedAt: req.query.status === 'deleted' ? { not: null } : null,
-      ...(role !== "all" ? { role: Role[role as keyof typeof Role] || "__invalid__" } : {}),
-      ...(search
-        ? {
-            OR: [
-              { name: { contains: search } },
-              { email: { contains: search } },
-              { phone: { contains: search } }
-            ]
-          }
-        : {})
-    };
-    const select = {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      phone: true,
-      membership: true,
-      avatar: true,
-      active: true,
-      deletedAt: true,
-      createdAt: true,
-      lastLoginAt: true,
-      coachProfile: { select: { id: true, department: true, imageUrl: true } },
-      _count: {
-        select: {
-          bookings: true,
-          notifications: true,
-          badmintonEnrollments: true,
-          appointments: true,
-          transactions: true
-        }
-      }
-    };
-    if (!hasPage)
-      return res.json(
-        await prisma.user.findMany({ where, select, orderBy: { createdAt: "desc" }, take: 100 })
-      );
-    const [total, data, members, staff, active] = await Promise.all([
-      prisma.user.count({ where }),
-      prisma.user.findMany({
-        where,
-        select,
-        orderBy: { createdAt: "desc" },
-        skip: (page - 1) * limit,
-        take: limit
-      }),
-      prisma.user.count({ where: { AND: [where, { role: "member" }] } }),
-      prisma.user.count({ where: { AND: [where, { role: { not: "member" } }] } }),
-      prisma.user.count({ where: { AND: [where, { active: true }] } })
-    ]);
-    const totalPages = Math.ceil(total / limit);
-    res.json({
-      data,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages,
-        hasNextPage: page < totalPages,
-        hasPreviousPage: page > 1 && total > 0
-      },
-      summary: { members, staff, active }
-    });
-  })
-);
-app.post(
-  "/api/users",
-  auth,
-  roles("admin"),
-  asyncRoute(async (req, res) => {
-    const b = z
-      .object({
-        name: z.string().min(2),
-        email: z.string().email(),
-        password: z.string().min(8),
-        phone: z.string().optional(),
-        role: z.nativeEnum(Role),
-        coachDepartment: z.enum(["Badminton", "Gym"]).optional()
-      })
-      .parse(req.body);
-    const email = b.email.toLowerCase();
-    if (await prisma.user.findUnique({ where: { email }, select: { id: true } }))
-      return res.status(409).json({ message: "A Zawana account with this email already exists." });
-    requireRecentSession((req as AuthRequest).authSession);
-    const passwordHash = env.databaseAuthEnabled ? await bcrypt.hash(b.password, 12) : null;
-    const firebaseMode = !env.databaseAuthEnabled;
-    let identity: null | Awaited<ReturnType<ReturnType<typeof firebaseAdminAuth>["createUser"]>> =
-      null;
-    if (firebaseMode) {
-      try {
-        identity = await firebaseAdminAuth().createUser({
-          email,
-          password: b.password,
-          displayName: b.name,
-          emailVerified: true
-        });
-      } catch (error: any) {
-        if (error?.code === "auth/email-already-exists")
-          throw Object.assign(
-            new Error(
-              "This email already has a Firebase sign-in account. Link that account to its existing Zawana user or choose another email."
-            ),
-            { statusCode: 409 }
-          );
-        throw error;
-      }
-    }
-    let created;
-    try {
-      created = await prisma.$transaction(async tx => {
-        const user = await tx.user.create({
-          data: {
-            name: b.name,
-            email,
-            passwordHash,
-            phone: b.phone || null,
-            role: b.role,
-            ...(identity ? { firebaseUid: identity.uid, emailVerified: true } : {})
-          }
-        });
-        const coach =
-          b.role === "coach"
-            ? await tx.coach.create({
-                data: {
-                  name: b.name,
-                  email,
-                  specialty: b.coachDepartment || "Badminton",
-                  department: b.coachDepartment || "Badminton",
-                  phone: b.phone || "",
-                  userId: user.id
-                }
-              })
-            : null;
-        if (b.role === "doctor")
-          await tx.doctor.create({ data: { userId: user.id, phone: b.phone || "" } });
-        return { user, coach };
-      });
-    } catch (error) {
-      if (identity)
-        await firebaseAdminAuth()
-          .deleteUser(identity.uid)
-          .catch(() => undefined);
-      throw error;
-    }
-    res
-      .status(201)
-      .json({
-        id: created.user.id,
-        name: created.user.name,
-        email: created.user.email,
-        role: created.user.role,
-        phone: created.user.phone,
-        active: created.user.active,
-        createdAt: created.user.createdAt,
-        coachId: created.coach?.id || null
-      });
-  })
-);
-app.patch(
-  "/api/users/:id",
-  auth,
-  roles("admin"),
-  asyncRoute(async (req, res) => {
-    const body = z
-      .object({
-        name: z.string().min(2).optional(),
-        phone: z.string().nullable().optional(),
-        role: z.nativeEnum(Role).optional(),
-        membership: z.string().nullable().optional(),
-        active: z.boolean().optional(),
-        password: z.string().min(8).optional(),
-        coachDepartment: z.enum(["Badminton", "Gym"]).optional()
-      })
-      .parse(req.body);
-    if (req.params.id === req.user!.id && body.active === false)
-      return res.status(400).json({ message: "You cannot deactivate your own admin account." });
-    const current = await prisma.user.findUnique({ where: { id: String(req.params.id) } });
-    if (!current || current.deletedAt) return res.status(404).json({ message: "User not found." });
-    if (body.password || typeof body.active === "boolean") requireRecentSession((req as AuthRequest).authSession);
-    let linkedFirebaseUid = current.firebaseUid;
-    let newlyCreatedFirebaseUid: string | undefined;
-    if (!env.databaseAuthEnabled && (body.password || typeof body.active === "boolean")) {
-      const auth = firebaseAdminAuth();
-      if (linkedFirebaseUid) {
-        await auth.updateUser(linkedFirebaseUid, {
-          ...(body.password ? { password: body.password } : {}),
-          ...(typeof body.active === "boolean" ? { disabled: !body.active } : {})
-        });
-      } else if (body.password) {
-        const identity = await syncManagedFirebaseIdentity({
-          userId: current.id,
-          email: current.email,
-          password: body.password,
-          name: body.name || current.name,
-          disabled: body.active === undefined ? !current.active : !body.active
-        });
-        linkedFirebaseUid = identity.uid;
-        newlyCreatedFirebaseUid = identity.uid;
-      }
-    }
-    const data: any = { ...body };
-    delete data.coachDepartment;
-    if (body.password) {
-      data.passwordHash = env.databaseAuthEnabled ? await bcrypt.hash(body.password, 12) : null;
-      delete data.password;
-    }
-    if (linkedFirebaseUid) data.firebaseUid = linkedFirebaseUid;
-    if (linkedFirebaseUid && !env.databaseAuthEnabled) data.emailVerified = true;
-    let updated;
-    try {
-      updated = await prisma.$transaction(async tx => {
-        const user = await tx.user.update({
-          where: { id: req.params.id },
-          data,
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            role: true,
-            phone: true,
-            membership: true,
-            active: true,
-            createdAt: true,
-            lastLoginAt: true
-          }
-        });
-        if (user.role === "coach") {
-          const existing = await tx.coach.findFirst({
-            where: { OR: [{ userId: user.id }, { email: user.email }] }
-          });
-          if (
-            body.coachDepartment === "Gym" &&
-            existing &&await tx.privateCourse.count({
-              where: { status: "active", coaches: { some: { id: existing.id } } }
-            })
-          )
-            throw Object.assign(
-              new Error(
-                "Remove this coach from active badminton courses before changing the department."
-              ),
-              { statusCode: 409 }
-            );
-          if (existing)
-            await tx.coach.update({
-              where: { id: existing.id },
-              data: {
-                userId: user.id,
-                name: user.name,
-                email: user.email,
-                phone: user.phone || "",
-                status: user.active ? "active" : "inactive",
-                ...(body.coachDepartment
-                  ? { department: body.coachDepartment, specialty: body.coachDepartment }
-                  : {})
-              }
-            });
-          else
-            await tx.coach.create({
-              data: {
-                userId: user.id,
-                name: user.name,
-                email: user.email,
-                phone: user.phone || "",
-                specialty: body.coachDepartment || "Badminton",
-                department: body.coachDepartment || "Badminton",
-                status: user.active ? "active" : "inactive"
-              }
-            });
-        } else if (body.role)
-          await tx.coach.updateMany({ where: { userId: user.id }, data: { status: "inactive" } });
-        if (user.role === "doctor") {
-          const existing = await tx.doctor.findUnique({ where: { userId: user.id } });
-          if (existing)
-            await tx.doctor.update({
-              where: { userId: user.id },
-              data: { phone: user.phone || "", status: user.active ? "active" : "inactive" }
-            });
-          else
-            await tx.doctor.create({
-              data: {
-                userId: user.id,
-                phone: user.phone || "",
-                status: user.active ? "active" : "inactive"
-              }
-            });
-        } else if (body.role)
-          await tx.doctor.updateMany({ where: { userId: user.id }, data: { status: "inactive" } });
-        return user;
-      });
-    } catch (error) {
-      if (newlyCreatedFirebaseUid)
-        await firebaseAdminAuth()
-          .deleteUser(newlyCreatedFirebaseUid)
-          .catch(() => undefined);
-      throw error;
-    }
-    res.json(updated);
-  })
-);
-app.post(
-  '/api/users/:id/release-email',
-  auth,
-  roles('admin'),
-  asyncRoute(async (req: AuthRequest, res) => {
-    requireRecentSession(req.authSession);
-    const { confirmationName } = z.object({ confirmationName: z.string().min(1) }).parse(req.body);
-    res.json(await releaseDeletedAccountEmail(prisma, String(req.params.id), confirmationName));
-  })
-);
-app.delete(
-  "/api/users/:id",
-  auth,
-  roles("admin"),
-  asyncRoute(async (req: AuthRequest, res) => {
-    const id = String(req.params.id);
-    const body = z
-      .object({ confirmationName: z.string().min(1, "Type the account name to confirm deletion.") })
-      .parse(req.body);
-    if (id === req.user!.id)
-      return res.status(400).json({ message: "You cannot delete your own admin account." });
-    const user = await prisma.user.findUnique({ where: { id } });
-    if (!user || user.deletedAt) return res.status(404).json({ message: "User not found." });
-    if (body.confirmationName !== user.name)
-      return res
-        .status(400)
-        .json({
-          message: "The name does not match this account. Check the spelling and try again."
-        });
-    let firebaseStateChanged = false;
-    if (user.firebaseUid && !env.databaseAuthEnabled) {
-      try {
-        const firebaseAuth = firebaseAdminAuth();
-        const identity = await firebaseAuth.getUser(user.firebaseUid);
-        if (!identity.disabled) {
-          await firebaseAuth.updateUser(user.firebaseUid, { disabled: true });
-          firebaseStateChanged = true;
-        }
-      } catch (error: any) {
-        if (error?.code !== "auth/user-not-found") {
-          console.error("Could not disable Firebase identity during user deletion", {
-            userId: id,
-            code: error?.code || "unknown"
-          });
-          throw Object.assign(
-            new Error(
-              "The linked Firebase account could not be disabled. The Zawana account was not deleted. Check the Firebase Admin credentials and permissions."
-            ),
-            { statusCode: 503 }
-          );
-        }
-      }
-    }
-    try {
-      await prisma.$transaction(async tx => {
-        const deleted = await tx.user.updateMany({
-          where: { id, deletedAt: null },
-          data: { active: false, deletedAt: new Date() }
-        });
-        if (!deleted.count)
-          throw Object.assign(new Error("This account has already been deleted."), {
-            statusCode: 409
-          });
-        await tx.coach.updateMany({ where: { userId: id }, data: { status: "inactive" } });
-        await tx.doctor.updateMany({ where: { userId: id }, data: { status: "inactive" } });
-      });
-    } catch (error) {
-      if (firebaseStateChanged && user.active && user.firebaseUid) {
-        const current = await prisma.user
-          .findUnique({ where: { id }, select: { deletedAt: true } })
-          .catch(() => null);
-        if (current && !current.deletedAt)
-          await firebaseAdminAuth()
-            .updateUser(user.firebaseUid, { disabled: false })
-            .catch(rollbackError =>
-              console.error("Failed to restore Firebase identity after user deletion rollback", {
-                userId: id,
-                code: (rollbackError as any)?.code || "unknown"
-              })
-            );
-      }
-      throw error;
-    }
-    res.status(204).end();
-  })
-);
-app.get(
-  "/api/users/:id/activity",
-  auth,
-  roles("admin"),
-  asyncRoute(async (req, res) => {
-    const user = await prisma.user.findUnique({
-      where: { id: String(req.params.id) },
-      include: {
-        bookings: {
-          include: { court: true, coach: true },
-          orderBy: { createdAt: "desc" },
-          take: 50
-        },
-        badmintonEnrollments: {
-          include: { checkIns: { orderBy: { createdAt: "desc" }, take: 30 } },
-          orderBy: { createdAt: "desc" },
-          take: 30
-        },
-        appointments: { orderBy: { date: "desc" }, take: 30 },
-        transactions: { orderBy: { createdAt: "desc" }, take: 50 },
-        memberships: { take: 30 },
-        storeOrders: { take: 30 }
-      }
-    });
-    if (!user) return res.status(404).json({ message: "User not found" });
-    const { passwordHash, ...safe } = user;
-    res.json(safe);
-  })
-);
+registerUserManagementRoutes(app, prisma);
 
 // Courts
 app.get(
@@ -1414,7 +978,8 @@ app.post(
       .object({
         name: z.string(),
         type: z.enum(["Premium", "Standard"]),
-        surface: z.string(),
+        surface: z.string().default(""),
+        floor: z.enum(["2nd Floor", "6th Floor"]).optional(),
         price: z.number().int().nonnegative(),
         status: z.nativeEnum(CourtStatus).optional(),
         features: z.array(z.string()).default([])
@@ -1439,6 +1004,7 @@ app.patch(
         name: z.string().optional(),
         type: z.enum(["Premium", "Standard"]).optional(),
         surface: z.string().optional(),
+        floor: z.enum(["2nd Floor", "6th Floor"]).optional(),
         price: z.number().int().nonnegative().optional(),
         status: z.nativeEnum(CourtStatus).optional(),
         features: z.array(z.string()).optional()
@@ -1875,6 +1441,7 @@ app.get(
         select: {
           date: true,
           dayOfWeek: true,
+          effectiveFrom: true, effectiveUntil: true, excludedDates: true, id: true, type: true, categoryCode: true,
           start: true,
           end: true,
           courtId: true,
@@ -1990,27 +1557,6 @@ app.post(
         paymentStatus: z.enum(["pending", "paid", "refunded"]).optional()
       })
       .parse(req.body);
-    const toMin = (v: string) => {
-      const m = v.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-      if (!m) return NaN;
-      let h = +m[1],
-        mi = +m[2];
-      if (h === 12) h = 0;
-      if (m[3].toUpperCase() === "PM") h += 12;
-      return h * 60 + mi
-    };
-    const range = (v: string) => {
-      const p = v.split(/\s*(?:—|–|-)\s*/);
-      if (p.length !== 2) return null;
-      const a = toMin(p[0]),
-        e = toMin(p[1]);
-      return Number.isFinite(a) && Number.isFinite(e) ? { start: a, end: e } : null
-    };
-    const overlaps = (a: string, b: string) => {
-      const x = range(a),
-        y = range(b);
-      return !!x && !!y && x.start < y.end && y.start < x.end
-    };
     if (b.kind === "court") {
       if (!["member", "admin", "badminton_fo"].includes(req.user!.role))
         return res.status(403).json({message: "This account cannot reserve badminton courts."});
@@ -2210,8 +1756,12 @@ app.patch(
         return res.json(await prisma.booking.findUniqueOrThrow({ where: { id: existing.id } }));
       }
       if (!["admin", "badminton_fo"].includes(req.user!.role) || !["completed", "COMPLETED"].includes(b.status) ||
-          !["confirmed", "CONFIRMED"].includes(existing.status))
+          !["confirmed", "CONFIRMED", "completed", "COMPLETED"].includes(existing.status))
         return res.status(409).json({ message: "Use the dedicated court workflow. Terminal reservations cannot be reactivated." });
+      await completeElapsedBookings(prisma);
+      const completed = await prisma.booking.findUniqueOrThrow({where:{id:existing.id}});
+      if (!['completed','COMPLETED'].includes(completed.status)) return res.status(409).json({message:'Sessions complete automatically after their scheduled end time.'});
+      return res.json(completed);
     }
     res.json(await prisma.booking.update({where:{id:String(req.params.id)},data:{status:b.status}}));
   })
@@ -2465,7 +2015,7 @@ app.get(
         prisma.badmintonCheckIn.count({ where: { date: day } }),
         prisma.court.count({ where: { status: "available" } }),
         prisma.transaction.aggregate({
-          where: { business: "Badminton", date: day, status: "paid" },
+          where: { business: "Badminton", date: day, ...recognizedLedgerRevenue },
           _sum: { finalAmount: true }
         })
       ]);
@@ -2504,13 +2054,13 @@ app.get(
           }
         }
       }),
-      prisma.transaction.aggregate({ where: { status: "paid" }, _sum: { finalAmount: true } }),
+      prisma.transaction.aggregate({ where: recognizedLedgerRevenue, _sum: { finalAmount: true } }),
       prisma.court.count({ where: { status: "available" } }),
       prisma.coach.count({ where: { status: "active" } }),
       prisma.user.count({ where: { active: true, role: { not: "member" } } }),
       prisma.product.count({ where: { stock: { lte: 5 }, status: "active" } }),
       prisma.transaction.aggregate({
-        where: { status: "paid", date: day },
+        where: { ...recognizedLedgerRevenue, date: day },
         _sum: { finalAmount: true }
       })
     ]);
@@ -2527,120 +2077,8 @@ app.get(
   })
 );
 
-// Packages
-app.get(
-  "/api/packages/badminton",
-  auth,
-  asyncRoute(async (req, res) =>
-    res.json(
-      await prisma.badmintonPackage.findMany({
-        where: ["admin", "owner", "badminton_fo"].includes(req.user!.role)
-          ? {}
-          : { status: { in: ["active", "coming_soon"] } },
-        include: { category: true },
-        orderBy: { title: "asc" }
-      })
-    )
-  )
-);
-app.get(
-  "/api/packages/badminton/categories",
-  auth,
-  asyncRoute(async (req, res) =>
-    res.json(
-      await prisma.badmintonPackageCategory.findMany({
-        where: ["admin", "owner", "badminton_fo"].includes(req.user!.role) ? {} : { active: true },
-        orderBy: { name: "asc" }
-      })
-    )
-  )
-);
-app.post(
-  "/api/packages/badminton/categories",
-  auth,
-  roles("admin"),
-  asyncRoute(async (req: AuthRequest, res) => {
-    const { name, code: categoryCode } = z.object({ name: z.string().trim().min(1), code: categoryCodeInput }).strict().parse(req.body);
-    if (!name) return res.status(400).json({ message: "Category name is required." });
-    res
-      .status(201)
-      .json(
-        await checkInTransaction(prisma, async tx => {
-          const row = await tx.badmintonPackageCategory.create({ data: { name, code: categoryCode, createdBy: req.user!.id } });
-          await recordPackageMutation(tx, req.user!.id, 'badminton', null, row, res.locals.packageAuditId);
-          return row;
-        })
-      )
-  })
-);
-app.patch('/api/packages/badminton/categories/:id', auth, roles('admin'), asyncRoute(async (req, res) => {
-  const data = z.object({ name: z.string().trim().min(1).optional(), active: z.boolean().optional() }).strict().parse(req.body);
-  res.json(await checkInTransaction(prisma, async tx => {
-    const before = await tx.badmintonPackageCategory.findUniqueOrThrow({ where: { id: String(req.params.id) } });
-    const row = await tx.badmintonPackageCategory.update({ where: { id: before.id }, data });
-    await recordPackageMutation(tx, req.user!.id, 'badminton', before, row, res.locals.packageAuditId);
-    return row;
-  }));
-}));
-const badmintonPackageInput = z.object({
-  title: z.string().trim().min(2).max(120),
-  price: z.coerce.number().int().nonnegative(),
-  sessions: z.coerce.number().int().positive(),
-  validity: z.coerce.number().int().positive(),
-  description: z.string().default(""),
-  status: z.enum(["active", "inactive", "coming_soon"]).default("active"),
-  categoryId: z.string().min(1),
-  availableDays: z.array(z.string()).optional(),
-  availableFrom: z.string().nullable().optional(),
-  availableUntil: z.string().nullable().optional(),
-  scheduleNotes: z.string().nullable().optional(),
-  courtRules: z.string().nullable().optional(),
-  imageUrl: z.string().nullable().optional()
-});
-app.post('/api/packages/badminton', auth, roles('admin', 'badminton_fo'), asyncRoute(async (req, res) => {
-  const data = badmintonPackageInput.parse(req.body);
-  const category = await prisma.badmintonPackageCategory.findFirst({ where: { id: data.categoryId, active: true, code: { in: ['FOUNDATION', 'SOCIAL', 'PATHWAY'] } } });
-  if (!category) return res.status(400).json({ code: 'CATEGORY_REQUIRED', message: 'Choose Foundation, Social, or Pathway.' });
-  res.status(201).json(await checkInTransaction(prisma, async tx => {
-    const row = await tx.badmintonPackage.create({ data });
-    await recordPackageMutation(tx, req.user!.id, 'badminton', null, row, res.locals.packageAuditId);
-    return row;
-  }));
-}));
-app.patch('/api/packages/badminton/:id', auth, roles('admin', 'badminton_fo'), asyncRoute(async (req, res) => {
-  const data = badmintonPackageInput.partial().parse(req.body);
-  if (data.categoryId && !await prisma.badmintonPackageCategory.findFirst({ where: { id: data.categoryId, active: true, code: { in: ['FOUNDATION', 'SOCIAL', 'PATHWAY'] } } }))
-    return res.status(400).json({ code: 'CATEGORY_REQUIRED', message: 'Choose Foundation, Social, or Pathway.' });
-  res.json(await checkInTransaction(prisma, async tx => {
-    await tx.$executeRaw`UPDATE "BadmintonPackage" SET "status"="status" WHERE "id"=${String(req.params.id)}`;
-    const before = await tx.badmintonPackage.findUniqueOrThrow({ where: { id: String(req.params.id) } });
-    const row = await tx.badmintonPackage.update({ where: { id: String(req.params.id) }, data });
-    await recordPackageMutation(tx, req.user!.id, 'badminton', before, row, res.locals.packageAuditId);
-    return row;
-  }));
-}));
-app.post('/api/packages/badminton/:id/classify-legacy', auth, roles('admin'), asyncRoute(async (req, res) => {
-  z.object({ reviewed: z.literal(true) }).strict().parse(req.body);
-  res.json(await checkInTransaction(prisma, async tx => {
-    const before = await tx.badmintonPackage.findUniqueOrThrow({ where: { id: String(req.params.id) } });
-    const result = await classifyLegacyPackage(tx, before.id, req.user!.id);
-    await recordPackageMutation(tx, req.user!.id, 'badminton', before, before, res.locals.packageAuditId);
-    return result;
-  }));
-}));
-app.delete(
-  "/api/packages/badminton/:id",
-  auth,
-  roles("admin", "badminton_fo"),
-  asyncRoute(async (req, res) => {
-    await checkInTransaction(prisma, async tx => {
-      const before = await tx.badmintonPackage.findUniqueOrThrow({ where: { id: String(req.params.id) } });
-      const row = await tx.badmintonPackage.update({ where: { id: before.id }, data: { status: 'inactive' } });
-      await recordPackageMutation(tx, req.user!.id, 'badminton', before, row, res.locals.packageAuditId);
-    });
-    res.status(204).end()
-  })
-);
+registerBadmintonPackageRoutes(app, prisma);
+
 // Memberships
 app.get(
   "/api/memberships",
@@ -2679,15 +2117,8 @@ function addDaysIso(start: string, days: number) {
 }
 
 async function refreshEnrollmentStatus(enrollment: any) {
-  if (enrollment.status !== "expired" && enrollment.expiryDate < today()) {
-    await rawExec(
-      prisma,
-      `UPDATE "BadmintonEnrollment" SET status='expired' WHERE id=?`,
-      enrollment.id
-    );
-    enrollment.status = 'expired';
-  }
-  return enrollment;
+ if(!['active','inactive'].includes(enrollment.status)||(enrollment.status==='active'&&(enrollment.expiryDate<today()||enrollment.sessionsRemaining<=0))){await prisma.badmintonEnrollment.update({where:{id:enrollment.id},data:{status:'inactive'}});enrollment.status='inactive';}
+ return enrollment;
 }
 
 app.get(
@@ -2898,99 +2329,17 @@ app.post(
     res.json(await confirmManualPayment(prisma, req.user!, 'badminton_package', String(req.params.id), body.method));
   })
 );
-app.post(
-  "/api/badminton/enrollments/:id/renew",
-  auth,
-  roles("admin", "badminton_fo"),
-  paymentOperation(prisma),
-  asyncRoute(async (req, res) => {
-    const b = z
-        .object({ packageId: z.string().min(1), ...badmintonSaleFields })
-        .parse(req.body),
-      staff = (req as AuthRequest).user!;
-    const current = await prisma.badmintonEnrollment.findUnique({
-      where: { id: String(req.params.id) }
-    });
-    if (!current) return res.status(404).json({ message: "Package holder not found." });
-    if (!current.userId)
-      return res
-        .status(409)
-        .json({
-          message: "This legacy package is not linked to a member account and cannot be renewed."
-        });
-    const [member, pkg] = await Promise.all([
-      prisma.user.findFirst({ where: { id: current.userId, role: "member", active: true } }),
-      prisma.badmintonPackage.findFirst({ where: { id: b.packageId, status: "active" } })
-    ]);
-    if (!member)
-      return res.status(409).json({ message: "This member account is no longer active." });
-    if (!pkg) return res.status(400).json({ message: "Active badminton package not found." });
-    const start = today(),
-      expiry = addDaysIso(start, pkg.validity);
-    const enrollment = await prisma.$transaction(async tx => {
-      const purchase = await tx.badmintonPackagePurchase.create({
-        data: {
-          code: code("BP"),
-          userId: member.id,
-          packageId: pkg.id,
-          packageName: pkg.title,
-          price: badmintonSaleTotals(pkg.price, b.discountPercent).finalAmount,
-          paymentMethod: b.paymentMethod,
-          status: "PAID",
-          paidAt: new Date()
-        }
-      });
-      const row = await tx.badmintonEnrollment.create({
-        data: {
-          studentId: member.id,
-          userId: member.id,
-          studentName: member.name,
-          phone: member.phone || "",
-          packageId: pkg.id,
-          packageName: pkg.title,
-          categoryCode: await packageCategory(tx, pkg.id),
-          sessionsTotal: pkg.sessions,
-          sessionsRemaining: pkg.sessions,
-          startDate: start,
-          expiryDate: expiry,
-          status: "active",
-          renewalCount: current.renewalCount + 1,
-          purchaseId: purchase.id
-        }
-      });
-      await tx.user.update({ where: { id: member.id }, data: { membership: pkg.title } });
-      await tx.transaction.create({
-        data: {
-          userId: member.id,
-          date: today(),
-          customer: member.name,
-          business: "Badminton",
-          item: `Package renewal · ${pkg.title}`,
-          resourceType: "badminton_enrollment", resourceId: row.id, confirmationMode: b.paymentMethod === "Cash" ? "MANUAL" : "SIMULATED", confirmedById: staff.id, ...operationMetadata(res),
-          ...badmintonSaleTotals(pkg.price, b.discountPercent),
-          paymentMethod: b.paymentMethod,
-          staff: staff.name,
-          status: "paid"
-        }
-      });
-      await tx.notification.create({
-        data: {
-          userId: member.id,
-          title: "Badminton package renewed",
-          body: `${pkg.title} is active with ${pkg.sessions} sessions through ${expiry}.`,
-          link: "/membership",
-          audience: "member",
-          type: "package",
-          icon: "package",
-          entityType: "package",
-          entityId: pkg.id
-        }
-      });
-      return row;
-    });
-    res.json(enrollment);
-  })
-);
+app.get('/api/member/badminton-enrollments/:id/renewal',auth,roles('member'),asyncRoute(async(req:AuthRequest,res)=>{
+ res.setHeader('Cache-Control','no-store');res.json(await quoteBadmintonRenewal(prisma,req.user!,String(req.params.id)));
+}));
+app.post('/api/member/badminton-enrollments/:id/renew',auth,roles('member'),asyncRoute(async(req:AuthRequest,res)=>{
+ const input=memberRenewalInput.parse(req.body),id=String(req.params.id);
+ res.json(await renewBadmintonPackage(prisma,req.user!,id,{revision:input.revision,requestKey:operationId(req.user!.id,input.requestKey),requestHash:fingerprint(['MEMBER_PACKAGE_RENEWAL',id,input]),paymentMethod:'Manual (simulated)',discountPercent:0}));
+}));
+app.post('/api/badminton/enrollments/:id/renew',auth,roles('admin','badminton_fo'),paymentOperation(prisma),asyncRoute(async(req:AuthRequest,res)=>{
+ const input=z.object({packageId:z.string().min(1),...badmintonSaleFields}).parse(req.body),operation=operationMetadata(res);
+ res.json(await renewBadmintonPackage(prisma,req.user!,String(req.params.id),{...input,requestKey:operation.requestKey,requestHash:operation.requestHash}));
+}));
 app.get(
   "/api/badminton/enrollments/:id/check-ins",
   auth,
@@ -3417,114 +2766,7 @@ app.delete(
 );
 
 // Transactions
-app.get(
-  "/api/transactions",
-  auth,
-  asyncRoute(async (req: AuthRequest, res) => {
-    const hasPage = typeof req.query.page !== "undefined",
-      page = Math.max(1, Number(req.query.page) || 1),
-      limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
-    const where: any = req.user!.role === "member" ? {
-      AND: [{ OR: [
-        { userId: req.user!.id },
-        { gymEnrollment: { is: { members: { some: { userId: req.user!.id } } } } },
-      ] }],
-    } : {};
-    if (
-      ![
-        "admin",
-        "owner",
-        "gym_fo",
-        "badminton_fo",
-        "clinic_fo",
-        "store_fo",
-        "cafe_fo",
-        "member"
-      ].includes(req.user!.role)
-    )
-      return res.status(403).json({ message: "Insufficient permissions" });
-    if (req.query.business) {
-      if (
-        !Object.values(TransactionBusiness).includes(
-          String(req.query.business) as TransactionBusiness
-        )
-      )
-        return res.status(400).json({ message: "Choose a valid business filter." });
-      where.business = String(req.query.business);
-    }
-    const scope = ({ badminton_fo: 'Badminton', gym_fo: 'Gym', clinic_fo: 'Clinic', store_fo: 'Store', cafe_fo: 'Cafe' } as Record<string, string>)[req.user!.role];
-    if (scope) {
-      if (where.business && where.business !== scope) return res.status(403).json({ message: 'This business is outside your workspace.' });
-      where.business = scope;
-    }
-    const category = String(req.query.category || '');
-    if (category && !badmintonCategories.includes(category as typeof badmintonCategories[number])) return res.status(400).json({ message: 'Choose a valid transaction category.' });
-    if (category) {
-      where.AND = [...(where.AND || []), { business: 'Badminton' }, await categoryWhere(prisma, category)];
-    }
-    const sort = String(req.query.sort || 'newest');
-    if (!['newest', 'oldest', 'amount_asc', 'amount_desc'].includes(sort)) return res.status(400).json({ message: 'Choose a valid transaction sort.' });
-    const orderBy = transactionOrder(sort);
-    for (const key of ['from', 'to']) if (req.query[key] && !/^\d{4}-\d{2}-\d{2}$/.test(String(req.query[key]))) return res.status(400).json({ message: 'Use YYYY-MM-DD dates.' });
-    if (req.query.from && req.query.to && String(req.query.from) > String(req.query.to)) return res.status(400).json({ message: 'Start date must be before end date.' });
-    if (req.query.from || req.query.to)
-      where.date = {
-        ...(req.query.from ? { gte: String(req.query.from) } : {}),
-        ...(req.query.to ? { lte: String(req.query.to) } : {})
-      };
-    if (req.query.date) where.date = String(req.query.date);
-    if (req.query.status) where.status = String(req.query.status);
-    if (req.query.paymentMethod) {
-      const method = String(req.query.paymentMethod);
-      // Presentation aliases only. Original methods remain intact on every receipt.
-      where.paymentMethod = method === 'Cash' ? { in: ['Cash', 'CASH'] }
-        : method === 'Online Payment' ? { in: onlinePaymentMethods } : method;
-    }
-    if (req.query.item) where.item = { contains: String(req.query.item).trim() };
-    const q = String(req.query.q || "").trim();
-    if (q)
-      where.OR = [
-        { customer: { contains: q } },
-        { item: { contains: q } },
-        { id: { contains: q } },
-        { staff: { contains: q } }
-      ];
-    if (!hasPage)
-      return res.json(
-        await presentTransactions(prisma, await prisma.transaction.findMany({ where, orderBy, take: 100 }))
-      );
-    const [total, data, summary] = await Promise.all([
-      prisma.transaction.count({ where }),
-      prisma.transaction.findMany({
-        where,
-        orderBy,
-        skip: (page - 1) * limit,
-        take: limit
-      }),
-      prisma.transaction.aggregate({
-        where,
-        _sum: { amount: true, discount: true, finalAmount: true }
-      })
-    ]);
-    const totalPages = Math.ceil(total / limit);
-    res.json({
-      data: await presentTransactions(prisma, data),
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages,
-        hasNextPage: page < totalPages,
-        hasPreviousPage: page > 1 && total > 0
-      },
-      summary: {
-        gross: summary._sum.amount || 0,
-        discounts: summary._sum.discount || 0,
-        net: summary._sum.finalAmount || 0
-      }
-    });
-  })
-);
+registerTransactionQueryRoutes(app, prisma);
 app.post(
   "/api/transactions",
   auth,
@@ -3679,6 +2921,7 @@ app.get(
   auth,
   roles("member"),
   asyncRoute(async (req: AuthRequest, res) => {
+    res.setHeader('Cache-Control','no-store');
     await expirePrivateCourseReservations();
     const dashboardDate = String(req.query.referenceDate || today());
     if (!isDateKey(dashboardDate))
@@ -3771,7 +3014,7 @@ app.get(
         }
       }),
       prisma.badmintonPackage.findMany({
-        where: { status: { in: ["active", "coming_soon"] } },
+        where: { status: "active", category:{is:{active:true}} },
         include: { category: true },
         orderBy: { title: "asc" }
       }),
@@ -3793,8 +3036,10 @@ app.get(
     ]);
     const active =
       enrollments.find(
-        e => e.status === "active" && e.expiryDate >= today() && Number(e.sessionsRemaining) > 0
+        e => e.status === "active" && e.startDate <= today() && e.expiryDate >= today() && Number(e.sessionsRemaining) > 0
       ) || null;
+    const requestScope={customerId:req.user!.id,requestedById:{not:req.user!.id},activeKey:{not:null},status:'PENDING_CUSTOMER',expiresAt:{gt:new Date()}};
+    const [requestCount,nextRequest]=await Promise.all([prisma.bookingRescheduleRequest.count({where:requestScope}),prisma.bookingRescheduleRequest.findFirst({where:requestScope,orderBy:{createdAt:'asc'},select:{id:true,batchId:true}})]);
     const checkIns = await prisma.badmintonCheckIn.findMany({
       where: { enrollment: { OR: [{ userId: req.user!.id }, { userId: null, studentId: req.user!.id }] } },
       orderBy: [{ date: 'desc' }, { time: 'desc' }], take: 100,
@@ -3817,6 +3062,8 @@ app.get(
       packages,
       notifications,
       enrollments,
+      requestCount,
+      requestLink:nextRequest?`/bookings?${nextRequest.batchId?'batch='+nextRequest.batchId:'request='+nextRequest.id}`:null,
       enrollment: active,
       enrollmentHistory: enrollments,
       checkIns,
@@ -4093,7 +3340,7 @@ app.post(
         courtId: b.courtId,
         active: true,
         OR:
-          override?.type === "open"
+          override?.type === "open" && !override.weeklyOnly
             ? [{ date: b.date }]
             : [{ date: b.date }, { dayOfWeek: new Date(`${b.date}T00:00:00`).getDay() }]
       };
@@ -4114,7 +3361,7 @@ app.post(
         throw Object.assign(new Error("The selected court or coach has just become unavailable."), {
           statusCode: 409
         });
-      if (blocks.some(x => overlap(`${x.start} — ${x.end}`)))
+      if (blocks.filter(x => blockOccurs(x, b.date, override)).some(x => overlap(`${x.start} — ${x.end}`)))
         throw Object.assign(new Error("The selected court is reserved during this time."), {
           statusCode: 409
         });
@@ -4225,7 +3472,7 @@ app.post(
             userId: booking.userId,
             title: "Coach declined your private course",
             body: `Unfortunately, ${coach.name} is unavailable for ${booking.title} · ${booking.date} · ${booking.time}. ${booking.paymentStatus === 'paid' ? 'Payment was already received. Contact the desk for refund or rebooking review.' : 'The reservation has been released; you will not be charged.'}`,
-            link: "/private-course",
+            link: `/bookings?kind=private_course&q=${encodeURIComponent(booking.code)}`,
             audience: "member",
             type: "booking",
             icon: "x-circle",
@@ -4237,8 +3484,9 @@ app.post(
           await tx.bookingChangeHistory.create({ data: { bookingId: booking.id, action: 'PAID_COURSE_DECLINED', requestedById: req.user!.id,
             previous: 'PENDING_COACH_CONFIRMATION', current: 'COACH_DECLINED', reason: 'Coach declined after desk payment. Refund or rebooking requires separate staff review; no automatic refund issued.' } });
           await tx.notification.createMany({ data: ['admin', 'badminton_fo'].map(audience => ({ userId: null, audience, title: 'Paid course needs desk review',
-            body: `${booking.code} was declined after payment. Review refund or rebooking.`, link: audience === 'admin' ? '/admin/course-finance' : '/badminton-fo/course-finance', type: 'booking', entityId: booking.id })) });
+            body: `${booking.code} was declined after payment. Review refund or rebooking.`, link: audience === 'admin' ? `/admin/court-rentals?history=1&kind=private_course&booking=${booking.id}` : `/badminton-fo/bookings?history=1&kind=private_course&booking=${booking.id}`, type: 'booking', entityId: booking.id })) });
         }
+        await notifyBadmintonStaff(tx,`course-decision:${id}:decline`,'Coach declined a private course',`${booking.code} · Original payment records are unchanged.`,`?booking=${id}`,'booking',id,'private-bookings');
         return tx.booking.findUniqueOrThrow({
           where: { id },
           include: { court: true, coach: true }
@@ -4297,12 +3545,12 @@ app.post(
             courtId: booking.courtId,
             active: true,
             OR:
-              override?.type === "open"
+              override?.type === "open" && !override.weeklyOnly
                 ? [{ date: booking.date }]
                 : [{ date: booking.date }, { dayOfWeek: dow }]
           }
         });
-      if (blocks.some(x => overlap(`${x.start} — ${x.end}`)))
+      if (blocks.filter(x => blockOccurs(x, booking.date, override)).some(x => overlap(`${x.start} — ${x.end}`)))
         throw Object.assign(new Error("The court is blocked during this time."), {
           statusCode: 409
         });
@@ -4329,7 +3577,7 @@ app.post(
           userId: booking.userId,
           title: booking.paymentStatus === 'paid' ? 'Coach approved your paid private course' : "Coach confirmed your private course",
           body: `${coach.name} accepted ${booking.title} for ${booking.date} · ${booking.time}. ${paymentExpiresAt ? `Complete payment by ${paymentExpiresAt.toLocaleString("en-US", { timeZone: businessTimeZone })}.` : 'Payment is already recorded and your session is approved.'}`,
-          link: "/bookings",
+          link: `/bookings?kind=private_course&q=${encodeURIComponent(booking.code)}`,
           audience: "member",
           type: "booking",
           icon: "check-circle",
@@ -4338,6 +3586,7 @@ app.post(
           entityId: booking.id
         }
       });
+      await notifyBadmintonStaff(tx,`course-decision:${id}:accept`,'Coach accepted a private course',`${booking.code} · ${booking.date} · ${booking.time}`,`?booking=${id}`,'booking',id,'private-bookings');
       return tx.booking.findUniqueOrThrow({ where: { id }, include: { court: true, coach: true } });
     });
     res.json(result);
@@ -4383,24 +3632,10 @@ app.post(
       return res.status(404).json({ message: "Private course booking not found." });
     if (!booking.coach || booking.coach.userId !== req.user!.id)
       return res.status(403).json({ message: "This booking belongs to another coach." });
-    if (booking.status !== "CONFIRMED")
-      return res.status(409).json({ message: "Only paid and confirmed courses can be completed." });
-    if (booking.date > today())
-      return res.status(409).json({ message: "This course is scheduled for a future date." });
-    const updated = await prisma.booking.update({
-      where: { id: booking.id },
-      data: { status: "COMPLETED" }
-    });
-    await prisma.notification.create({
-      data: {
-        userId: booking.userId,
-        title: "Private course completed",
-        body: `${booking.title} on ${booking.date} has been marked complete.`,
-        link: "/bookings",
-        audience: "member",
-        type: "booking"
-      }
-    });
+    await completeElapsedBookings(prisma);
+    const updated = await prisma.booking.findUniqueOrThrow({where:{id:booking.id}});
+    if (!['completed','COMPLETED'].includes(updated.status))
+      return res.status(409).json({message:'Sessions complete automatically after their scheduled end time.'});
     res.json(updated);
   })
 );
@@ -4555,14 +3790,14 @@ app.get(
   asyncRoute(async (_req, res) => {
     const [members, revenue, bookings, appointments, lowStock] = await Promise.all([
       prisma.user.count({ where: { role: "member" } }),
-      prisma.transaction.aggregate({ where: { status: "paid" }, _sum: { finalAmount: true } }),
+      prisma.transaction.aggregate({ where: recognizedLedgerRevenue, _sum: { finalAmount: true } }),
       prisma.booking.count({ where: { status: { in: ["pending", "confirmed", "CONFIRMED"] } } }),
       prisma.appointment.count({ where: { date: today() } }),
       prisma.product.count({ where: { stock: { lte: 5 }, status: "active" } })
     ]);
     const transactions = await prisma.transaction.groupBy({
       by: ["date"],
-      where: { status: "paid" },
+      where: recognizedLedgerRevenue,
       _sum: { finalAmount: true },
       orderBy: { date: "asc" },
       take: 100
@@ -4653,6 +3888,7 @@ prepareLegacySqlite
     await expirePrivateCourseReservations();
     app.listen(PORT, () => {
       console.log(`Zawana API running on http://localhost:${PORT}`);
+      if(process.env.NODE_ENV!=='test' || process.env.PUSH_WORKER_ENABLED==='true')startBrowserPushWorker(prisma);
       const expirySweep = setInterval(
         () =>
           void expirePrivateCourseReservations().catch(error =>
@@ -4661,6 +3897,8 @@ prepareLegacySqlite
         60_000
       );
       expirySweep.unref();
+      const rescheduleExpiry = setInterval(() => { void expirePrivateReschedules(prisma).catch(error => console.error('Reschedule request expiry failed', error)); }, 60_000);
+      rescheduleExpiry.unref();
       const notifyExpiry = () => void notifyExpiredBadmintonPackages(prisma).catch(() => console.error('Package expiry notifications failed'));
       notifyExpiry();
       const packageExpirySweep = setInterval(notifyExpiry, 60_000);

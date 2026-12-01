@@ -294,3 +294,30 @@
  .arena-editorial__footer button { margin-left:auto; }
 }
 @media(min-width:768px) and (max-height:740px) { .arena-editorial { min-height:680px; } .arena-editorial__content { padding-block:30px 50px; } .arena-editorial h1 { font-size:90px; } }
+
+/* Keep actions clear of chapter controls on short, narrow phone screens. */
+@media (max-width: 479px) and (max-height: 600px) {
+  .cinematic-journey .journey-chapter { padding-top: 100px; }
+}
+@media (min-width: 768px) and (max-width: 1023px) and (max-height: 700px) {
+  .cinematic-journey .journey-chapter { padding-top: 110px; padding-bottom: 160px; }
+}
+@media (min-width: 480px) and (max-width: 1023px) and (max-height: 480px) {
+  .cinematic-journey .journey-chapter { align-items: flex-start; padding-top: 95px; padding-bottom: 120px; }
+  .cinematic-journey .journey-headline,
+  .cinematic-journey .journey-chapter--explore .journey-headline,
+  .cinematic-journey .journey-chapter--book .journey-headline { font-size: 24px; margin-block: 6px; }
+  .cinematic-journey .journey-copy { max-width: 550px; font-size: 10px; line-height: 1.5; }
+  .cinematic-journey .journey-actions,
+  .cinematic-journey .journey-chapter .campaign-inline-link,
+  .cinematic-journey .journey-destinations { margin-top: 4px; }
+  .cinematic-journey .campaign-button { min-height: 44px; padding-block: 10px; }
+  .cinematic-journey .journey-detail { margin-top: 4px !important; }
+  .cinematic-journey .journey-destinations a { min-height: 44px; padding-block: 4px; }
+  .cinematic-journey .journey-chapter--book .journey-chapter__inner { display: grid; grid-template-columns: minmax(0,1fr) minmax(260px,.8fr); column-gap: 24px; }
+  .cinematic-journey .journey-chapter--book :is(.journey-eyebrow,.journey-headline,.journey-copy) { grid-column: 1; }
+  .cinematic-journey .journey-booking { grid-column: 2; grid-row: 1 / span 3; align-self: start; margin-top: 0; padding: 10px; }
+  .cinematic-journey .journey-booking > div { margin-bottom: 8px; }
+  .cinematic-journey .journey-booking small,
+  .cinematic-journey .journey-booking__note { margin-top: 4px; }
+}

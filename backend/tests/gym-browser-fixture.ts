@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { writeFileSync } from 'node:fs';
 import { PrismaClient } from '@prisma/client';
 import { createSessionService } from '../src/services/authSession.js';
@@ -11,7 +12,7 @@ if (!process.env.DATABASE_URL?.includes('zawana-gym-browser-') || !process.env.G
 const db = new PrismaClient();
 try {
   await seedGymCatalog(db);
-  const admin = await db.user.create({ data: { name: 'QA Gym Admin', email: 'admin@gym-browser.test', role: 'admin' } });
+  const admin = await db.user.create({ data: { passwordHash: await bcrypt.hash('gym-browser-password', 4), name: 'QA Gym Admin', email: 'admin@gym-browser.test', role: 'admin' } });
   const desk = await db.user.create({ data: { name: 'QA Gym Desk', email: 'desk@gym-browser.test', role: 'gym_fo' } });
   const coachUser = await db.user.create({ data: { name: 'QA Gym Coach', email: 'coach@gym-browser.test', role: 'coach' } });
   const coach = await db.coach.create({ data: { name: coachUser.name, email: coachUser.email, userId: coachUser.id, department: 'Gym', specialty: 'Personal training', phone: '' } });

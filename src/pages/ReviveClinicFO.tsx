@@ -4,20 +4,7 @@ import { Select } from '../components/Select';
 import type { FormEvent, JSXElementConstructor, ReactElement, ReactNode, ReactPortal } from 'react';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-  Activity,
-  CalendarDays,
-  Check,
-  Clock3,
-  FileText,
-  HeartPulse,
-  Plus,
-  Search,
-  Stethoscope,
-  UserRound,
-  UsersRound,
-  X,
-} from 'lucide-react';
+import { Activity, CalendarDays, Check, Clock3, FileText, HeartPulse, Plus, Search, UserRound, X } from 'lucide-react';
 
 import { Badge, Button, Card, Empty, Page, Stat } from '../components/UI';
 import { useApp } from '../context/AppContext';

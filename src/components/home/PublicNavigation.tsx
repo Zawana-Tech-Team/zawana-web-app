@@ -1,3 +1,5 @@
+import { useAuth } from '../../context/AuthContext';
+import { homeByRole } from '../../services/roleHome';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Link, NavLink, useLocation } from 'react-router-dom';
@@ -36,6 +38,7 @@ export function PublicBrand({ onClick }: { onClick?: () => void }) {
 }
 
 export function PublicNavigation() {
+  const { user, loading } = useAuth();
   const [open, setOpen] = useState(false);
   const [menuPresent, setMenuPresent] = useState(false);
   const pendingAnchor = useRef<string | null>(null);
@@ -117,7 +120,7 @@ export function PublicNavigation() {
   };
   return (
     <LocalizedTree>
-      <header className="public-header public-header--premium">
+      <header className="public-header public-header--premium" data-authenticated={!!user||undefined}>
         <PublicBrand />
         <nav className="public-desktop-nav" aria-label="Main navigation">
           {links.map(([href, label]) => (
@@ -129,12 +132,14 @@ export function PublicNavigation() {
           ))}
         </nav>
         <div className="public-header__actions">
+          {user?<Link to={homeByRole[user.role]} className="public-join public-dashboard">Go to my dashboard <ArrowUpRight size={14} aria-hidden="true"/></Link>:!loading&&<>
           <Link to="/login" className="public-login">
             Log in
           </Link>
           <Link to="/signup" className="public-join">
             Join ZAWANA <ArrowUpRight size={14} aria-hidden="true" />
           </Link>
+          </>}
           <Link to="/book/court" className="public-header__book">
             Book a court <ArrowUpRight size={15} aria-hidden="true" />
           </Link>
@@ -211,12 +216,14 @@ export function PublicNavigation() {
               ))}
             </nav>
             <div className="public-mobile-menu__bottom">
+              {user?<Link to={homeByRole[user.role]} onClick={()=>setOpen(false)}>Go to my dashboard</Link>:!loading&&<>
               <Link to="/login" onClick={() => setOpen(false)}>
                 Log in
               </Link>
               <Link to="/signup" onClick={() => setOpen(false)}>
                 Join ZAWANA
               </Link>
+              </>}
               <Link to="/book/court" onClick={() => setOpen(false)}>
                 Book a court
               </Link>

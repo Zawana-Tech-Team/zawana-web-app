@@ -1,3 +1,4 @@
+import { homeByRole } from '../../services/roleHome';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Check } from 'lucide-react';
@@ -36,7 +37,7 @@ const pathways = [
 ];
 
 export function MembershipExperience() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const { locale } = useLanguage();
   const [selected, setSelected] = useState('court');
   const [state, setState] = useState<{ packages: Package[]; loading: boolean; error: boolean }>({
@@ -151,12 +152,10 @@ export function MembershipExperience() {
               </MagneticButton>
               <p className="membership-disclosure">
                 {selected === 'court'
-                  ? 'Sign in to see current prices and complete your purchase.'
+                  ? user?'View your active packages and current options in your account.':'Sign in to see current prices and complete your purchase.'
                   : 'Membership details and prices are confirmed by the ZAWANA team.'}
               </p>
-              <Link to="/signup" className="public-text-link">
-                New here? Join ZAWANA <ArrowUpRight size={16} aria-hidden="true" />
-              </Link>
+              <>{user?<Link to={homeByRole[user.role]} className="public-text-link">Go to my dashboard <ArrowUpRight size={16} aria-hidden="true"/></Link>:!loading&&<Link to="/signup" className="public-text-link">New here? Join ZAWANA <ArrowUpRight size={16} aria-hidden="true"/></Link>}</>
             </div>
           </div>
         </div>

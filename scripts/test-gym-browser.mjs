@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync, mkdirSync, existsSync } from 'node:fs';
@@ -48,7 +49,7 @@ try {
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   browser = await chromium.launch({ headless: true, ...(process.env.GYM_BROWSER_EXECUTABLE_PATH ? { executablePath: process.env.GYM_BROWSER_EXECUTABLE_PATH } : existsSync(chrome) ? { executablePath: chrome } : {}) });
   const contextFor = async (role, viewport = { width: 1440, height: 1000 }) => {
-    const context = await browser.newContext({ viewport, reducedMotion: 'reduce' });
+    const context = await createRegressionContext(browser, { viewport, reducedMotion: 'reduce' });
     await context.addInitScript(token => localStorage.setItem('zawana_access_token', token), data.tokens[role]);
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
@@ -68,6 +69,10 @@ try {
   await admin.getByLabel('Total price (MMK)').fill('18000');
   await choose(admin, 'Publication', 'active');
   await admin.getByRole('button', { name: 'Save package', exact: true }).click();
+  const verification = admin.getByRole('dialog', { name: 'Confirm package changes', exact: true });
+  await verification.getByLabel('Current password', { exact: true }).fill('gym-browser-password');
+  await verification.getByRole('button', { name: 'Verify and save', exact: true }).click();
+  await verification.waitFor({ state: 'hidden' });
   await admin.getByRole('heading', { name: 'Browser verified walk-in', exact: true }).waitFor();
   await admin.screenshot({ path: join(artifacts, 'admin-desktop.png'), fullPage: true });
   console.log('PASS Admin creates and publishes an integer-priced walk-in package');
@@ -148,7 +153,9 @@ try {
   await desk.getByRole('button', { name: '10:00', exact: true }).click();
   await desk.getByRole('dialog').getByRole('button', { name: 'Schedule session', exact: true }).click();
   await desk.getByRole('dialog').waitFor({ state: 'hidden' });
-  await desk.getByRole('button', { name: 'Upcoming', exact: true }).click();
+  const upcoming = desk.getByRole('group', { name: 'Training session filter', exact: true }).getByRole('button', { name: 'Upcoming', exact: true });
+  await upcoming.click();
+  assert.equal(await upcoming.getAttribute('aria-pressed'), 'true', 'Upcoming filter must be selected');
   await desk.getByText('QA Member Alpha', { exact: true }).waitFor();
   await desk.screenshot({ path: join(artifacts, 'training-desktop.png'), fullPage: true });
   console.log('PASS Coach/participant availability, paid scheduling and group attendance rendering');

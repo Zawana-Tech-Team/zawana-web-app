@@ -1,3 +1,4 @@
+import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -17,7 +18,7 @@ try {
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
   for (const mobile of [false, true]) {
-    const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 }, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce' });
+    const context = await createRegressionContext(browser, { viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 }, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce' });
     await context.addInitScript(() => { localStorage.setItem('zawana_access_token', 'isolated-ui-fixture'); localStorage.setItem('zawana_language', 'en'); });
     const page = await context.newPage(), errors = [], external = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -42,15 +43,17 @@ try {
       await route.fulfill({ json: body });
     });
     await page.goto(`${origin}/bookings`);
+    await page.locator('details.member-booking-row summary').click();
     await page.getByRole('button', { name: 'Confirm manual payment', exact: true }).click();
-    await page.getByText('Database unavailable. Payment was not confirmed.', { exact: true }).waitFor();
+    await page.getByRole('dialog', { name: 'Confirm manual payment', exact: true }).getByRole('button', { name: 'Confirm payment', exact: true }).click();
+    await page.getByRole('dialog').getByText('Database unavailable. Payment was not confirmed.', { exact: true }).waitFor();
     assert.equal(booking.paymentStatus, 'pending'); assert.equal(page.url(), `${origin}/bookings`);
     rejectPayment = false;
-    await page.getByRole('button', { name: 'Confirm manual payment', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm payment', exact: true }).click();
     await page.getByText('Manual/simulated payment confirmed. No external charge was made.', { exact: true }).waitFor();
     assert.equal(booking.paymentStatus, 'paid'); assert.equal(calls, 2);
     await page.reload(); assert.equal(await page.getByRole('button', { name: 'Confirm manual payment', exact: true }).count(), 0);
-    await page.goto(`${origin}/payments`); await page.getByText('manual-receipt-1 · Manual (simulated)', { exact: true }).waitFor();
+    await page.goto(`${origin}/payments`);await page.locator('.payment-history-card').getByRole('heading',{name:'Private coaching',exact:true}).waitFor();await page.locator('.payment-history-details>summary').click();await page.getByText('manual-receipt-1',{exact:true}).waitFor();await page.getByText('· No external charge',{exact:true}).waitFor();
     const before = calls;
     await page.evaluate(async () => {
       const { startPayment } = await import('/src/services/paymentFlow.ts');

@@ -128,6 +128,9 @@ enum TransactionBusiness {
 }
 
 model User {
+  browserPushSubscriptions BrowserPushSubscription[]
+  processedBookingRefunds BookingRefund[] @relation("RefundEmployee")
+  customerBookingRefunds BookingRefund[] @relation("RefundCustomer")
   categoryQrRedemptions BadmintonQrRedemption[]
   notificationReads NotificationRead[]
   redeemedEntryQrs BadmintonEntryQr[] @relation("EntryQrRedeemer")
@@ -179,6 +182,7 @@ model Court {
   name      String       @unique
   type      String
   surface   String
+  floor     String?
   price     Int
   status    CourtStatus  @default(available)
   features  Json
@@ -189,6 +193,11 @@ model Court {
 }
 
 model CourtBlock {
+  @@index([categoryCode])
+  categoryCode String?
+  effectiveFrom String?
+  effectiveUntil String?
+  excludedDates Json?
   id        String   @id @default(cuid())
   courtId   String
   court     Court    @relation(fields: [courtId], references: [id], onDelete: Cascade)
@@ -207,6 +216,10 @@ model CourtBlock {
 }
 
 model CourtDateOverride {
+  categoryCodes Json?
+  weeklyOnly Boolean @default(false)
+  holidayActive Boolean @default(false)
+  suspendedBlockIds Json?
   id          String                 @id @default(cuid())
   date        String                 @unique
   type        CourtDateOverrideType
@@ -273,6 +286,9 @@ model Schedule {
 }
 
 model Booking {
+  refundRecord BookingRefund?
+ staffRescheduleRequests BookingRescheduleRequest[]
+  rescheduleRequests PrivateRescheduleRequest[]
   privateCoursePayment PrivateCoursePayment?
   changes BookingChangeHistory[]
   cancellationRequests BookingCancellationRequest[]
@@ -496,6 +512,8 @@ model CafeOrderItem {
 }
 
 model Transaction {
+  originalBookingRefunds BookingRefund[] @relation("RefundOriginalPayment")
+  bookingRefundLedger BookingRefund? @relation("RefundLedger")
   resourceType String?
   resourceId String?
   confirmationMode String @default("LEGACY")
@@ -557,6 +575,7 @@ model Student {
 }
 
 model Notification {
+  browserPushDeliveries BrowserPushDelivery[]
   dedupeKey String? @unique
   recipientReads NotificationRead[]
   id        String   @id @default(cuid())
@@ -644,6 +663,7 @@ model PaymentAttempt {
 }
 
 model BadmintonPackageCategory {
+  description String @default("")
   code String? @unique
   id        String @id @default(cuid())
   name      String @unique
@@ -655,6 +675,10 @@ model BadmintonPackageCategory {
 }
 
 model BadmintonEnrollment {
+  renewalOfId String? @unique
+  renewalOf BadmintonEnrollment? @relation("BadmintonRenewals", fields:[renewalOfId], references:[id], onDelete:Restrict, onUpdate:NoAction)
+  renewal BadmintonEnrollment? @relation("BadmintonRenewals")
+  @@index([packageId, status, expiryDate])
   categoryQrRedemptions BadmintonQrRedemption[]
   categoryCode String?
   @@index([userId, categoryCode, status, expiryDate])
@@ -1131,4 +1155,151 @@ model BadmintonQrRedemption {
   redeemedAt DateTime @default(now())
   @@unique([qrId, memberId])
   @@index([memberId, redeemedAt])
+}
+
+model DeskMoveBatch {
+  id String @id @default(cuid())
+  actorId String
+  requestKey String
+  payloadHash String
+  result Json
+  reason String
+  createdAt DateTime @default(now())
+  @@unique([actorId, requestKey])
+}
+
+model PrivateRescheduleRequest {
+  id String @id @default(cuid())
+  bookingId String
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  pendingKey String? @unique
+  requestedById String
+  originalRevision String
+  original Json
+  courtId String
+  date String
+  time String
+  status String @default("PENDING")
+  reason String
+  reviewedById String?
+  reviewReason String?
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([bookingId, status])
+}
+
+model BookingRequestBatch {
+ id String @id
+ senderId String
+ recipientId String
+ reason String
+ createdAt DateTime @default(now())
+ requests BookingRescheduleRequest[]
+ @@index([recipientId, createdAt])
+}
+
+model BookingRescheduleRequest {
+ batchId String?
+ batch BookingRequestBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
+ @@index([batchId])
+ id String @id @default(cuid())
+ bookingId String
+ booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+ activeKey String? @unique
+ customerId String
+ requestedById String
+ kind String
+ status String @default("PENDING_CUSTOMER")
+ reason String @default("")
+ response String?
+ oldSchedule Json
+ proposed Json?
+ oldPaid Int?
+ newPrice Int?
+ priceDifference Int?
+ priceAcknowledged Boolean @default(false)
+ privateProposalId String? @unique
+ createdAt DateTime @default(now())
+ updatedAt DateTime @default(now()) @updatedAt
+ completedAt DateTime?
+ expiresAt DateTime
+ events RescheduleRequestEvent[]
+ @@index([customerId, status])
+}
+model RescheduleRequestEvent {
+ id String @id @default(cuid())
+ requestId String
+ request BookingRescheduleRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+ actorId String
+ status String
+ detail Json
+ createdAt DateTime @default(now())
+}
+
+model BookingRefund {
+  id String @id @default(cuid())
+  bookingId String @unique
+  booking Booking @relation(fields:[bookingId],references:[id],onDelete:Restrict)
+  cancellationRequestId String?
+  originalTransactionId String
+  originalTransaction Transaction @relation("RefundOriginalPayment",fields:[originalTransactionId],references:[id],onDelete:Restrict)
+  transactionId String @unique
+  transaction Transaction @relation("RefundLedger",fields:[transactionId],references:[id],onDelete:Restrict)
+  customerId String?
+  customer User? @relation("RefundCustomer",fields:[customerId],references:[id],onDelete:Restrict)
+  customerName String
+  amount Int
+  paidAmount Int
+  method String
+  employeeName String
+  employeeUserId String
+  employee User @relation("RefundEmployee",fields:[employeeUserId],references:[id],onDelete:Restrict)
+  notes String
+  refundReference String?
+  referenceKey String? @unique
+  status String @default("REFUNDED")
+  processedAt DateTime @default(now())
+  requestKey String
+  payloadHash String
+  sourcePayments Json
+  notificationDeliveredAt DateTime?
+  @@unique([employeeUserId,requestKey])
+  @@index([customerId,processedAt])
+}
+
+// Serializes catalogue name checks across administrators without changing historical display names.
+model CategoryMutationLock {
+  id Int @id
+}
+
+model BrowserPushSubscription {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  endpoint String @unique
+  p256dh String
+  auth String
+  sound Boolean @default(true)
+  enabled Boolean @default(true)
+  enabledAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deliveries BrowserPushDelivery[]
+  @@index([userId, enabled])
+}
+model BrowserPushDelivery {
+  id String @id @default(cuid())
+  subscriptionId String
+  subscription BrowserPushSubscription @relation(fields:[subscriptionId], references:[id], onDelete:Cascade)
+  notificationId String
+  notification Notification @relation(fields:[notificationId], references:[id], onDelete:Cascade)
+  userId String
+  status String @default("PENDING")
+  attempts Int @default(0)
+  availableAt DateTime @default(now())
+  leaseUntil DateTime?
+  createdAt DateTime @default(now())
+  deliveredAt DateTime?
+  @@unique([subscriptionId, notificationId])
+  @@index([status, availableAt])
 }

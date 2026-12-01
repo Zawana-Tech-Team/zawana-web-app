@@ -1,3 +1,6 @@
+import { BookingStatusBadge } from '../components/BookingStatusBadge';
+import { useBookingRevision } from '../hooks/useBookingRevision';
+import { RefundDialog } from '../components/RefundWorkflow';
 import { startPayment } from '../services/paymentFlow';
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -197,11 +200,13 @@ type Confirmation = {
   reason?: boolean;
 };
 export default function StaffPrivateCourses() {
+  const bookingRevision = useBookingRevision();
   const { user } = useAuth();
   const isCoach = user?.role === "coach";
   const [view, setView] = useState("book");
   const location = useLocation();
   const focusedBooking = new URLSearchParams(location.search).get('booking');
+  useEffect(()=>{if(focusedBooking)setView('bookings');},[focusedBooking]);
   const [catalog, setCatalog] = useState<{
     courses: Course[];
     courts: Person[];
@@ -230,12 +235,14 @@ export default function StaffPrivateCourses() {
   const loadSequence = useRef(0);
   const params = new URLSearchParams(
     Object.entries(filters).filter(([, v]) => v),
-  ).toString();
+  );
+  if(focusedBooking)params.set('booking',focusedBooking);
+  const query=params.toString();
   const load = useCallback(async () => {
     const sequence = ++loadSequence.current;
     setLoading(true);
     try {
-      const data = await get<Report>(`${base}/finance?${params}`);
+      const data = await get<Report>(`${base}/finance?${query}`);
       if (sequence === loadSequence.current) {
         setReport(data);
         setError("");
@@ -245,7 +252,7 @@ export default function StaffPrivateCourses() {
     } finally {
       if (sequence === loadSequence.current) setLoading(false);
     }
-  }, [params]);
+  }, [query]);
   useEffect(() => {
     let active = true;
     get<typeof catalog>(`${base}/catalog`)
@@ -268,7 +275,7 @@ export default function StaffPrivateCourses() {
     return () => {
       ++sequenceRef.current;
     };
-  }, [load]);
+  }, [load, bookingRevision]);
   const action = async (path: string, data: unknown) => {
     setBusy(true);
     setError("");
@@ -715,7 +722,7 @@ export default function StaffPrivateCourses() {
                         <small>{b.time}</small>
                       </div>
                       <div className="pc-payment-cell">
-                        <Status value={b.paymentStatus} />
+                        <BookingStatusBadge status={b.status} /><Status value={b.paymentStatus} />
                         <small>{shortSources[b.source]}</small>
                       </div>
                       <strong className="pc-amount-cell">
@@ -726,7 +733,6 @@ export default function StaffPrivateCourses() {
                     <div className="pc-booking-detail">
                       <div className="pc-detail-top">
                         <span>Booking {b.code}</span>
-                        <Status value={b.status} />
                       </div>
                       <div className="pc-details-grid">
                         <div>
@@ -1932,6 +1938,7 @@ function PaymentReview({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState("");
+  const [refundOpen,setRefundOpen]=useState(false);
   const [details, setDetails] = useState({
     reference: "",
     reason: "",
@@ -2008,23 +2015,21 @@ function PaymentReview({
         </Button>
       )}
       {admin && row.payment?.status === "PAID" && (
-        <Button variant="secondary" onClick={() => setMode("refund")}>
+        <Button variant="secondary" onClick={() => setRefundOpen(true)}>
           Record completed refund
         </Button>
       )}
+      {refundOpen&&<RefundDialog bookingId={row.id} onClose={()=>setRefundOpen(false)} onCompleted={onSaved}/>}
       {mode && (
         <div className="space-y-2">
           <p className="text-sm">
-            {mode === "refund"
-              ? "Record a refund already issued, with supporting evidence. This does not send money through the gateway."
-              : "Admin historical review preserves the original revenue and does not infer a cash collector."}
+            Admin historical review preserves the original revenue and does not infer a cash collector.
           </p>
           {Object.entries(details)
             .filter(([k]) =>
               mode === "link-transaction"
                 ? ["transactionId", "reason", "evidence"].includes(k)
-                : k !== "transactionId" &&
-                  (mode !== "refund" || k !== "method"),
+                : k !== "transactionId",
             )
             .map(([k, v]) => (
               <label className="block" key={k}>
@@ -2050,13 +2055,7 @@ function PaymentReview({
             onClick={() =>
               void save(
                 mode,
-                mode === "refund"
-                  ? {
-                      reason: details.reason,
-                      evidence: details.evidence,
-                      reference: details.reference,
-                    }
-                  : mode === "link-transaction"
+                mode === "link-transaction"
                     ? {
                         transactionId: details.transactionId,
                         reason: details.reason,

@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { $Enums, BookingStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
-import { auth, roles } from "../middleware/auth.js";
+import { auth } from "../middleware/auth.js";
 import { asyncRoute } from "../utils/asyncRoute.js";
 import { today, code } from "../utils/helpers.js";
 import type { AuthRequest } from "../types/auth.js";

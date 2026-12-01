@@ -1,25 +1,12 @@
+import { CoachManagement } from '../components/CoachManagement';
+import { courtFloor } from '../components/court-desk/timetable';
 import { Link } from 'react-router-dom';
 import { useDialog } from '../components/Interactions';
 import { motion, useReducedMotion, AnimatePresence } from 'framer-motion';
 import { motionTokens } from '../design/motion';
 import { Select } from '../components/Select';
-import { useEffect, useMemo, useState } from "react";
-import {
-  Plus,
-  X,
-  Pencil,
-  Trash2,
-  MapPinned,
-  CalendarDays,
-  UserRound,
-  ShieldCheck,
-  Wrench,
-  Clock3,
-  Sparkles,
-  Search,
-  Power,
-  MoreHorizontal
-} from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Plus, X, Pencil, Trash2, CalendarDays, UserRound, ShieldCheck, Wrench, Sparkles, Search, Power } from "lucide-react";
 import { Card, Page, Button, Badge, Toast, Pagination } from "../components/UI";
 import { get, post, patch, del } from "../api";
 import { ImageUpload, mediaImageSrc } from "../components/ImageUpload";
@@ -106,11 +93,10 @@ function ConfirmDelete({
   </Modal>
 }
 
-export function AdminManagement({ section, department = "Badminton" }: { section: Section; department?: "Badminton" | "Gym" }) {
+function FacilityManagement({ section, department = "Badminton" }: { section: Section; department?: "Badminton" | "Gym" }) {
   const [rows, setRows] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
-  const [coaches, setCoaches] = useState<any[]>([]);
   const [coachAccounts, setCoachAccounts] = useState<any[]>([]);
   const [deleting, setDeleting] = useState<any>(null);
   const [query, setQuery] = useState("");
@@ -122,14 +108,14 @@ export function AdminManagement({ section, department = "Badminton" }: { section
     setNotice(m);
     setTimeout(() => setNotice(""), 2500)
   };
-  const load = () => get<any[]>(`/${section}`).then(rows => setRows(section === "coaches" ? rows.filter(row => row.department === department) : rows));
+  const load = useCallback(() => get<any[]>(`/${section}`).then(rows => setRows(section === "coaches" ? rows.filter(row => row.department === department) : rows)), [section, department]);
   useEffect(() => {
     setPage(1);
     setOpen(false);
     setEditing(null);
     setQuery("");
     load()
-  }, [section, department]);
+  }, [load]);
   useEffect(() => {
     if (section === 'coaches')
       get<any[]>('/users')
@@ -143,13 +129,15 @@ export function AdminManagement({ section, department = "Badminton" }: { section
       row
         ? {
             ...row,
+            floor: row.floor || (courtFloor(row) === "2nd floor" ? "2nd Floor" : courtFloor(row) === "6th floor" ? "6th Floor" : ""),
             features: Array.isArray(row.features) ? row.features.join(", ") : row.features || ""
           }
         : section === "courts"
           ? {
               name: "",
               type: "Standard",
-              surface: "Premium",
+              surface: "",
+              floor: "2nd Floor",
               price: 15000,
               status: "available",
               features: "LED lighting, Air conditioned"
@@ -167,6 +155,7 @@ export function AdminManagement({ section, department = "Badminton" }: { section
     setOpen(true);
   };
   const save = async () => {
+    if (section === "courts" && !["2nd Floor", "6th Floor"].includes(form.floor)) { notify("Choose a floor."); return; }
     setSaving(true);
     try {
       const payload =
@@ -180,11 +169,10 @@ export function AdminManagement({ section, department = "Badminton" }: { section
                 .filter(Boolean)
             }
           : { ...form, department };
-      let saved: any;
       if (editing) {
-        saved = await patch(`/${section}/${editing.id}`, payload);
+        await patch(`/${section}/${editing.id}`, payload);
       } else {
-        saved = await post(`/${section}`, payload);
+        await post(`/${section}`, payload);
       }
       notify(`${titleFor(section)} ${editing ? 'updated' : 'created'} successfully.`);
       await load();
@@ -216,7 +204,6 @@ export function AdminManagement({ section, department = "Badminton" }: { section
   const visibleRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const title = section === "courts" ? "Courts" : `${department} Coaches`;
   const titleFor = (s: Section) =>s === "courts" ? "Court" : "Coach";
-  const icon = section === "courts" ? <MapPinned /> : <UserRound />;
 
   return <Page
     title={`${title} management`}
@@ -339,12 +326,9 @@ export function AdminManagement({ section, department = "Badminton" }: { section
                 <option>Standard</option>
                 <option>Premium</option>
               </SelectField>
-              <Field
-                label="Surface"
-                value={form.surface || ""}
-                onChange={(e: any) => setForm({ ...form, surface: e.target.value })}
-                placeholder="Yonex PVC"
-              />
+              <SelectField label="Floor" required value={form.floor || ""} onChange={(e: any) => setForm({ ...form, floor: e.target.value })}>
+                <option value="" disabled>Choose floor</option><option>2nd Floor</option><option>6th Floor</option>
+              </SelectField>
               <Field
                 label="Price / session"
                 type="number"
@@ -461,7 +445,7 @@ function CourtCard({
         <p className="eyebrow text-zawana-gold">{row.type} COURT</p>
         <h3 className="mt-1 text-2xl font-black">{row.name}</h3>
         <p className="mt-1 text-xs text-white/55">
-          {row.surface} · {Number(row.price).toLocaleString()} MMK / session</p>
+          {courtFloor(row)} · {Number(row.price).toLocaleString()} MMK / session</p>
       </div>
       <div className="absolute left-1/2 top-1/2 h-24 w-px bg-white/15" />
       <div className="absolute inset-x-[18%] top-1/2 h-px bg-white/15" />
@@ -485,3 +469,5 @@ function CourtCard({
     </div>
   </Card>
 }
+
+export function AdminManagement({section,department="Badminton"}:{section:Section;department?:"Badminton"|"Gym"}){return section==='coaches'?<CoachManagement department={department}/>:<FacilityManagement section={section} department={department}/>;}
