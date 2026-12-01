@@ -34,7 +34,7 @@
     "qrcode": "^1.5.4",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "react-router-dom": "latest",
+    "react-router-dom": "7.18.7",
     "recharts": "latest",
     "tailwindcss": "latest",
     "three": "^0.186.1",
@@ -49,12 +49,14 @@
   },
   "overrides": {
     "@grpc/grpc-js": "^1.13.6",
-    "re2js": "^2.8.7"
+    "re2js": "^2.8.7",
+    "cross-spawn": "^7.0.7"
   },
   "pnpm": {
     "overrides": {
       "@grpc/grpc-js": "^1.13.6",
-      "re2js": "^2.8.7"
+      "re2js": "^2.8.7",
+      "cross-spawn": "^7.0.7"
     }
   }
 }
