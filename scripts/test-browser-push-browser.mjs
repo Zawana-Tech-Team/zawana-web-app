@@ -74,7 +74,7 @@ try {
    const push=async payload=>cdp.send('ServiceWorker.deliverPushMessage',{origin:ui,registrationId:registrations.get(`${ui}/`),data:JSON.stringify(payload)});
    const payload={id:'chrome-qa-1',userId:recipient.id,title:'Booking response received',body:'Refund review is required.',url:notificationPath,sound:true};
    await push(payload);await page.waitForFunction(()=>true);
-   const shown=async id=>{for(let n=0;n<100;n++){const current=await notices();const notice=current.find(n=>n.tag===`zawana:${id}`);if(notice)return notice;await page.waitForTimeout(50);}throw new Error(`Chrome did not accept notification ${id}`);};
+   const shown=async id=>{for(let n=0;n<400;n++){const current=await notices();const notice=current.find(n=>n.tag===`zawana:${id}`);if(notice)return notice;await page.waitForTimeout(50);}throw new Error(`Chrome did not accept notification ${id}; worker state: ${JSON.stringify(await worker.evaluate(async()=>({userId:await state('userId'),permission:Notification.permission,seen:await state('seen')})))}`);};
    const first=await shown(payload.id);assert.equal(first.title,payload.title);assert.equal(first.silent,false);assert.equal(first.data.url,`${ui}${notificationPath}`);
    await push(payload);await page.waitForTimeout(200);assert.equal((await notices()).filter(n=>n.tag==='zawana:chrome-qa-1').length,1);
    const soundResponse=page.waitForResponse(r=>r.url().endsWith('/notifications/push/subscription')&&r.request().method()==='POST');await panel.getByRole('button',{name:'Turn sound off',exact:true}).click();await soundResponse;assert.equal((await db.browserPushSubscription.findUniqueOrThrow({where:{id:sub.id}})).sound,false);

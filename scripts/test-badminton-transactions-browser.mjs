@@ -78,9 +78,11 @@ try {
       if (mobile) await page.locator(`select[aria-label="${label}"]`).selectOption(value);
       else { await page.getByRole('combobox', { name: label, exact: true }).click(); await page.getByRole('option', { name: option, exact: true }).click(); }
     }
+    const categoryResponse=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname.endsWith('/transactions')&&url.searchParams.get('category')==='Weekly Class'&&response.ok();});
     await select('Transaction category', 'Weekly Class', 'Weekly Class');
+    const categoryResult=await categoryResponse;
     await page.getByRole('button', { name: /QA Customer 3/ }).waitFor();
-    assert.equal(lastParams.get('category'), 'Weekly Class');
+    assert.equal(new URL(categoryResult.url()).searchParams.get('category'), 'Weekly Class');
     assert.equal(await page.getByRole('button', { name: /QA Customer 0/ }).count(), 0);
     await select('Payment method', 'Online Payment', 'Online Payment');
     await page.getByRole('button', { name: /QA Customer 3/ }).waitFor();

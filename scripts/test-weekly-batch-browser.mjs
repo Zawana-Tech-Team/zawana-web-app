@@ -50,6 +50,7 @@ try {
     await page.getByRole('menuitem', { name: 'Remove Today', exact: true }).click();
     const removal = page.getByRole('dialog', { name: 'Remove weekly class', exact: true });
     await removal.getByRole('button', { name: 'Remove Today', exact: true }).click(); await removal.waitFor({ state: 'hidden' });
+    await page.waitForFunction(()=>![...document.querySelectorAll('.court-timetable__event')].some(node=>node.textContent.includes('Occurrence Scope QA')));
     assert.equal(await page.locator('.court-timetable__event').filter({ hasText: 'Occurrence Scope QA' }).count(), 0);
     const next = new Date(`${data.date}T12:00:00Z`); next.setUTCDate(next.getUTCDate() + 7);
     await page.getByLabel('Operating day', { exact: true }).fill(next.toISOString().slice(0, 10));
