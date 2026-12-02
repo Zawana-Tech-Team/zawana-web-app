@@ -21,14 +21,14 @@ jobs:
           script: |
             set -e
 
+            # Setup system binary paths
+            export PATH=$PATH:/usr/bin:/usr/local/bin
+
             # Navigate to project root
             cd /var/www/zawana-app
 
             # Pull latest changes from GitHub
             git pull origin main
-
-            # Setup system binary paths
-            export PATH=$PATH:/usr/bin:/usr/local/bin
 
             # --- 1. Backend Build & Migration ---
             cd /var/www/zawana-app/backend
