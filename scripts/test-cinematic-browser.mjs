@@ -83,8 +83,10 @@ try {
     await page.waitForTimeout(700);
     const afterIdle = Number(await page.locator('canvas').getAttribute('data-frames'));
     assert.ok(afterIdle - beforeIdle <= 2, `${name} renderer stops at rest`);
-    await page.locator('#ecosystem').scrollIntoViewIfNeeded();
-    await page.waitForTimeout(400);
+    // Making a section visible does not guarantee the preceding sticky hero is offscreen.
+    await page.locator('#ecosystem').evaluate(section => section.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    await page.waitForFunction(() => document.querySelector('.cinematic-journey').getBoundingClientRect().bottom <= 0);
+    await page.locator('.journey-pin[data-active="false"]').waitFor();
     assert.equal(await page.locator('.journey-pin').getAttribute('data-active'), 'false');
     const offscreen = Number(await page.locator('canvas').getAttribute('data-frames'));
     await page.waitForTimeout(400);
