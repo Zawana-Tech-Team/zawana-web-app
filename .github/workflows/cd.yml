@@ -24,28 +24,28 @@ jobs:
             # Setup system binary paths
             export CI=true
             export NPM_CONFIG_PREFIX="$HOME/.local"
-            export PATH=$PATH:/usr/bin:/usr/local/bin
+            export PATH="$HOME/.local/bin:/usr/bin:/usr/local/bin
 
             # Pin pnpm to 10.30.3 in ~/.local/bin without needing sudo
             npm install -g pnpm@10.30.3
             pnpm --version
 
-            # Navigate to project root
+            # 3. Sync code cleanly with origin/main (fixes divergent branches)
             cd /var/www/zawana-app
+            git fetch origin main
+            git reset --hard origin/main
 
-            # Pull latest changes from GitHub
-            git pull origin main
-
-            # --- 1. Backend Build & Migration ---
-            cd /var/www/zawana-app/backend
+            # 4. Install dependencies once for the workspace
             pnpm install
+
+            # 5. Backend Build & Migration
+            cd /var/www/zawana-app/backend
             pnpm run prisma:generate:postgres
             pnpm run prisma:migrate:postgres
             pnpm run build
 
-            # --- 2. Frontend Build ---
+            # 6. Frontend Build
             cd /var/www/zawana-app
-            pnpm install
             pnpm run build
 
             # --- 3. Restart PM2 Process ---
