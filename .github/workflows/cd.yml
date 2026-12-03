@@ -1,6 +1,7 @@
 name: Continuous Deployment (CD)
 
 on:
+  workflow_dispatch:
   workflow_run:
     workflows: [CI]
     branches: [main]
@@ -23,12 +24,14 @@ jobs:
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         env:
           RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+          FIREBASE_WEB_API_KEY: ${{ vars.FIREBASE_WEB_API_KEY }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           port: ${{ secrets.SERVER_PORT || '22' }}
-          envs: RELEASE_SHA
+          envs: RELEASE_SHA,FIREBASE_WEB_API_KEY,FIREBASE_PROJECT_ID
           command_timeout: 30m
           script: |
             set -eu
@@ -46,3 +49,36 @@ jobs:
             git show "$RELEASE_SHA:scripts/deploy-release.mjs" > ".deploy-runner/$RELEASE_SHA.mjs"
             npx --yes --package=node@22.23.5 -- node --version
             flock -w 1800 .deploy.lock npx --yes --package=node@22.23.5 -- node ".deploy-runner/$RELEASE_SHA.mjs" "$RELEASE_SHA" /var/www/zawana-app
+
+  diagnose-auth:
+    if: github.event_name == 'workflow_dispatch'
+    name: Read production authentication diagnostics
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect the deployed runtime without changing accounts or configuration
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          port: ${{ secrets.SERVER_PORT || '22' }}
+          command_timeout: 5m
+          script: |
+            set -eu
+            export PATH="$HOME/.local/bin:$PATH:/usr/bin:/usr/local/bin"
+            cd /var/www/zawana-app
+            npx --yes --package=node@22.23.5 -- node --input-type=module <<'JS'
+            import { execFileSync, spawnSync } from 'node:child_process';
+            import { createRequire } from 'node:module';
+            import { readFileSync } from 'node:fs';
+            import { join } from 'node:path';
+            const rows=JSON.parse(execFileSync('pm2',['jlist'],{encoding:'utf8'})).filter(row=>row.name==='zawana-backend');
+            if(rows.length!==1)throw Error('Expected one production backend');
+            const app=rows[0].pm2_env;
+            const require=createRequire(join(app.pm_cwd,'package.json'));
+            const config=require('dotenv').parse(readFileSync(join(app.pm_cwd,'.env')));
+            const env={...process.env,...app.env,...config};
+            console.log(JSON.stringify({check:'runtime_auth_fields',passwordKeyConfigured:!!env.FIREBASE_WEB_API_KEY,projectConfigured:!!(env.FIREBASE_PROJECT_ID||env.GOOGLE_CLOUD_PROJECT),serviceCredentialConfigured:!!(env.FIREBASE_CLIENT_EMAIL&&env.FIREBASE_PRIVATE_KEY),credentialFileConfigured:!!env.GOOGLE_APPLICATION_CREDENTIALS}));
+            const result=spawnSync(app.exec_interpreter||process.execPath,['--import','tsx','scripts/auth-diagnostics.ts'],{cwd:app.pm_cwd,env,encoding:'utf8'});
+            console.log(result.stdout);if(result.error)throw Error('Unable to execute authentication diagnostics');process.exitCode=result.status===0?0:1;
+            JS

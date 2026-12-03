@@ -16,6 +16,20 @@ import { dirname, join, resolve } from "node:path";
 
 class DeploymentError extends Error {}
 
+/** Fill public Firebase runtime settings without rotating existing credentials or projects. */
+export function releaseFirebaseConfig(config, inherited, provided) {
+  const result = { ...config };
+  const project = config.FIREBASE_PROJECT_ID || inherited.FIREBASE_PROJECT_ID || config.GOOGLE_CLOUD_PROJECT || inherited.GOOGLE_CLOUD_PROJECT || provided.FIREBASE_PROJECT_ID;
+  if (provided.FIREBASE_PROJECT_ID && project !== provided.FIREBASE_PROJECT_ID)
+    throw new DeploymentError("Firebase deployment project does not match the existing runtime project.");
+  if (provided.FIREBASE_WEB_API_KEY && (!/^AIza[0-9A-Za-z_-]{30,}$/.test(provided.FIREBASE_WEB_API_KEY) || !project))
+    throw new DeploymentError("Supply a valid public Firebase Web API key and matching project for password authentication.");
+  const key = config.FIREBASE_WEB_API_KEY || inherited.FIREBASE_WEB_API_KEY || provided.FIREBASE_WEB_API_KEY;
+  if (project) result.FIREBASE_PROJECT_ID = project;
+  if (key) result.FIREBASE_WEB_API_KEY = key;
+  return result;
+}
+
 // Run only over the protected CD SSH connection, under flock. Never execute on import.
 export async function deployRelease(sha, root, options = {}) {
   if (!/^[a-f0-9]{40}$/.test(sha || ""))
@@ -51,7 +65,7 @@ export async function deployRelease(sha, root, options = {}) {
   const sharedUploads = existsSync(runtimeUploads)
     ? realpathSync(runtimeUploads)
     : realpathSync(join(root, "backend/uploads"));
-  const runtimeConfig = { ...config };
+  const runtimeConfig = releaseFirebaseConfig(config, previous.env || {}, env);
   const credentialFile =
     config.GOOGLE_APPLICATION_CREDENTIALS ||
     previous.env?.GOOGLE_APPLICATION_CREDENTIALS;
@@ -218,6 +232,30 @@ export async function deployRelease(sha, root, options = {}) {
     // Both paths must retain the existing runtime upload store across releases.
     rmSync(join(backend, "dist/uploads"), { recursive: true, force: true });
     symlinkSync(sharedUploads, join(backend, "dist/uploads"));
+    if (env.FIREBASE_WEB_API_KEY) {
+      log("Verifying Firebase production configuration and outbound credentials.");
+      let diagnostic = "", failed = false;
+      try {
+        diagnostic = run(process.execPath, ["--import", "tsx", "scripts/auth-diagnostics.ts"], {
+          cwd: backend,
+          env: { ...env, ...base.env, ...runtimeConfig, NODE_ENV: "production" },
+        }).toString();
+      } catch (error) {
+        failed = true;
+        diagnostic = error.stdout?.toString() || "";
+      }
+      for (const line of diagnostic.split("\n").filter(Boolean)) {
+        try {
+          const row = JSON.parse(line);
+          log(JSON.stringify(Object.fromEntries(["check", "ok", "credentialMode", "host", "status", "code", "configurationReason", "configuration", "transient"].filter(key => row[key] !== undefined).map(key => [key, row[key]]))));
+          if (row.ok === false) failed = true;
+        } catch { failed = true; }
+      }
+      if (failed || !diagnostic.trim()) {
+        log("Firebase authentication preflight failed; activation and migrations were not started.");
+        throw new DeploymentError("Firebase production authentication preflight failed.");
+      }
+    }
     log("Creating and validating a database backup before migrations.");
     const database = new URL(config.DIRECT_URL || config.DATABASE_URL);
     if (!["postgres:", "postgresql:"].includes(database.protocol))
