@@ -250,7 +250,7 @@ export async function deployRelease(sha, root, options = {}) {
     const currentConfig = join(release, "ecosystem.config.cjs");
     writeFileSync(
       currentConfig,
-      `module.exports=${JSON.stringify({ apps: [{ ...base, cwd: backend, script: join(backend, "dist/src/server.js"), env: { ...base.env, ...runtimeConfig, RELEASE_SHA: sha, NODE_ENV: "production" } }] })};\n`,
+      `module.exports=${JSON.stringify({ apps: [{ ...base, interpreter: process.execPath, cwd: backend, script: join(backend, "dist/src/server.js"), env: { ...base.env, ...runtimeConfig, RELEASE_SHA: sha, NODE_ENV: "production" } }] })};\n`,
       { mode: 0o600 },
     );
     // Keep a physical legacy dist intact for first-deploy rollback.

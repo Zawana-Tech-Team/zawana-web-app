@@ -27,6 +27,7 @@ jobs:
         run: |
           npm audit --audit-level=high
           npm --prefix backend audit --audit-level=high
+          npm --prefix tooling/gym audit --audit-level=high
       - run: npm --prefix backend run prisma:generate
         env:
           DATABASE_URL: file:./dev.db
