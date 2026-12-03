@@ -23,15 +23,11 @@ jobs:
 
             # Setup system binary paths
             export CI=true
+            export NPM_CONFIG_PREFIX="$HOME/.local"
             export PATH=$PATH:/usr/bin:/usr/local/bin
 
-            # Pin pnpm to 10.30.3 to match CI and avoid pnpm 12 release-age blocks
-            if command -v corepack >/dev/null 2>&1; then
-              corepack enable
-              corepack prepare pnpm@10.30.3 --activate
-            else
-              npm install -g pnpm@10.30.3
-            fi
+            # Pin pnpm to 10.30.3 in ~/.local/bin without needing sudo
+            npm install -g pnpm@10.30.3
             pnpm --version
 
             # Navigate to project root
