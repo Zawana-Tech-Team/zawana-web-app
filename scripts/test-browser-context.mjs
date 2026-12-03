@@ -10,6 +10,20 @@ try {
   const context = await createRegressionContext(browser);
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
+  await page.setContent(`<aside role="complementary" aria-label="Enable notifications"><button onclick="this.parentElement.remove()">Not now</button></aside><button>Continue</button>`);
+  await page.evaluate(() => {
+    const button = document.querySelector('aside button');
+    button.addEventListener('pointerenter', () => {
+      const dialog = document.createElement('div');
+      dialog.setAttribute('role', 'dialog'); dialog.setAttribute('aria-label', 'Booking review');
+      dialog.style.cssText = 'position:fixed;inset:0;background:white;z-index:2';
+      dialog.innerHTML = '<button onclick="this.parentElement.remove()">Close booking</button>';
+      document.body.append(dialog);
+    }, { once: true });
+  });
+  await page.getByRole('button', { name: 'Close booking', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  assert.equal(await page.getByRole('complementary').count(), 0);
   await page.setContent(`<aside role="complementary" aria-label="Enable notifications"><button onclick="this.parentElement.remove()">Not now</button></aside>
     <div role="dialog" aria-label="Booking review" style="position:fixed;inset:0;background:white;z-index:2"><button onclick="this.parentElement.remove()">Close booking</button></div>
     <button id="continue">Continue</button>`);

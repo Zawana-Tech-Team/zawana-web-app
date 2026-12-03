@@ -27,8 +27,17 @@ export async function createRegressionContext(browser, options) {
         if (await notice.isVisible()) {
           await notice.getByRole('button', { name: 'I understand', exact: true }).click();
         }
-        await prompt.getByRole('button', { name: 'Not now', exact: true }).click();
-      }
+        try {
+          await prompt.getByRole('button', { name: 'Not now', exact: true }).click({ timeout: 1000 });
+        } catch (error) {
+          // A dialog may appear after the handler starts. Yield to its normal actions;
+          // dismiss the prompt after the dialog closes instead of deadlocking the test.
+          const covered = await page.getByRole('dialog').count() > 0;
+          const gone = !await page.getByRole('complementary', { name: 'Enable notifications', exact: true }).isVisible();
+          if (error.name !== 'TimeoutError' || (!covered && !gone)) throw error;
+        }
+      },
+      { noWaitAfter: true }
     );
   });
   return context;

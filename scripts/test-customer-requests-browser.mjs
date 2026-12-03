@@ -23,8 +23,9 @@ const fixture = join(temp, 'fixture.json'), database = join(temp, 'qa.db');
 writeFileSync(database, '');
 const env = { ...process.env, DATABASE_URL: `file:${database.replaceAll('\\', '/')}`, NODE_ENV: 'test', AUTH_MODE: 'database', JWT_SECRET: 'court-desk-isolated-test-secret-more-than-thirty-two-characters', PORT: String(apiPort), CLIENT_URL: ui, PUBLIC_API_URL: `http://127.0.0.1:${apiPort}`, VITE_AUTH_MODE: 'database', VITE_API_URL: api, COURT_DESK_FIXTURE: fixture };
 const children = [], errors = [];
+let serverLogs = '';
 let browser;
-const start = (args, cwd) => { const child = spawn(process.execPath, args, { cwd, env, stdio: 'ignore' }); children.push(child); };
+const start = (args, cwd) => { const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] }); children.push(child); for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => { serverLogs += chunk; }); };
 const ready = async url => { for (let i = 0; i < 160; i++) { if (children.some(c => c.exitCode !== null)) throw new Error('A QA server exited'); if (await fetch(url).then(r => r.ok).catch(() => false)) return; await new Promise(r => setTimeout(r, 125)); } throw new Error('QA server did not start'); };
 try {
   execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy'], { cwd: join(root, 'backend'), env, stdio: 'pipe' });
@@ -72,7 +73,7 @@ try {
  await dialog.locator('select[aria-label="Reason"]').selectOption('MAINTENANCE',{force:true});await dialog.getByRole('button',{name:'Send Request',exact:true}).click();await dialog.waitFor({state:'hidden'});await page.getByText('Request sent. Awaiting Customer Response.',{exact:true}).waitFor();
  let r=await db.bookingRescheduleRequest.findUniqueOrThrow({where:{activeKey:b1.id}});assert.equal(r.reason,'MAINTENANCE');
  const headers={Authorization:`Bearer ${data.token}`};
- const staffRequest=async booking=>{const response=await context.request.post(`${api}/rescheduling/requests`,{headers,data:{bookingId:booking.id,reason:'MAINTENANCE'}});assert.equal(response.status(),201);return response.json();};
+ const staffRequest=async booking=>{const response=await context.request.post(`${api}/rescheduling/requests`,{headers,data:{bookingId:booking.id,reason:'MAINTENANCE'}});const body=await response.json();assert.equal(response.status(),201,JSON.stringify(body));return body;};
  const openRequest=async row=>{await memberPage.goto(`${ui}/bookings?request=${row.id}`);const group=memberPage.locator(`#request-group-${row.batchId||row.id}`);await group.waitFor();return group;};
  const adminHandle=async group=>{await group.getByRole('button',{name:'Admin Handle',exact:true}).click();await memberPage.getByRole('dialog',{name:'Request Admin assistance',exact:true}).getByRole('button',{name:'Confirm Admin assistance',exact:true}).click();await memberPage.getByRole('status').filter({hasText:'Sent to Admin'}).waitFor();};
  let customer=await openRequest(r);assert.equal(await customer.getByRole('button',{name:'Admin Handle',exact:true}).count(),1);
@@ -129,4 +130,4 @@ try {
 
  await foContext.close();await coachContext.close();await memberContext.close();assert.deepEqual(errors,[]);console.log(JSON.stringify({ok:true,checks:['compact contextual contacts, tel link and explicit View Details','anchored portal menu through layout shifts, desktop/mobile scroll/resize, Escape and outside dismissal','failed send stays open without false success','same-account selection and FO request','same-name rental batch request across accounts, correct recipients and independent responses','existing requests skipped and duplicate retry safe','failed batch send, role checks and unchanged bookings/payments','real customer contacts and tel link','durable notification deep link and read receipt','rental three choices and admin handling','dynamic cheaper warning and acknowledgment','member pays additional charge without staff; failed payment preserves originals','refund review without transfer or booking cancellation','private two choices and coach approval','mobile layout'],artifacts},null,2));
  }finally{await db.$disconnect();}
-}finally{await browser?.close();children.forEach(child=>child.kill());}
+}finally{writeFileSync(join(artifacts,'server.log'),serverLogs);const diagnostics=serverLogs.split('\n').filter(line=>line.includes('API error'));if(diagnostics.length)console.error('Backend diagnostics:',diagnostics);await browser?.close();children.forEach(child=>child.kill());}
