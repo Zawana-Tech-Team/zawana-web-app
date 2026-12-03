@@ -19,7 +19,8 @@ export async function createRegressionContext(browser, options) {
   const context = await createNoticeContext(browser, options);
   context.on('page', page => {
     void page.addLocatorHandler(
-      page.getByRole('complementary', { name: 'Enable notifications', exact: true }),
+      // A booking dialog can cover the prompt. Defer dismissal until it closes.
+      page.locator('body').filter({ hasNot: page.getByRole('dialog') }).getByRole('complementary', { name: 'Enable notifications', exact: true }),
       async prompt => {
         // Locator handlers cannot trigger another handler while they are running.
         const notice = page.getByRole('dialog', { name: 'Notice: Website Under Testing', exact: true });
