@@ -1,4 +1,3 @@
-import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -19,6 +18,14 @@ await new Promise(resolve => server.close(resolve));
 const url = process.env.CINEMATIC_QA_URL || `http://127.0.0.1:${port}`;
 let child, browser, logs = '';
 const errors = [], report = [];
+// Programmatic scrolling does not trigger locator handlers. Dismiss the modal
+// before measuring scroll progress or offscreen rendering.
+const openPage = async page => {
+  await page.goto(url);
+  const notice = page.getByRole('dialog', { name: 'Notice: Website Under Testing', exact: true });
+  await notice.getByRole('button', { name: 'I understand', exact: true }).click();
+  await notice.waitFor({ state: 'hidden' });
+};
 const capture = async (page, name) => page.screenshot({ path: join(artifacts, `${name}.png`), animations: 'disabled' });
 const progressTo = async (page, progress) => {
   await page.evaluate(value => {
@@ -42,7 +49,7 @@ try {
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader'], ...(process.env.CINEMATIC_BROWSER_EXECUTABLE_PATH ? { executablePath: process.env.CINEMATIC_BROWSER_EXECUTABLE_PATH } : existsSync(chrome) ? { executablePath: chrome } : {}) });
   const newPage = async (viewport, reducedMotion = 'no-preference', init) => {
-    const context = await createRegressionContext(browser, { viewport, reducedMotion });
+    const context = await browser.newContext({ viewport, reducedMotion });
     if (init) await context.addInitScript(init);
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
@@ -56,7 +63,7 @@ try {
   for (const [name, viewport] of [['desktop', { width: 1440, height: 1000 }], ['tablet', { width: 820, height: 1180 }], ['mobile', { width: 390, height: 844 }]]) {
     const page = await newPage(viewport);
     const assets = []; page.on('response', response => { if (response.url().endsWith('shuttlecock.glb')) assets.push(response.status()); });
-    await page.goto(url);
+    await openPage(page);
     await page.locator('.journey-pin[data-renderer="webgl"]').waitFor({ timeout: 30000 });
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(1200);
@@ -128,7 +135,7 @@ try {
     ['data-saving', () => Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true }), 'no-preference'],
   ]) {
     const page = await newPage({ width: 390, height: 844 }, reduced, init);
-    await page.goto(url);
+    await openPage(page);
     await page.locator('.journey-pin[data-renderer="webgl"]').waitFor();
     assert.equal(await page.locator('[data-experience="still"]').count(), 0);
     assert.equal(await page.getByRole('button', { name: 'Use still experience' }).count(), 0);
@@ -141,7 +148,7 @@ try {
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function(type, ...args) { return String(type).includes('webgl') ? null : original.call(this, type, ...args); };
   });
-  await unavailable.goto(url);
+  await openPage(unavailable);
   await unavailable.locator('[data-experience="fallback"]').waitFor();
   assert.equal(await unavailable.locator('[data-experience="still"]').count(), 0);
   assert.equal(await unavailable.locator('.journey-photo-backdrop').count(), 0);
@@ -158,7 +165,7 @@ try {
   await unavailable.waitForURL('**/login');
   await unavailable.context().close();
   const lost = await newPage({ width: 1440, height: 1000 });
-  await lost.goto(url);
+  await openPage(lost);
   await lost.locator('.journey-pin[data-renderer="webgl"]').waitFor();
   await lost.locator('canvas').evaluate(canvas => canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
   await lost.locator('[data-experience="fallback"]').waitFor();
@@ -167,7 +174,7 @@ try {
   await lost.locator('.journey-pin[data-renderer="webgl"]').waitFor();
   console.log('PASS Premium fallback at four widths, booking navigation and recovery after context loss');
   const tiny = await newPage({ width: 320, height: 640 });
-  await tiny.goto(url);
+  await openPage(tiny);
   await tiny.locator('.journey-pin[data-renderer="webgl"]').waitFor();
   for (const progress of [0, .65, 1]) { await progressTo(tiny, progress); await capture(tiny, `small-mobile-${Math.round(progress * 100)}`); assert.ok(await tiny.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
   console.log('PASS 320px mobile layout');
