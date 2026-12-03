@@ -1,3 +1,4 @@
+import { createNoticeContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -21,7 +22,7 @@ try {
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
   for (const role of ['admin', 'badminton_fo', 'member', 'coach']) for (const mobile of [false, true]) {
     const base = role === 'member' ? '' : role === 'badminton_fo' ? '/badminton-fo' : `/${role}`;
-    const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 640 } : { width: 1440, height: 1000 }, isMobile: mobile, hasTouch: mobile, reducedMotion: 'no-preference' });
+    const context = await createNoticeContext(browser, { viewport: mobile ? { width: 390, height: 640 } : { width: 1440, height: 1000 }, isMobile: mobile, hasTouch: mobile, reducedMotion: 'no-preference' });
     await context.addInitScript(() => { localStorage.setItem('zawana_access_token', 'isolated-ui-fixture'); localStorage.setItem('zawana_language', 'en'); });
     const page = await context.newPage(), errors = [], external = [];
     page.on('pageerror', error => errors.push(error.message));

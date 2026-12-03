@@ -1,12 +1,31 @@
-/** Follow the normal dismissal flow when a journey does not test notification opt-in.
- * Notification-specific journeys create their own contexts and exercise the prompt.
+/** Acknowledge the public testing notice through its normal button on every load.
+ * Notification journeys use this context so they retain control of notification opt-in.
  */
-export async function createRegressionContext(browser, options) {
+export async function createNoticeContext(browser, options) {
   const context = await browser.newContext(options);
+  context.on('page', page => {
+    void page.addLocatorHandler(
+      page.getByRole('dialog', { name: 'Notice: Website Under Testing', exact: true }),
+      async notice => {
+        await notice.getByRole('button', { name: 'I understand', exact: true }).click();
+      }
+    );
+  });
+  return context;
+}
+
+/** Follow the normal dismissal flow when a journey does not test notification opt-in. */
+export async function createRegressionContext(browser, options) {
+  const context = await createNoticeContext(browser, options);
   context.on('page', page => {
     void page.addLocatorHandler(
       page.getByRole('complementary', { name: 'Enable notifications', exact: true }),
       async prompt => {
+        // Locator handlers cannot trigger another handler while they are running.
+        const notice = page.getByRole('dialog', { name: 'Notice: Website Under Testing', exact: true });
+        if (await notice.isVisible()) {
+          await notice.getByRole('button', { name: 'I understand', exact: true }).click();
+        }
         await prompt.getByRole('button', { name: 'Not now', exact: true }).click();
       }
     );
