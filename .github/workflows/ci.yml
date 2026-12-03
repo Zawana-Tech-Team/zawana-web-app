@@ -78,7 +78,7 @@ jobs:
         run: pnpm --dir backend install --frozen-lockfile --prod=false
 
       - name: Verify deployment failure and rollback safeguards
-        run: node --test scripts/test-deploy-release.mjs
+        run: node --test scripts/test-deploy-release.mjs scripts/test-release-firebase-config.mjs
 
       - name: Verify Prisma CLI
         working-directory: backend

@@ -62,6 +62,15 @@ function fixture(t, failure = "", legacy = false) {
       error.stderr = "restricted secret-password";
       throw error;
     };
+    if (command === process.execPath && args.includes("scripts/auth-diagnostics.ts")) {
+      assert.equal(settings.env.FIREBASE_WEB_API_KEY, "AIza" + "a".repeat(35));
+      if (failure === "firebase") {
+        const error = new Error("restricted diagnostic failure");
+        error.stdout = Buffer.from(JSON.stringify({check:"service_credential",ok:false,code:"AUTH_CONFIGURATION"}));
+        throw error;
+      }
+      return Buffer.from(JSON.stringify({check:"service_credential",ok:true}));
+    }
     if (command === "pnpm" && args[0] === "--version")
       return Buffer.from("10.30.3");
     if (command === "git" && args[0] === "rev-parse")
@@ -324,4 +333,18 @@ test("the CD stdin entry executes SHA validation instead of silently skipping de
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /An exact verified commit SHA is required/);
+});
+
+test("Firebase public configuration reaches the activated process only after authentication preflight", async t => {
+ const f=fixture(t); f.env.FIREBASE_WEB_API_KEY="AIza"+"a".repeat(35); f.env.FIREBASE_PROJECT_ID="zawana-project";
+ await deployRelease(sha,f.root,f);
+ assert.equal(f.active(),sha);
+ const diagnostic=f.calls.findIndex(c=>c.args.includes("scripts/auth-diagnostics.ts"));
+ const backup=f.calls.findIndex(c=>c.command==="pg_dump");
+ assert.ok(diagnostic>=0&&diagnostic<backup);
+});
+test("failed Firebase preflight prevents backups, migrations and process activation",async t=>{
+ const f=fixture(t,"firebase");f.env.FIREBASE_WEB_API_KEY="AIza"+"a".repeat(35);f.env.FIREBASE_PROJECT_ID="zawana-project";
+ await assert.rejects(deployRelease(sha,f.root,f));assert.equal(f.active(),oldSha);
+ assert.equal(f.calls.some(c=>c.command==="pg_dump"||c.args.includes("prisma:migrate:postgres")||c.command==="pm2"&&c.args[0]==="delete"),false);
 });
