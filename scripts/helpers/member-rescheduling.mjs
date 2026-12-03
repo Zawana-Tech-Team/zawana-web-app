@@ -5,7 +5,10 @@ export async function chooseRentalReplacement(page,{date,courtName,time}){
   if(await page.getByRole('button',{name:label,exact:true}).count())break;
   await page.getByRole('button',{name:'Next month',exact:true}).click();
  }
- await page.getByRole('button',{name:label,exact:true}).click();
+ const day=page.getByRole('button',{name:label,exact:true});
+ // Choose the date idempotently: re-entering this helper must not toggle it off.
+ if(await day.getAttribute('aria-pressed')!=='true')await page.getByRole('button',{name:label,exact:true,pressed:false}).click();
+ await page.getByRole('button',{name:label,exact:true,pressed:true}).waitFor();
  await page.getByRole('button',{name:'Choose courts',exact:true}).click();
  await page.getByRole('button',{name:new RegExp(`^${courtName} `),expanded:false}).click();
  await page.getByRole('button',{name:`${courtName}, ${time}, Available`,exact:true}).click();

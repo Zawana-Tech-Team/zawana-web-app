@@ -129,6 +129,7 @@ enum TransactionBusiness {
 
 model User {
   browserPushSubscriptions BrowserPushSubscription[]
+  nativePushDevices NativePushDevice[]
   processedBookingRefunds BookingRefund[] @relation("RefundEmployee")
   customerBookingRefunds BookingRefund[] @relation("RefundCustomer")
   categoryQrRedemptions BadmintonQrRedemption[]
@@ -576,6 +577,7 @@ model Student {
 
 model Notification {
   browserPushDeliveries BrowserPushDelivery[]
+  nativePushDeliveries NativePushDelivery[]
   dedupeKey String? @unique
   recipientReads NotificationRead[]
   id        String   @id @default(cuid())
@@ -825,6 +827,7 @@ model AuthSession {
   authenticatedAt DateTime @default(now())
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
   refreshTokens AuthRefreshToken[]
+  nativePushDevices NativePushDevice[]
   @@index([userId])
 }
 
@@ -1301,5 +1304,45 @@ model BrowserPushDelivery {
   createdAt DateTime @default(now())
   deliveredAt DateTime?
   @@unique([subscriptionId, notificationId])
+  @@index([status, availableAt])
+}
+
+model NativePushDevice {
+  id String @id
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId String
+  session AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  secretHash String
+  binding String
+  token String @unique
+  platform String
+  projectId String
+  language String @default("en")
+  sound Boolean @default(false)
+  enabled Boolean @default(true)
+  enabledAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deliveries NativePushDelivery[]
+  @@index([userId, enabled])
+}
+model NativePushDelivery {
+  id String @id @default(cuid())
+  deviceId String
+  device NativePushDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  notificationId String
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  userId String
+  sessionId String
+  status String @default("PENDING")
+  attempts Int @default(0)
+  availableAt DateTime @default(now())
+  leaseUntil DateTime?
+  ticketId String?
+  tokenHash String
+  createdAt DateTime @default(now())
+  deliveredAt DateTime?
+  @@unique([deviceId, notificationId])
   @@index([status, availableAt])
 }

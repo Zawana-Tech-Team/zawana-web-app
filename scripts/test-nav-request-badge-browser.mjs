@@ -1,3 +1,4 @@
+import { createNoticeContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
@@ -35,7 +36,7 @@ try {
   await Promise.all([ready(`${api}/health`), ready(ui)]);
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
+  const context = await createNoticeContext(browser, { viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
   await context.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: frontOffice ? data.foToken : data.token, origin: ui });
   const page = await context.newPage(); page.setDefaultTimeout(15000); page.on('pageerror', e => errors.push(e.message));
 
@@ -45,7 +46,7 @@ try {
    const headers={Authorization:`Bearer ${data.token}`,'Content-Type':'application/json'};const response=await fetch(`${api}/rescheduling/requests/batch`,{method:'POST',headers,body:JSON.stringify({bookingIds:ids,reason:'MAINTENANCE',requestKey:crypto.randomUUID()})});assert.equal(response.status,201,await response.text());
    const contexts=[],pages=[];
    for(const [role,token,path,href] of [['member',data.memberToken,'/bookings','/bookings'],['admin',data.token,'/admin/court-rentals','/admin/court-rentals'],['badminton_fo',data.foToken,'/badminton-fo/courts','/badminton-fo/courts']]){
-    const account=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'});contexts.push(account);await account.addInitScript(token=>{localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');},token);const p=await account.newPage();p.setDefaultTimeout(20000);p.on('pageerror',e=>errors.push(e.message));await p.goto(ui+path);const prompt=p.getByRole('button',{name:'Not now',exact:true});if(await prompt.count())await prompt.click();
+    const account=await createNoticeContext(browser, {viewport:{width:1440,height:1000},reducedMotion:'reduce'});contexts.push(account);await account.addInitScript(token=>{localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');},token);const p=await account.newPage();p.setDefaultTimeout(20000);p.on('pageerror',e=>errors.push(e.message));await p.goto(ui+path);const prompt=p.getByRole('button',{name:'Not now',exact:true});if(await prompt.count())await prompt.click();
     const nav=p.locator(`a[href="${href}"]:visible`).filter({has:p.locator('.pending-action-counter')}).first();await nav.locator('.pending-action-counter').getByText('+4',{exact:true}).waitFor();if(role==='member')assert.match(await nav.innerText(),/Bookings & requests/);await p.screenshot({path:join(artifacts,`request-nav-${role}.png`)});pages.push({p,href,role});
    }
    const request=await db.bookingRescheduleRequest.findFirstOrThrow({where:{bookingId:ids[0]}});const handled=await fetch(`${api}/rescheduling/requests/${request.id}/respond`,{method:'POST',headers:{...headers,Authorization:`Bearer ${data.memberToken}`},body:JSON.stringify({action:'ADMIN_HANDLING'})});assert.equal(handled.status,200);

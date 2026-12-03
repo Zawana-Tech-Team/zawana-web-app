@@ -26,7 +26,6 @@
     "@react-three/fiber": "^9.8.1",
     "@tailwindcss/vite": "latest",
     "@vitejs/plugin-react": "latest",
-    "date-fns": "latest",
     "firebase": "12.19.0",
     "framer-motion": "latest",
     "lucide-react": "latest",
@@ -35,7 +34,6 @@
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-router-dom": "7.18.7",
-    "recharts": "latest",
     "tailwindcss": "latest",
     "three": "^0.186.1",
     "vite": "^8.3.8"

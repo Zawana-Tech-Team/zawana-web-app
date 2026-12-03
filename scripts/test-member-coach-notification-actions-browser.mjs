@@ -1,3 +1,4 @@
+import { createNoticeContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
@@ -35,7 +36,7 @@ try {
   await Promise.all([ready(`${api}/health`), ready(ui)]);
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
+  const context = await createNoticeContext(browser, { viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
   await context.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: frontOffice ? data.foToken : data.token, origin: ui });
   const page = await context.newPage(); page.setDefaultTimeout(15000); page.on('pageerror', e => errors.push(e.message));
 
@@ -43,7 +44,7 @@ try {
   try{
    const send=async(path,token,body)=>{const response=await fetch(`${api}${path}`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await response.json();assert.ok(response.ok,JSON.stringify(result));return result;};
    const until=async(predicate)=>{for(let attempt=0;attempt<120;attempt++){if(await predicate())return;await new Promise(resolve=>setTimeout(resolve,100));}throw new Error('Notification action did not settle');};
-   const open=async(token,path)=>{const account=await browser.newContext({viewport:{width:390,height:900},reducedMotion:'reduce'});await account.addInitScript(token=>{localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');},token);const p=await account.newPage();p.setDefaultTimeout(15000);p.on('pageerror',error=>errors.push(error.message));await p.goto(ui+path);await p.getByRole('region',{name:'Notification inbox',exact:true}).waitFor();const prompt=p.getByRole('button',{name:'Not now',exact:true});if(await prompt.count())await prompt.click();return p;};
+   const open=async(token,path)=>{const account=await createNoticeContext(browser, {viewport:{width:390,height:900},reducedMotion:'reduce'});await account.addInitScript(token=>{localStorage.setItem('zawana_access_token',token);localStorage.setItem('zawana_language','en');},token);const p=await account.newPage();p.setDefaultTimeout(15000);p.on('pageerror',error=>errors.push(error.message));await p.goto(ui+path);await p.getByRole('region',{name:'Notification inbox',exact:true}).waitFor();const prompt=p.getByRole('button',{name:'Not now',exact:true});if(await prompt.count())await prompt.click();return p;};
    const create=async(time,courtIndex=3)=>send('/member/private-courses',data.memberToken,{courseId:data.courseId,courtId:data.courts[courtIndex].id,coachId:data.coachId,date:data.date,time}).then(result=>result.booking);
    const booking=await create('7:00 AM — 8:00 AM');
    assert.ok(booking.id);const initialReceipts=await db.transaction.findMany({orderBy:{id:'asc'}});

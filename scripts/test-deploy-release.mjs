@@ -112,6 +112,7 @@ function fixture(t, failure = "", legacy = false) {
       ).apps[0];
       assert.equal(app.restart_delay, 2000);
       active = app.env.RELEASE_SHA || null;
+      assert.equal(app.interpreter, active === sha ? process.execPath : previous.exec_interpreter, "Activation uses the tested Node runtime; rollback preserves the previous one");
       currentProcess = {
         ...previous,
         pm_exec_path:

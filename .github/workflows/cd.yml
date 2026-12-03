@@ -1,47 +1,48 @@
 name: Continuous Deployment (CD)
 
 on:
-  push:
-    branches:
-      - main
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zawana-production
+  cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Deploy to Zeus Cloud Server
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
+    name: Deploy CI-verified revision to Zeus
     runs-on: ubuntu-latest
-
     steps:
-      - name: Execute Deployment Commands via SSH
-        uses: appleboy/ssh-action@v1.0.3
+      - name: Activate verified release with backup and health checks
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           port: ${{ secrets.SERVER_PORT || '22' }}
+          envs: RELEASE_SHA
+          command_timeout: 30m
           script: |
-            set -e
-
+            set -eu
             export CI=true
             export NPM_CONFIG_PREFIX="$HOME/.local"
             export PATH="$HOME/.local/bin:$PATH:/usr/bin:/usr/local/bin"
-
             npm install -g pnpm@10.30.3
-            pnpm --version
-
             cd /var/www/zawana-app
             git fetch origin main
-            git reset --hard origin/main
-
-            pnpm install
-
-            cd /var/www/zawana-app/backend
-            pnpm run prisma:generate:postgres
-            pnpm run prisma:migrate:postgres
-            pnpm run build
-
-            cd /var/www/zawana-app
-            pnpm run build
-
-            pm2 restart zawana-backend --update-env
-
-            echo "Deployment successfully completed!"
+            if [ "$(git rev-parse origin/main)" != "$RELEASE_SHA" ]; then
+              echo "Skipping superseded revision; the latest main must pass CI first."
+              exit 0
+            fi
+            mkdir -p .deploy-runner
+            git show "$RELEASE_SHA:scripts/deploy-release.mjs" > ".deploy-runner/$RELEASE_SHA.mjs"
+            npx --yes --package=node@22.23.5 -- node --version
+            flock -w 1800 .deploy.lock npx --yes --package=node@22.23.5 -- node ".deploy-runner/$RELEASE_SHA.mjs" "$RELEASE_SHA" /var/www/zawana-app

@@ -1,3 +1,4 @@
+import { createNoticeContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
@@ -43,7 +44,7 @@ try {
   // Full Chromium's new headless mode is required for native notification tests;
   // Playwright's default headless shell does not provide the same browser services.
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : { channel: 'chromium' }) });
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
+  const context = await createNoticeContext(browser, { viewport: { width: 1600, height: 1100 }, reducedMotion: 'reduce' });
   await context.addInitScript(({ token, origin }) => { if (location.origin === origin) { localStorage.setItem('zawana_access_token', token); localStorage.setItem('zawana_language', 'en'); } }, { token: ({admin:data.token,badminton_fo:data.foToken,member:data.memberToken,coach:data.coachToken})[pushRole], origin: ui });
   const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
 
