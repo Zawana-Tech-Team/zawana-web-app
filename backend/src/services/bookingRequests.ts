@@ -55,7 +55,18 @@ async function createStaffRequestInTransaction(tx: Tx, actor: Actor, bookingId: 
 }
 export async function createStaffRequest(db:PrismaClient,actor:Actor,bookingId:string,reason='',notes=''){
  requireRequestStaff(actor);
- return db.$transaction(async tx => (await createStaffRequestInTransaction(tx,actor,bookingId,reason,notes)).request);
+ // The active booking key and notification keys make a rolled-back conflict safe to retry.
+ for(let attempt=0;;attempt++){
+  try{return await db.$transaction(async tx => (await createStaffRequestInTransaction(tx,actor,bookingId,reason,notes)).request,{maxWait:10000,timeout:15000});}
+  catch(error){
+   const failure=error&&typeof error==='object'?error as {code?:string;message?:string;meta?:{message?:unknown;error?:unknown}}:{};
+   const timedOut=failure.code==='P2028'&&/start.*transaction|expired.*transaction|transaction.*(?:expired|timeout|timed out)/i.test(String(failure.meta?.error||failure.message||''));
+   const transient=['P2034','P1008'].includes(failure.code||'')||timedOut||(failure.code==='P2010'&&/locked|busy|deadlock|serialization/i.test(String(failure.meta?.message||'')));
+   if(!transient)throw error;
+   if(attempt>=2)throw fail(409,'Another booking request is being processed. Refresh and try again. No booking or payment was changed.');
+   await new Promise(resolve=>setTimeout(resolve,50*(attempt+1)));
+  }
+ }
 }
 
 /** Batch delivery reuses the per-booking lifecycle and commits every notification together. */
