@@ -1,7 +1,7 @@
 import { homeByRole } from './services/roleHome';
 import { PackageReauthentication } from './components/PackageReauthentication';
 import { PageSkeleton } from './components/UI';
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 // @ts-expect-error ScrollToTop is a JSX module without a TypeScript declaration.
 import ScrollToTop from './components/ScrollToTop';
@@ -94,6 +94,30 @@ const MemberTraining = lazy(() => import('./pages/MemberTraining'));
 
 function RouteLoading() { return <PageSkeleton />; }
 
+function WebsiteTestingNotice() {
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog ref={dialog} className="website-testing-notice" aria-labelledby="website-testing-title" aria-describedby="website-testing-description">
+      <h2 id="website-testing-title">Notice: Website Under Testing</h2>
+      <div id="website-testing-description">
+        <p>Our website is currently in the testing phase and has not officially launched yet.</p>
+        <p>Please note that bookings and other online activities are not available at this stage. Any submissions made through the website will not be processed.</p>
+        <p>Thank you for your patience and understanding.</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" autoFocus>I understand</button>
+      </form>
+    </dialog>
+  );
+}
+
 
 
 function Guard({ role, children }: { role: UserRole; children: ReactNode }) {
@@ -143,7 +167,7 @@ function RemovedCourseFinance({role}:{role:'admin'|'badminton_fo'|'coach'}){
 }
 
 export default function App() {
-  return <Suspense fallback={<RouteLoading />}>
+  return <><WebsiteTestingNotice /><Suspense fallback={<RouteLoading />}>
     <ScrollToTop />
     <><PackageReauthentication /><Routes>
       <Route path="/admin/course-finance" element={<Guard role="admin"><RemovedCourseFinance role="admin" /></Guard>} />
@@ -565,5 +589,5 @@ export default function App() {
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes></>
-  </Suspense>;
+  </Suspense></>;
 }
