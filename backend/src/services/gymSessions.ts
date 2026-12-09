@@ -1,3 +1,4 @@
+import { readCoachAvailability, coachUnavailable } from './coachAvailability.js';
 import type { PrismaClient, PrivateTrainingStatus } from "@prisma/client";
 import { z } from "zod";
 import { audit, businessNow, dateInput, gymError, gymTransaction, isTraining, lockEnrollment, lockMembers, personSelect, today, type GymTx } from "./gymPolicy.js";
@@ -34,11 +35,14 @@ export async function readGymSchedule(tx: GymTx, coachId: string, memberIds: str
       date, status: { in: occupyingStatuses }, OR: [{ coachId }, { userId: { in: memberIds }, kind: "pt" }],
     }, select: { time: true } }),
   ]);
-  return { coach, existing, bookings };
+  const availability = await readCoachAvailability(tx, coachId, date, [], excludeId);
+  return { coach, existing, bookings, availability };
 }
 export function assertGymSchedule(calendar: Awaited<ReturnType<typeof readGymSchedule>>, start: number, end: number) {
   if (start < 360 || end > 1260 || start >= end) throw gymError("Gym sessions run between 06:00 and 21:00.", 400);
   if (!calendar.coach) throw gymError("Select an active Gym coach.");
+  const reason = coachUnavailable(calendar.availability, start, end);
+  if (reason) throw gymError(reason);
   if (calendar.existing.some(s => start < toMinute(s.endTime) && toMinute(s.startTime) < end))
     throw gymError("The coach or a participant already has a session at this time.");
   if (calendar.bookings.some(b => { const r = range(b.time); return r && start < r.end && r.start < end; }))

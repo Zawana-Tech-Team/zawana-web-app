@@ -5,9 +5,9 @@ import {
   ClosingSection,
   PublicFooter
 } from '../components/home/LandingSections';
-import { CinematicHero } from '../components/cinematic/CinematicHero';
+import { PhotographyHero } from '../components/home/PhotographyHero';
+import '../components/home/photography.css';
 import { ServiceDestinations } from '../components/cinematic/ServiceDestinations';
-import { ArenaStory } from '../components/cinematic/ArenaStory';
 import { MembershipExperience } from '../components/home/MembershipExperience';
 import { CommunitySection } from '../components/home/CommunitySection';
 import '../components/home/landing.css';
@@ -30,15 +30,14 @@ export function Home() {
     return () => window.cancelAnimationFrame(frame);
   }, []);
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="zawana-public campaign-home">
+    <MotionConfig reducedMotion="always">
+      <div className="zawana-public campaign-home photography-home">
         <a className="public-skip" href="#public-main">
           Skip to content
         </a>
         <PublicNavigation />
         <main id="public-main" tabIndex={-1}>
-          <CinematicHero />
-          <ArenaStory />
+          <PhotographyHero />
           <ServiceDestinations />
           <MembershipExperience />
           <CommunitySection />

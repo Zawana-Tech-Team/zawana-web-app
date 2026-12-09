@@ -1,3 +1,4 @@
+import { assertCoachAvailable } from './coachAvailability.js';
 import { rentalDestinationPrice } from './rentalPricing.js';
 import { paidRentalAmount } from './rentalPaymentBalance.js';
 import { createHash } from 'node:crypto';
@@ -24,6 +25,7 @@ export function validateDestination(target: { date: string; time: string }, minu
 }
 export async function assertDestination(tx: Tx, target: { date: string; time: string; courtId: string }, ignore: string[] = [], coachId?: string) {
   if(coachId && !await tx.coach.findFirst({where:{id:coachId,status:'active',department:'Badminton',user:{is:{role:'coach',active:true}}}})) throw fail(409,'The assigned coach is unavailable. The original booking is unchanged.');
+  if (coachId) { const span = range(target.time); if (!span) throw fail(400, 'Invalid session time.'); await assertCoachAvailable(tx, coachId, target.date, span.start, span.end, ignore); }
   const [court, override, blocks, bookings] = await Promise.all([
     tx.court.findUnique({ where: { id: target.courtId } }), tx.courtDateOverride.findUnique({ where: { date: target.date } }),
     tx.courtBlock.findMany({ where: { courtId: target.courtId, active: true } }),

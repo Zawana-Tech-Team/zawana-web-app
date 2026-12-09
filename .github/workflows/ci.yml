@@ -149,11 +149,22 @@ jobs:
       - run: pnpm run test:pwa:unit
       - run: pnpm run build
       - run: pnpm run test:pwa
+      - name: Coach availability browser journey
+        run: pnpm run test:coach-availability:browser
+        env:
+          PRIVATE_QA_ARTIFACT_DIR: artifacts/coach-availability
+      - name: Photography homepage and responsive behavior
+        run: pnpm run test:cinematic:browser
+        env:
+          RESPONSIVE_QA_ARTIFACT_DIR: artifacts/photography
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: pwa-production
-          path: artifacts/pwa
+          path: |
+            artifacts/pwa
+            artifacts/coach-availability
+            artifacts/photography
 
   postgres-courts:
     runs-on: ubuntu-latest

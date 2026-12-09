@@ -248,6 +248,23 @@ test("badminton private courses: independent availability, concurrency, acceptan
     assert.equal(selected.userId, undefined);
     assert.equal(result.value.bookings, undefined);
   });
+  await t.test("coach availability HTTP authorization, blocking, revision sync and removal", async () => {
+    const path = '/coach/availability/blocks';
+    const body = { slots: [{ date: keyDate, startMinute: 510, endMinute: 555 }], kind: 'BLOCKED', reason: 'Rest' };
+    assert.equal((await request(path, 'POST', body)).status, 403);
+    const initialRevision = (await request('/coach/availability/revision')).value.revision;
+    const created = await request(path, 'POST', body, coachSession.accessToken);
+    assert.equal(created.status, 201, JSON.stringify(created.value));
+    const block = created.value[0];
+    assert.equal((await request(availabilityPath())).value.slots.find((s: any) => s.startMinute === 480).available, false);
+    assert.equal((await request('/member/private-courses', 'POST', input)).status, 409);
+    const calendar = await request(`/coach/calendar?start=${keyDate}&end=${keyDate}`, 'GET', undefined, coachSession.accessToken);
+    assert.equal(calendar.value.blocks[0].id, block.id);
+    assert.equal((await request('/coach/availability/revision')).value.revision, initialRevision + 1);
+    assert.equal((await request(`${path}/${block.id}`, 'PATCH', {...body, revision: 99}, coachSession.accessToken)).status, 409);
+    assert.equal((await request(`${path}/${block.id}`, 'DELETE', {revision: block.revision}, coachSession.accessToken)).status, 204);
+    assert.equal((await request(availabilityPath())).value.slots.find((s: any) => s.startMinute === 480).available, true);
+  });
   await t.test(
     "coach conflict and court conflict are independent",
     async () => {

@@ -46,7 +46,7 @@ export function Button({ children, variant = 'primary', className = '', loading 
 
   return (
     <button
-      className={`zawana-button zawana-button--${variant} inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zawana-gold focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 ${variantClass} ${className}`}
+      className={`zawana-button zawana-button--${variant} inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 py-2.5 text-sm font-bold transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zawana-gold focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 ${variantClass} ${className}`}
       {...props}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
@@ -60,7 +60,7 @@ export function Button({ children, variant = 'primary', className = '', loading 
 export function Card({ children, className = '' }: { children?: ReactNode; className?: string }) {
   return (
     <div
-      className={`zawana-card rounded-2xl border border-zawana-border bg-white shadow-[0_1px_2px_rgba(23,25,28,.035)] ${className}`}
+      className={`zawana-card rounded-[var(--radius-card)] border border-zawana-border bg-white shadow-[var(--shadow-card)] ${className}`}
     >
       {children}
     </div>

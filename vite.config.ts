@@ -40,30 +40,4 @@ export default defineConfig({
     },
     devOptions: { enabled: false },
   })],
-  build: {
-    rolldownOptions: {
-      output: {
-        codeSplitting: {
-          // Keep React/shared UI out of the lazy WebGL chunks and their dependency graph.
-          includeDependenciesRecursively: false,
-          groups: [
-            {
-              name: 'three-core',
-              test: /node_modules[\\/]three[\\/]/,
-              priority: 20,
-              minSize: 40_000,
-              maxSize: 260_000,
-            },
-            {
-              name: 'react-three',
-              test: /node_modules[\\/]@react-three[\\/](?:fiber|drei)[\\/]/,
-              priority: 15,
-              minSize: 40_000,
-              maxSize: 260_000,
-            },
-          ],
-        },
-      },
-    },
-  },
 });

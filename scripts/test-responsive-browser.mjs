@@ -2,7 +2,7 @@ import { createRegressionContext } from './browser-context.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer } from 'node:net';
@@ -10,7 +10,8 @@ import { createServer } from 'node:net';
 const require = createRequire(new URL('../tooling/gym/package.json', import.meta.url));
 const { chromium } = require('playwright');
 const root = resolve(new URL('..', import.meta.url).pathname);
-const artifacts = mkdtempSync(join(tmpdir(), 'zawana-responsive-qa-'));
+const artifacts = process.env.RESPONSIVE_QA_ARTIFACT_DIR || mkdtempSync(join(tmpdir(), 'zawana-responsive-qa-'));
+mkdirSync(artifacts,{recursive:true});
 const socket = createServer();
 await new Promise(resolve => socket.listen(0, '127.0.0.1', resolve));
 const port = socket.address().port;
@@ -19,14 +20,9 @@ const url = process.env.RESPONSIVE_QA_URL || `http://127.0.0.1:${port}`;
 const errors = [], results = [];
 let browser, child;
 const noOverflow = async page => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'No horizontal page overflow');
-const ready = page => page.waitForFunction(() => document.querySelector('.journey-pin[data-renderer="webgl"]'));
-const chapterTo = async (page, value) => {
-  await page.evaluate(value => {
-    const track = document.querySelector('.cinematic-journey');
-    scrollTo({ top: track.getBoundingClientRect().top + scrollY + (track.offsetHeight - innerHeight) * value, behavior: 'instant' });
-  }, value);
-  await page.waitForFunction(value => Math.abs(Number(document.querySelector('.journey-pin').dataset.progress || 0) - value) < .002, value);
-  await page.waitForTimeout(650);
+const ready = async page => {
+  await page.locator('.photography-hero-image img').waitFor();
+  await page.locator('.photography-hero-image img').evaluate(image=>image.decode());
 };
 try {
   if (!process.env.RESPONSIVE_QA_URL) child = spawn(join(root, 'node_modules/.bin/vite'), ['preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' });
@@ -51,31 +47,14 @@ try {
   for (const [width, height] of viewports) {
     const page = await createPage(width, height);
     await page.goto(url); await ready(page); await page.evaluate(() => document.fonts.ready);
-    const cinematic = Boolean(await page.locator('.journey-pin').count());
-    if (width === 1366 && height === 650) assert.ok(cinematic, 'A wide laptop window must not switch to still images solely because it is below 700px tall');
-    const measurements = [];
-    if (cinematic) {
-      for (const progress of [0,.23,.43,.68,.9]) {
-        await chapterTo(page, progress);
-        const metrics = await page.evaluate(() => {
-          const content = document.querySelector('.journey-chapter[aria-hidden="false"] .journey-chapter__inner');
-          const box = content.getBoundingClientRect(), header = document.querySelector('.public-header').getBoundingClientRect(), controls = document.querySelector('.journey-controls').getBoundingClientRect();
-          return { chapter: document.querySelector('.journey-pin').dataset.chapter, top: box.top, bottom: box.bottom, header: header.bottom, controls: controls.top,
-            clipped: [...content.querySelectorAll('.journey-text-mask')].some(mask => mask.firstElementChild.getBoundingClientRect().right > mask.getBoundingClientRect().right + 1),
-            linksFit: [...content.querySelectorAll('a')].every(link => { const rect = link.getBoundingClientRect(); return rect.left >= -1 && rect.right <= innerWidth + 1 && rect.bottom < controls.top; }) };
-        });
-        assert.ok(metrics.top >= metrics.header + 8, `${width}×${height} ${metrics.chapter}: content clears fixed header`);
-        assert.ok(metrics.bottom <= metrics.controls - 8, `${width}×${height} ${metrics.chapter}: content clears chapter controls ${JSON.stringify(metrics)}`);
-        assert.ok(!metrics.clipped && metrics.linksFit, `${width}×${height}: headlines and actions fit`);
-        measurements.push(metrics);
-        if (progress === 0 || progress === .9) await page.screenshot({ path: join(artifacts, `${width}-${height}-${progress === 0 ? 'hero' : 'booking'}.png`) });
-      }
-    } else {
-      assert.ok(height <= 600 || (width >= 480 && height <= 700));
-      assert.equal(await page.locator('.journey-chapter[aria-hidden="false"]').count(), 5);
-      if (width >= 600) await page.locator('.public-header').getByRole('link', { name: /Book a court/i }).waitFor({ state: 'visible' });
-      await page.screenshot({ path: join(artifacts, `${width}-${height}-still.png`) });
-    }
+    assert.equal(await page.locator('canvas, .cinematic-journey').count(), 0, 'Homepage contains no 3D renderer');
+    const hero = page.getByRole('heading', { level: 1 });
+    const bounds = await hero.boundingBox();
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width + 1, 'Hero heading fits');
+    assert.equal(await page.locator('.photography-primary').getAttribute('href'), '/book/court');
+    assert.equal(await page.locator('.photography-hero-image img').getAttribute('loading'), 'eager');
+    assert.equal(await page.locator('.photography-pair img').first().getAttribute('loading'), 'lazy');
+    await page.screenshot({path:join(artifacts,`${width}-${height}-photography.png`)});
     await noOverflow(page);
     await page.locator('#ecosystem').scrollIntoViewIfNeeded();
     await page.getByRole('tab', { name: /ZAWANA CAFE/ }).click();
@@ -85,8 +64,8 @@ try {
         return rect.left >= menu.left - 1 && rect.right <= menu.right + 1;
       });
     }
-    const sectionColors = await page.evaluate(() => ({ arena: getComputedStyle(document.querySelector('.campaign-arena')).backgroundColor, accent: getComputedStyle(document.querySelector('.campaign-arena__heading h2 span')).color }));
-    assert.deepEqual(sectionColors, { arena: 'rgb(22, 20, 66)', accent: 'rgb(196, 175, 73)' });
+    const sectionColors = await page.evaluate(() => ({ hero: getComputedStyle(document.querySelector('.photography-hero')).backgroundColor, accent: getComputedStyle(document.querySelector('.photography-hero h1 em')).color }));
+    assert.deepEqual(sectionColors, { hero: 'rgb(22, 20, 66)', accent: 'rgb(196, 175, 73)' });
     const serviceImage = page.locator('.campaign-service-panel__image img');
     await serviceImage.scrollIntoViewIfNeeded();
     await serviceImage.evaluate(image => image.decode());
@@ -101,8 +80,8 @@ try {
       assert.ok(close.y >= 0 && close.y + close.height <= height, 'Menu close remains visible while scrolling');
       await page.keyboard.press('Escape'); await menu.waitFor({ state: 'hidden' });
     }
-    results.push({ width, height, cinematic, measurements });
-    console.log(`PASS ${width}×${height}: chapter fit, controls, services, menu, footer and brand blue/yellow theme`);
+    results.push({ width, height, photography: true });
+    console.log(`PASS ${width}×${height}: photography, controls, services, menu, footer and brand blue/yellow theme`);
     await page.context().close();
   }
   const lowPower = await createPage(1366, 650);
@@ -111,13 +90,13 @@ try {
     Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 });
   });
   await lowPower.goto(url);
-  await lowPower.locator('.journey-pin[data-renderer="webgl"]').waitFor();
-  assert.equal(await lowPower.locator('.journey-still').count(), 0);
+  await ready(lowPower);
+  assert.equal(await lowPower.locator('canvas').count(), 0);
   const reduced = await createPage(1366, 650);
   await reduced.emulateMedia({ reducedMotion: 'reduce' });
   await reduced.goto(url);
-  await reduced.locator('.journey-pin[data-renderer="webgl"]').waitFor();
-  console.log('PASS Low-power desktop keeps 3D; reduced-motion preference retains cinematic mode');
+  await ready(reduced);
+  console.log('PASS Low-power and reduced-motion layouts use real photography without WebGL');
   await lowPower.context().close(); await reduced.context().close();
   const rotation = await createPage(390, 844);
   await rotation.goto(url); await ready(rotation);
@@ -129,9 +108,9 @@ try {
     if (viewport.width < 768) assert.ok(await rotation.getByRole('tab', { name: /ZAWANA CAFE/ }).evaluate(button => { const box = button.getBoundingClientRect(), menu = button.parentElement.getBoundingClientRect(); return box.left >= menu.left - 1 && box.right <= menu.right + 1; }));
   }
   await rotation.setViewportSize({ width: 844, height: 390 });
-  await rotation.locator('.journey-pin[data-renderer="webgl"]').waitFor();
+  await ready(rotation);
   await rotation.setViewportSize({ width: 390, height: 844 }); await ready(rotation);
-  await rotation.locator('canvas').waitFor();
+  assert.equal(await rotation.locator('canvas').count(), 0);
   console.log('PASS Orientation changes and selected service preservation');
   assert.deepEqual(errors, []);
   writeFileSync(join(artifacts, 'report.json'), JSON.stringify({ results, errors, limits: 'Desktop Chrome viewport emulation; public API content uses browser-only fixtures.' }, null, 2));

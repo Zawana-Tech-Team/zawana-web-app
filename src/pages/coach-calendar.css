@@ -1,15 +1,561 @@
-.coach-calendar{max-width:1200px}.coach-calendar-card{border-radius:16px;box-shadow:none}.coach-calendar-loading{padding:12px 18px;font-size:12px;color:var(--color-zawana-blue-subtle);border-bottom:1px solid var(--color-zawana-blue-border)}.coach-calendar-period{font-size:15px;line-height:1.6;min-width:0}.coach-calendar-event-member{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:underline;text-underline-offset:3px;min-height:20px}.coach-calendar .operational-action-indicator{font-size:10px;padding:2px 5px;min-height:20px}.coach-calendar-event-member:focus-visible{outline:2px solid #ac933d;outline-offset:1px}
-@media(max-width:600px){.coach-calendar-period{flex-basis:100%;margin-left:0}.coach-calendar-card>div:first-of-type{flex-wrap:wrap}.coach-calendar .premium-segments{width:100%}.coach-calendar-card h2{font-size:15px}}
-
-.coach-calendar-date{min-width:0;max-width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--color-zawana-blue-border);border-radius:9px;background:white;font-size:12px}.coach-calendar-card>div.flex>div:first-child{flex-wrap:wrap}.coach-calendar-date:focus-visible{outline:2px solid #ac933d;outline-offset:3px}
-
-.coach-calendar-event-action{position:absolute;right:4px;top:4px}.coach-calendar-event-action .operational-action-indicator{margin:0}.coach-calendar-event-member{padding-right:12px}
-
-.coach-calendar :is(.border-b,.border-r,.border-l,.border-t){border-color:var(--color-zawana-blue-border)}.coach-calendar-timeline{max-height:68dvh;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}.coach-calendar-timeline:focus-visible{outline:2px solid #ac933d;outline-offset:-3px}
-
-.coach-calendar-toolbar{background:#fff;gap:20px;padding:22px!important}.coach-calendar-toolbar>div:first-child{gap:8px;min-width:0}.coach-calendar-period{letter-spacing:-.025em;font-size:17px!important;font-weight:600;flex:1;min-width:160px}.coach-calendar-summary{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 22px;background:var(--color-zawana-blue-soft);border-bottom:1px solid var(--color-zawana-blue-border);font-size:12px}.coach-calendar-summary strong{font-weight:550;color:var(--color-zawana-blue)}.coach-calendar-summary>span{display:flex;align-items:center;gap:6px;color:var(--color-zawana-blue-subtle)}.coach-calendar-empty{padding:22px;color:var(--color-zawana-blue-subtle);font-size:13px;line-height:1.7}.coach-calendar-day-heading{background:#fff;min-height:68px;transition:background .15s}.coach-calendar-day-heading:hover{background:var(--color-zawana-blue-tint)}.coach-calendar-day-heading b{display:block;margin-top:4px;font-size:18px;font-weight:550}.coach-calendar-event{border-radius:10px!important;border-left-width:3px;box-shadow:0 2px 5px #16144208}.coach-calendar-event>b{font-weight:550}.coach-calendar-event-member{text-decoration:none;min-height:24px;font-size:12px}.coach-calendar-event-member:hover{text-decoration:underline}.coach-calendar-month-day{min-height:112px;padding:6px}.coach-calendar-month-day>button{min-height:44px;border-radius:8px}.coach-calendar-month-day>button:hover{background:var(--color-zawana-blue-tint)}.coach-calendar-card>.flex.flex-wrap{gap:10px 20px;font-weight:400;font-size:11px;padding:14px 22px}
-@media(max-width:700px){.coach-calendar-toolbar{padding:16px!important}.coach-calendar-toolbar>div:first-child{display:flex;flex-wrap:wrap;width:100%}.coach-calendar-period{order:-1;flex-basis:100%;margin:0 0 4px}.coach-calendar-date{flex:1;min-width:125px}.coach-calendar-summary{padding:12px 16px}.coach-calendar-month-day{min-height:84px;padding:2px}.coach-calendar-month-day>button>span:not(:first-child){font-size:9px}.coach-calendar-card>.flex.flex-wrap{padding:12px 16px}.coach-calendar-timeline{max-height:65dvh}}
-.coach-calendar-day-heading[data-today=true]{background:var(--color-zawana-blue-soft);color:var(--color-zawana-blue-muted);box-shadow:inset 0 -2px var(--color-zawana-blue-subtle)}
-.coach-calendar-session-link{display:block;min-height:100%;color:inherit;text-decoration:none;padding-right:12px}.coach-calendar-session-link:focus-visible{outline:2px solid #ac933d;outline-offset:-1px}.coach-calendar-session-link:hover .coach-calendar-event-member{text-decoration:underline}
-.coach-calendar-timeline>div>div:first-child{position:sticky;top:0;z-index:2;background:white}
-@media(max-width:700px){.coach-calendar .coach-calendar-date{flex:1 0 100%;width:100%;min-width:0}.coach-calendar-event-member{min-height:20px}}
+.coach-calendar {
+  display: grid;
+  gap: 24px;
+  color: var(--color-zawana-ink);
+}
+.coach-calendar-heading,
+.coach-calendar-toolbar,
+.coach-calendar-navigation,
+.coach-focus-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.coach-calendar-heading p {
+  color: var(--color-zawana-600);
+  font-size: 14px;
+}
+.coach-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.coach-overview > .zawana-card {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  position: relative;
+}
+.coach-overview svg {
+  color: #827020;
+  position: absolute;
+  right: 18px;
+  top: 22px;
+}
+.coach-overview span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-zawana-600);
+  padding-right: 24px;
+}
+.coach-overview strong {
+  font-size: 21px;
+  line-height: 1.35;
+}
+.coach-overview small,
+.coach-overview a {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.coach-overview .coach-next {
+  background: var(--color-zawana-blue);
+  color: white;
+  border-color: var(--color-zawana-blue);
+}
+.coach-overview .coach-next span {
+  color: var(--color-zawana-yellow);
+}
+.coach-overview .coach-next small {
+  color: #d7d6e6;
+}
+.coach-calendar-controls {
+  padding: 20px 24px;
+  display: grid;
+  gap: 18px;
+}
+.coach-calendar-toolbar {
+  border-bottom: 1px solid var(--color-zawana-border);
+  padding-bottom: 18px;
+}
+.coach-calendar-navigation {
+  gap: 4px;
+}
+.coach-calendar-navigation h2 {
+  font-size: 14px;
+  min-width: 170px;
+  text-align: center;
+}
+.coach-calendar-navigation input {
+  width: 38px;
+  border: 0;
+  color: transparent;
+  background: transparent;
+  min-height: 44px;
+}
+.coach-calendar-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.coach-calendar-filters button,
+.coach-focus-days button {
+  border: 1px solid var(--color-zawana-border);
+  border-radius: 20px;
+  background: #f7f8fa;
+  padding: 9px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  min-height: 40px;
+}
+.coach-calendar-filters button[aria-pressed="true"],
+.coach-focus-days button[aria-pressed="true"] {
+  background: var(--color-zawana-blue);
+  color: var(--color-zawana-yellow);
+  border-color: var(--color-zawana-blue);
+}
+.coach-calendar-legend {
+  display: flex;
+  gap: 10px 18px;
+  flex-wrap: wrap;
+}
+.coach-calendar-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--color-zawana-600);
+}
+.coach-calendar-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--event-bg);
+  border: 1px solid var(--event-border, var(--event-bg));
+}
+[data-tone="available"] {
+  --event-bg: white;
+  --event-border: #8b91a7;
+  --event-color: #161442;
+}
+[data-tone="booked"] {
+  --event-bg: #161442;
+  --event-color: #fff;
+}
+[data-tone="pending"] {
+  --event-bg: #80530b;
+  --event-color: #fff;
+}
+[data-tone="blocked"] {
+  --event-bg: #454b60;
+  --event-color: #fff;
+}
+[data-tone="off-duty"] {
+  --event-bg: #303448;
+  --event-color: #fff;
+}
+[data-tone="completed"] {
+  --event-bg: #17634f;
+  --event-color: #fff;
+}
+[data-tone="cancelled"] {
+  --event-bg: #f4f4f7;
+  --event-color: #63556c;
+  --event-border: #c9c6cf;
+}
+.coach-calendar-error {
+  color: #9f1e28;
+  background: #fff2f3;
+  border: 1px solid #f5c9ce;
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.coach-selection {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  background: #f7f2dc;
+  border-radius: 12px;
+  padding: 12px 18px;
+  font-size: 13px;
+}
+.coach-focus {
+  padding: 24px;
+}
+.coach-focus-heading {
+  border-bottom: 1px solid var(--color-zawana-border);
+  padding-bottom: 22px;
+  margin-bottom: 22px;
+}
+.coach-focus-heading p {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: #806c19;
+  font-weight: 700;
+  margin: 0 0 8px;
+}
+.coach-focus-heading h2 {
+  font-size: 22px;
+  font-weight: 650;
+  margin: 0;
+}
+.coach-focus-days {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.coach-focus-days button {
+  border-radius: 10px;
+}
+.coach-focus-list {
+  display: grid;
+  gap: 12px;
+}
+.coach-focus-event {
+  background: var(--event-bg);
+  color: var(--event-color);
+  border: 1px solid var(--event-border, var(--event-bg));
+  border-left: 5px solid var(--color-zawana-yellow);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  overflow: hidden;
+  padding: 8px 16px;
+}
+.coach-focus-event[data-current="true"] {
+  outline: 2px solid var(--color-zawana-yellow);
+  outline-offset: 3px;
+}
+.coach-focus-event[data-tone="off-duty"] {
+  background: repeating-linear-gradient(
+    135deg,
+    #303448,
+    #303448 14px,
+    #383d52 14px,
+    #383d52 28px
+  );
+}
+.coach-event-link {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  min-width: 0;
+  padding: 12px 0;
+}
+.coach-event-link strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+.coach-event-link span,
+.coach-event-link small {
+  font-size: 11px;
+  line-height: 1.5;
+}
+.coach-event-link small {
+  font-weight: 650;
+  opacity: 0.9;
+}
+.coach-event-time {
+  font-weight: 700;
+}
+.coach-live-label {
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  display: block;
+  white-space: nowrap;
+}
+.coach-calendar-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--color-zawana-600);
+  gap: 10px;
+}
+.coach-calendar-empty h3 {
+  color: var(--color-zawana-blue);
+  font-size: 18px;
+}
+.coach-calendar-empty p {
+  font-size: 13px;
+}
+.coach-week {
+  overflow: hidden;
+}
+.coach-week-scroll {
+  overflow: auto;
+  max-height: 760px;
+  overscroll-behavior: contain;
+}
+.coach-week-inner {
+  min-width: 960px;
+}
+.coach-week-heading,
+.coach-week-grid {
+  display: grid;
+  grid-template-columns: 64px repeat(7, minmax(0, 1fr));
+}
+.coach-week-heading {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #f7f8fa;
+  border-bottom: 1px solid var(--color-zawana-border);
+}
+.coach-week-heading > * {
+  padding: 16px 6px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-zawana-600);
+  border-left: 1px solid var(--color-zawana-border);
+}
+.coach-week-heading b {
+  display: block;
+  font-size: 20px;
+  margin-top: 6px;
+  color: var(--color-zawana-blue);
+}
+.coach-week-heading [data-today="true"] {
+  background: #f7f2dc;
+}
+.coach-day-column {
+  position: relative;
+  border-left: 1px solid var(--color-zawana-border);
+}
+.coach-hour {
+  display: block;
+  height: 96px;
+  border-bottom: 1px solid var(--color-zawana-border);
+  padding: 6px;
+  font-size: 10px;
+  color: var(--color-zawana-600);
+}
+.coach-slot {
+  display: block;
+  height: 96px;
+  width: 100%;
+  border-bottom: 1px solid var(--color-zawana-border);
+  background: white;
+}
+.coach-slot:not(:disabled):hover {
+  background: #fbf7e9;
+}
+.coach-slot:disabled {
+  background: #f4f5f8;
+  cursor: default;
+}
+.coach-slot[aria-pressed="true"] {
+  background: #eee3af;
+  box-shadow: inset 0 0 0 2px #a98f25;
+}
+.coach-slot:focus-visible {
+  outline: 2px solid var(--color-zawana-blue);
+  outline-offset: -3px;
+}
+.coach-timetable-event {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  background: var(--event-bg);
+  color: var(--event-color);
+  border: 1px solid var(--event-border, var(--event-bg));
+  border-left: 3px solid var(--color-zawana-yellow);
+  border-radius: 9px;
+  padding: 6px 8px;
+  overflow: auto;
+  z-index: 2;
+}
+.coach-timetable-event .coach-event-link {
+  padding: 0;
+  gap: 2px;
+}
+.coach-timetable-event .coach-event-link strong {
+  font-size: 11px;
+}
+.coach-timetable-event .coach-event-link span,
+.coach-timetable-event .coach-event-link small {
+  font-size: 10px;
+}
+.coach-now-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px solid #d63447;
+  pointer-events: none;
+  z-index: 3;
+}
+.coach-month {
+  overflow: hidden;
+}
+.coach-month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.coach-month-grid > b {
+  font-size: 11px;
+  text-align: center;
+  padding: 14px;
+}
+.coach-month-cell {
+  border-top: 1px solid var(--color-zawana-border);
+  border-right: 1px solid var(--color-zawana-border);
+  min-height: 130px;
+  padding: 8px;
+  text-align: left;
+  overflow: hidden;
+}
+.coach-month-cell > b {
+  font-size: 13px;
+  display: block;
+  margin-bottom: 8px;
+}
+.coach-month-cell[data-today="true"] {
+  background: #fcf9ef;
+}
+.coach-month-cell span {
+  display: block;
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--event-bg);
+  color: var(--event-color);
+  padding: 4px;
+  border-radius: 4px;
+  margin: 4px 0;
+}
+.coach-month-cell small {
+  font-size: 10px;
+}
+.coach-availability-form {
+  display: grid;
+  gap: 20px;
+}
+.coach-availability-form p {
+  font-size: 13px;
+  color: var(--color-zawana-600);
+  line-height: 1.7;
+}
+.coach-availability-form label {
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.coach-availability-form input:not([type="checkbox"]),
+.coach-availability-form select {
+  min-height: 44px;
+  border: 1px solid var(--color-zawana-border);
+  border-radius: 10px;
+  background: white;
+  padding: 10px 12px;
+  width: 100%;
+}
+.coach-availability-form .coach-check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 36px;
+}
+.coach-check input {
+  accent-color: var(--color-zawana-blue);
+}
+.coach-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+@media (min-width: 1200px) {
+  .coach-focus-event .coach-event-link {
+    display: grid;
+    grid-template-columns: 120px 1fr;
+  }
+  .coach-focus-event .coach-event-link .coach-event-time {
+    grid-row: span 3;
+    align-self: center;
+  }
+  .coach-focus-event .coach-event-link strong {
+    font-size: 16px;
+  }
+}
+@media (max-width: 1100px) {
+  .coach-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .coach-calendar {
+    gap: 16px;
+  }
+  .coach-calendar-controls,
+  .coach-focus {
+    padding: 16px;
+  }
+  .coach-calendar-navigation {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .coach-calendar-navigation h2 {
+    min-width: 0;
+    flex: 1;
+    font-size: 12px;
+  }
+  .coach-calendar-navigation input {
+    width: 26px;
+  }
+  .coach-overview {
+    gap: 10px;
+  }
+  .coach-overview > .zawana-card {
+    padding: 16px;
+  }
+  .coach-overview strong {
+    font-size: 16px;
+  }
+  .coach-overview svg {
+    display: none;
+  }
+  .coach-overview span {
+    padding: 0;
+    font-size: 11px;
+  }
+  .coach-overview small {
+    font-size: 10px;
+  }
+  .coach-focus-heading h2 {
+    font-size: 18px;
+  }
+  .coach-focus-days {
+    gap: 4px;
+  }
+  .coach-focus-days button {
+    padding: 7px;
+    font-size: 10px;
+    min-height: 36px;
+  }
+  .coach-focus-event {
+    padding: 6px 12px;
+    gap: 8px;
+  }
+  .coach-month-cell {
+    padding: 4px;
+    min-height: 95px;
+  }
+  .coach-month-grid > b {
+    padding: 10px 2px;
+  }
+  .coach-form-row {
+    grid-template-columns: 1fr;
+  }
+}
+.coach-calendar { min-width:0; grid-template-columns:minmax(0,1fr); }
+.coach-calendar-controls,.coach-focus { min-width:0; }
+@media(max-width:600px) {
+ .coach-calendar-toolbar>.premium-segments { max-width:100%;width:100%;padding:3px;gap:2px; }
+ .coach-calendar-toolbar>.premium-segments button { min-width:0;flex:1;padding:8px 9px;font-size:11px; }
+ .coach-calendar-toolbar>.premium-segments .premium-segments__label { font-size:11px; }
+}

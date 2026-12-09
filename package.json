@@ -22,11 +22,10 @@
     "test:stabilization": "node scripts/verify-stabilization.mjs",
     "pwa:icons": "node scripts/pwa/generate-icons.mjs",
     "test:pwa": "node scripts/pwa/test-production.mjs",
-    "test:pwa:unit": "node --experimental-strip-types --test scripts/pwa/policy.test.ts"
+    "test:pwa:unit": "node --experimental-strip-types --test scripts/pwa/policy.test.ts",
+    "test:coach-availability:browser": "node scripts/test-coach-availability-browser.mjs"
   },
   "dependencies": {
-    "@react-three/drei": "^10.7.9",
-    "@react-three/fiber": "^9.8.1",
     "@tailwindcss/vite": "latest",
     "@vitejs/plugin-react": "latest",
     "firebase": "12.19.0",
@@ -38,7 +37,6 @@
     "react-dom": "^19.3.0",
     "react-router-dom": "7.18.7",
     "tailwindcss": "latest",
-    "three": "^0.186.1",
     "vite": "^8.3.8",
     "workbox-core": "7.4.1",
     "workbox-precaching": "7.4.1",
@@ -49,7 +47,6 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@types/three": "^0.186.0",
     "sharp": "0.35.6",
     "typescript": "^7.0.2",
     "vite-plugin-pwa": "2.0.0",

@@ -1,3 +1,4 @@
+import { readCoachAvailability, coachUnavailable } from './coachAvailability.js';
 import { blockOccurs } from './blockSchedule.js';
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { isDateKey } from "../utils/dateKeys.js";
@@ -87,6 +88,7 @@ export async function privateCourseAvailability(
       },
     }),
   ]);
+  const coachCalendar = await readCoachAvailability(db, coach.id, input.date);
   const current = businessNow(now);
   const slots = Array.from(
     {
@@ -99,9 +101,8 @@ export async function privateCourseAvailability(
       const startMinute = openingMinute + i * 60,
         endMinute = startMinute + course.duration;
       const time = formatRange(startMinute, endMinute);
-      const coachAvailable = !bookings.some(
-        (b) => b.coachId === coach.id && overlaps(b.time, time),
-      );
+      const coachReason = coachUnavailable(coachCalendar, startMinute, endMinute);
+      const coachAvailable = !coachReason;
       const courtAvailable =
         court.status === "available" &&
         override?.type !== "closed" &&
@@ -124,7 +125,7 @@ export async function privateCourseAvailability(
           : !courtAvailable
             ? "Court unavailable"
             : !coachAvailable
-              ? "Coach unavailable"
+              ? coachReason
               : null,
       };
     },

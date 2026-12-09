@@ -1,3 +1,5 @@
+import { assertCoachAvailable } from './services/coachAvailability.js';
+import { createCoachAvailabilityRouter } from './routes/coachAvailability.js';
 import { privateCourseDeadline } from './services/privateCoursePolicy.js';
 import { createNativePushRouter } from './routes/nativePush.js';
 import { startNativePushWorker } from './services/nativePush.js';
@@ -119,6 +121,7 @@ app.use(
 );
 app.use('/api/admin/dashboard',createAdminDashboardRouter(prisma));
 app.use('/api/badminton/check-in-students',createBadmintonCheckInRosterRouter(prisma));
+app.use("/api/coach/availability", createCoachAvailabilityRouter(prisma, expirePrivateCourseReservations));
 app.use("/api/staff/private-courses", createPrivateCourseFinanceRouter(prisma, expirePrivateCourseReservations));
 app.use('/api/holidays', createHolidayRouter(prisma));
 app.use('/api/rescheduling', createReschedulingRouter(prisma));
@@ -758,25 +761,7 @@ async function ensureCentralUserIdentity() {
     prisma,
     `CREATE INDEX IF NOT EXISTS "_PrivateCourseCoaches_B_idx" ON "_PrivateCourseCoaches"("B")`
   );
-  const scheduleCols = await rawQuery<any[]>(prisma, `PRAGMA table_info("Schedule")`);
-  if (scheduleCols.some(c => String(c.name) === "coachId")) {
-    await rawExec(
-      prisma,
-      `CREATE TABLE "Schedule_new" (
-      "id" TEXT NOT NULL PRIMARY KEY, "person" TEXT NOT NULL, "role" TEXT NOT NULL,
-      "day" TEXT NOT NULL, "start" TEXT NOT NULL, "end" TEXT NOT NULL,
-      "service" TEXT, "active" BOOLEAN NOT NULL DEFAULT true, "doctorId" TEXT,
-      CONSTRAINT "Schedule_doctorId_fkey" FOREIGN KEY ("doctorId") REFERENCES "Doctor"("id") ON DELETE SET NULL ON UPDATE CASCADE
-    )`
-    );
-    await rawExec(
-      prisma,
-      `INSERT INTO "Schedule_new" ("id","person","role","day","start","end","service","active","doctorId")
-      SELECT "id","person","role","day","start","end","service","active","doctorId" FROM "Schedule" WHERE "role"='doctor'`
-    );
-    await rawExec(prisma, `DROP TABLE "Schedule"`);
-    await rawExec(prisma, `ALTER TABLE "Schedule_new" RENAME TO "Schedule"`);
-  }
+  // Coach working hours are retained; schema changes belong to migrations.
   await addColumnIfMissing(
     "BadmintonEnrollment",
     "purchaseId",
@@ -3577,6 +3562,7 @@ app.post(
         throw Object.assign(new Error("The court is blocked during this time."), {
           statusCode: 409
         });
+      await assertCoachAvailable(tx, coach.id, booking.date, wanted[0], wanted[1], [booking.id]);
       const paymentExpiresAt = booking.paymentStatus === 'paid' ? null : privateCourseDeadline(now);
       const changed = await tx.booking.updateMany({
         where: { id, status: "PENDING_COACH_CONFIRMATION" },
@@ -3671,7 +3657,7 @@ app.get(
     if (!coach) return res.json({ coach: null, bookings: [] });
     const start = String(req.query.start || today()),
       end = String(req.query.end || start);
-    if (!isDateKey(start) || !isDateKey(end) || end < start)
+    if (!isDateKey(start) || !isDateKey(end) || end < start || (Date.parse(end) - Date.parse(start)) / 86400000 > 62)
       return res.status(400).json({ message: "Choose a valid calendar date range." });
     await expirePrivateCourseReservations();
     const bookings = await prisma.booking.findMany({
@@ -3680,7 +3666,7 @@ app.get(
         kind: "private_course",
         date: { gte: start, lte: end },
         status: {
-          in: ["PENDING_COACH_CONFIRMATION", "AWAITING_PAYMENT", "CONFIRMED", "COMPLETED"]
+          in: ["PENDING_COACH_CONFIRMATION", "AWAITING_PAYMENT", "CONFIRMED", "COMPLETED", "CANCELLED", "COACH_DECLINED", "EXPIRED"]
         }
       },
       include: {
@@ -3689,9 +3675,14 @@ app.get(
         coach: true
       },
       orderBy: [{ date: "asc" }, { time: "asc" }],
-      take: 300
     });
-    res.json({ coach: { id: coach.id, name: coach.name, imageUrl: coach.imageUrl }, bookings });
+    const [blocks, workingHours, training, pendingCount] = await Promise.all([
+      prisma.coachAvailabilityBlock.findMany({ where: { coachId: coach.id, date: { gte: start, lte: end } }, orderBy: [{ date: 'asc' }, { startMinute: 'asc' }] }),
+      prisma.schedule.findMany({ where: { coachId: coach.id, role: 'coach' } }),
+      prisma.privateTrainingSession.findMany({ where: { coachId: coach.id, date: { gte: start, lte: end } }, include: { member: { select: { id: true, name: true } }, attendance: { select: { userId: true } } }, orderBy: [{ date: 'asc' }, { startTime: 'asc' }] }),
+      prisma.booking.count({ where: { coachId: coach.id, date: { gte: today() }, status: { in: ['PENDING_COACH_CONFIRMATION','AWAITING_PAYMENT'] } } }),
+    ]);
+    res.json({ coach: { id: coach.id, name: coach.name, imageUrl: coach.imageUrl }, bookings, blocks, workingHours, training, pendingCount, timeZone: businessTimeZone });
   })
 );
 app.post(
