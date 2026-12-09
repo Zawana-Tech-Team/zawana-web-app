@@ -1,3 +1,4 @@
+import { PwaInstall } from '../components/pwa/PwaInstall';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
@@ -85,6 +86,8 @@ export function Settings() {
   };
 
   return <Page title="Settings" eyebrow="Account and preferences">
+    <div aria-busy={busy || undefined}>
+    <PwaInstall/>
     <div className="grid max-w-4xl gap-5">
       <Card className="p-6">
         <div className="flex items-start gap-4">
@@ -168,5 +171,5 @@ export function Settings() {
           {notice}
         </p>}
     </div>
-  </Page>;
+  </div></Page>;
 }

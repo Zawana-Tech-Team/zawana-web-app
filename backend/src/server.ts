@@ -102,6 +102,13 @@ const profileUploadPath = fileURLToPath(new URL("../uploads/profiles/", import.m
 
 app.use(cors({ origin: env.clientUrls, credentials: true, exposedHeaders: ["X-Request-Id", "Retry-After"] }));
 app.use(requestContextMiddleware);
+// Applies before authentication, API errors, static customer uploads and all routers.
+app.use(['/api', '/uploads'], (_req, res, next) => {
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  next();
+});
 app.use(
   express.json({
     limit: "8mb",

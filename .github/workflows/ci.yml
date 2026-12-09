@@ -123,6 +123,38 @@ jobs:
       - name: Build Frontend
         run: pnpm run build
 
+  pwa:
+    name: PWA production and offline security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.30.3
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile --prod=false
+      - run: pnpm --dir backend install --frozen-lockfile --prod=false
+      - run: npm ci --prefix tooling/gym
+      - run: pnpm --dir backend run prisma:generate
+        env:
+          DATABASE_URL: file:./dev.db
+      - run: node tooling/gym/node_modules/playwright/cli.js install --with-deps chromium
+      - run: npm audit --audit-level=high
+      - run: node scripts/verify-lint.mjs
+      - run: pnpm run test:pwa:unit
+      - run: pnpm run build
+      - run: pnpm run test:pwa
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pwa-production
+          path: artifacts/pwa
+
   postgres-courts:
     runs-on: ubuntu-latest
     services:

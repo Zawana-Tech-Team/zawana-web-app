@@ -32,12 +32,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [reviveBookings, setReviveBookings] = useState<ReviveBooking[]>([]);
   const [loading, setLoading] = useState(false);
+  const refreshOwner = useRef(userId);
+  refreshOwner.current = userId;
 
+  useEffect(() => { setBookings([]); setCart([]); setReviveBookings([]); }, [userId]);
   const refresh = useCallback(async () => {
     if (!userId) return;
     setLoading(true);
     try {
       const b = await get<any[]>("/bookings");
+      if (refreshOwner.current !== userId) return;
       setBookings(
         b.map(x => ({
           id: x.code || x.id,
@@ -57,7 +61,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [userId]);
   useEffect(() => {
-    refresh().catch(console.error)
+    let alive = true;
+    const reload = () => { if (alive) void refresh().catch(console.error); };
+    reload(); window.addEventListener('zawana-reconnected', reload);
+    return () => { alive = false; window.removeEventListener('zawana-reconnected', reload); };
   }, [refresh]);
 
   useEffect(() => {

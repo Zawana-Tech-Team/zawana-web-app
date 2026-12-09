@@ -1,3 +1,4 @@
+import { PwaInstall } from '../components/pwa/PwaInstall';
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowUpRight,
@@ -92,11 +93,13 @@ export function Profile() {
 
   return (
     <Page title="Profile" eyebrow="Your account">
+      <PwaInstall/>
       <p className="mb-7 max-w-xl text-sm leading-relaxed text-zawana-500">
         A little about you. Keep your details up to date for your next visit.
       </p>
       <form
         onSubmit={save}
+        aria-busy={busy || undefined}
         className="grid max-w-5xl items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]"
       >
         <Card className="overflow-hidden p-0">

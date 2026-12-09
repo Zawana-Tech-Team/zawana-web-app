@@ -1,3 +1,4 @@
+import { getServiceWorkerRegistration } from '../pwa/registration';
 import { api, getToken } from '../api';
 export const PUSH_MESSAGE='zawana-browser-push';
 export const pushPreferenceKey=(userId:string)=>`zawana_browser_alerts:${userId}`;
@@ -14,7 +15,7 @@ export async function bindPushAccount(userId:string|null,registration?:ServiceWo
 }
 export async function registerBrowserPush(userId:string,publicKey:string,sound:boolean){
  const token=getToken();
- const registration=await navigator.serviceWorker.register('/zawana-notifications-sw.js',{scope:'/',updateViaCache:'none'});
+ const registration=await getServiceWorkerRegistration();
  await navigator.serviceWorker.ready;
  const bytes=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),value=>value.charCodeAt(0));
  let subscription=await registration.pushManager.getSubscription();
