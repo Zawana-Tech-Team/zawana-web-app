@@ -1,3 +1,4 @@
+import { PwaInstall } from '../components/pwa/PwaInstall';
 import { authErrorMessage } from '../services/authErrors';
 import { useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, Eye, EyeOff, LockKeyhole, ShieldCheck } from 'lucide-react';
@@ -74,6 +75,7 @@ export function Login() {
   const verifyMfa=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();void run(async()=>finish(await completeMfa(code)));};
 
   return <AuthShell title="Welcome back.">
+    <div aria-busy={busy || undefined}>
     <Card className="overflow-hidden shadow-[0_24px_70px_rgba(29,27,71,.08)]">
       <div className="border-b border-zawana-950/8 p-5 sm:p-7">
         <div className="flex items-center gap-3">
@@ -217,6 +219,7 @@ export function Login() {
               : 'Seeded Zawana profiles are database records; their password is not automatically a Firebase password.'}
           </p>
         </details>}
+        <PwaInstall/>
         <p className="text-center text-sm text-zawana-500">New to Zawana? <Link className="font-bold text-zawana-950" to="/signup">Create an account</Link>
         </p>
         <p className="flex items-center justify-center gap-2 text-[11px] text-zawana-400">
@@ -224,5 +227,6 @@ export function Login() {
             <ShieldCheck size={12} /> Secure sign-in</Badge>Your account details stay protected.</p>
       </div>
     </Card>
+    </div>
   </AuthShell>;
 }

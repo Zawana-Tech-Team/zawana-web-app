@@ -49,7 +49,9 @@ try {
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader'], ...(process.env.CINEMATIC_BROWSER_EXECUTABLE_PATH ? { executablePath: process.env.CINEMATIC_BROWSER_EXECUTABLE_PATH } : existsSync(chrome) ? { executablePath: chrome } : {}) });
   const newPage = async (viewport, reducedMotion = 'no-preference', init) => {
-    const context = await browser.newContext({ viewport, reducedMotion });
+    // This renderer test stubs public API responses at page level. Worker
+    // lifecycle/network behavior is covered by the real-server PWA production test.
+    const context = await browser.newContext({ viewport, reducedMotion, serviceWorkers: 'block' });
     if (init) await context.addInitScript(init);
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));

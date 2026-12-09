@@ -1,3 +1,5 @@
+import { beginRequest, markUncertainRequest } from './pwa/activity';
+import { ConnectionError, connectionFailed, networkSnapshot } from './pwa/network';
 import { SESSION_EXPIRED_EVENT } from './services/sessionEvents';
 import { BOOKING_CHANGED, bookingMutation } from './services/bookingSync';
 import { verifyPackageAccount } from './services/packageReauthentication';
@@ -36,6 +38,28 @@ async function refreshSession() {
 }
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (!networkSnapshot() || !navigator.onLine) throw new ConnectionError('Connect to the internet before continuing. No action was sent.');
+  const finish = beginRequest();
+  try { return await performApi<T>(path, options); }
+  finally { finish(); }
+}
+
+async function networkFetch(url: string, options: RequestInit) {
+  try { return await fetch(url, { ...options, cache: 'no-store' }); }
+  catch (error) {
+    if (!options.signal?.aborted) connectionFailed();
+    if (!['GET', 'HEAD'].includes((options.method || 'GET').toUpperCase())) {
+      markUncertainRequest();
+      throw new ConnectionError('Connection lost. This action may have completed. Check its history before trying again; it will not be resent automatically.');
+    }
+    if (!options.signal?.aborted) {
+      throw new ConnectionError('The connection is unavailable. Reconnect to refresh your data.');
+    }
+    throw error;
+  }
+}
+
+async function performApi<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   if (!headers.has("Content-Type") && options.body) headers.set("Content-Type", "application/json");
   const method = options.method || 'GET';
@@ -57,7 +81,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   const sentToken = token;
   const explicitAuthorization = headers.has('Authorization');
   if (sentToken && !explicitAuthorization) headers.set("Authorization", `Bearer ${sentToken}`);
-  let response = await fetch(`${API_BASE_URL}${path}`, { credentials: 'include', ...options, headers });
+  let response = await networkFetch(`${API_BASE_URL}${path}`, { credentials: 'include', ...options, headers });
   if (response.status === 401 && sentToken && !explicitAuthorization && (!path.startsWith('/auth/') || path === '/auth/me' || path === '/auth/mfa/status')) {
     // Concurrent requests share one rotation; a late 401 uses the already refreshed token.
     if (token === sentToken) {
@@ -65,9 +89,16 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
       catch(error){if((error as {status?:number}).status===401&&token===sentToken){setToken(null);window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));}throw error;}
     }
     headers.set('Authorization', `Bearer ${token}`);
-    response = await fetch(`${API_BASE_URL}${path}`, { credentials: 'include', ...options, headers });
+    response = await networkFetch(`${API_BASE_URL}${path}`, { credentials: 'include', ...options, headers });
   }
-  const data = await response.json().catch(() => null);
+  const data = response.status === 204 ? null : await response.json().catch(() => {
+    if (!response.ok) return null;
+    if (!['GET', 'HEAD'].includes(method.toUpperCase())) {
+      markUncertainRequest();
+      throw new ConnectionError('The response was interrupted. Check history before trying again; this action will not be resent automatically.');
+    }
+    throw new ConnectionError('The response could not be read. Refresh the data before continuing.');
+  });
   if(response.status===401&&sentToken&&!explicitAuthorization&&headers.get('Authorization')===`Bearer ${token}`&&!path.startsWith('/auth/')){setToken(null);window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));}
   if (!response.ok) {
     const requestId = data?.requestId || response.headers.get('X-Request-Id');

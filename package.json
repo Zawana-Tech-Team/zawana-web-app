@@ -19,7 +19,10 @@
     "test:gym:browser": "node scripts/test-gym-browser.mjs",
     "test:content:browser": "node scripts/test-content-browser.mjs",
     "lint:stabilization": "node tooling/gym/node_modules/eslint/bin/eslint.js --config eslint.stabilization.config.mjs .",
-    "test:stabilization": "node scripts/verify-stabilization.mjs"
+    "test:stabilization": "node scripts/verify-stabilization.mjs",
+    "pwa:icons": "node scripts/pwa/generate-icons.mjs",
+    "test:pwa": "node scripts/pwa/test-production.mjs",
+    "test:pwa:unit": "node --experimental-strip-types --test scripts/pwa/policy.test.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
@@ -36,25 +39,37 @@
     "react-router-dom": "7.18.7",
     "tailwindcss": "latest",
     "three": "^0.186.1",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "workbox-core": "7.4.1",
+    "workbox-precaching": "7.4.1",
+    "workbox-routing": "7.4.1",
+    "workbox-strategies": "7.4.1"
   },
   "devDependencies": {
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.186.0",
-    "typescript": "^7.0.2"
+    "sharp": "0.35.6",
+    "typescript": "^7.0.2",
+    "vite-plugin-pwa": "2.0.0",
+    "workbox-build": "7.4.1",
+    "workbox-window": "7.4.1"
   },
   "overrides": {
     "@grpc/grpc-js": "^1.13.6",
     "re2js": "^2.8.7",
-    "cross-spawn": "^7.0.7"
+    "cross-spawn": "^7.0.7",
+    "glob": "15.0.3",
+    "minimatch": "11.0.12"
   },
   "pnpm": {
     "overrides": {
       "@grpc/grpc-js": "^1.13.6",
       "re2js": "^2.8.7",
-      "cross-spawn": "^7.0.7"
+      "cross-spawn": "^7.0.7",
+      "glob": "15.0.3",
+      "minimatch": "11.0.12"
     }
   }
 }

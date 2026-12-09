@@ -1,3 +1,4 @@
+import { PwaInstall } from '../components/pwa/PwaInstall';
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowUpRight,
@@ -22,9 +23,14 @@ export function Profile() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  const previousProfile = useRef({ id: user?.id, name: user?.name || "", phone: user?.phone || "" });
   useEffect(() => {
-    setName(user?.name || "");
-    setPhone(user?.phone || "");
+    const previous = previousProfile.current;
+    // Reconnect and same-account token rotation may refresh server details.
+    // Preserve fields edited locally; a different account gets a fresh editor.
+    setName(current => previous.id === user?.id && current !== previous.name ? current : user?.name || "");
+    setPhone(current => previous.id === user?.id && current !== previous.phone ? current : user?.phone || "");
+    previousProfile.current = { id: user?.id, name: user?.name || "", phone: user?.phone || "" };
   }, [user?.id, user?.name, user?.phone]);
 
   const discard = () => {
@@ -92,11 +98,13 @@ export function Profile() {
 
   return (
     <Page title="Profile" eyebrow="Your account">
+      <PwaInstall/>
       <p className="mb-7 max-w-xl text-sm leading-relaxed text-zawana-500">
         A little about you. Keep your details up to date for your next visit.
       </p>
       <form
         onSubmit={save}
+        aria-busy={busy || undefined}
         className="grid max-w-5xl items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]"
       >
         <Card className="overflow-hidden p-0">

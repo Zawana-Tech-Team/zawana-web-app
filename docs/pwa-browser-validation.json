@@ -1,0 +1,313 @@
+{
+  "date": "2026-12-10",
+  "passed": 61,
+  "total": 61,
+  "notes": "Initial failures were corrected or rerun against stable sources. Public renderer fixtures block service workers to preserve mocked API routing; dedicated PWA tests use real workers and an isolated API. No production accounts or payments used.",
+  "journeys": [
+    {
+      "command": "scripts/test-browser-context.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-stabilization-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": true
+    },
+    {
+      "command": "scripts/test-member-attendance-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-attendance-cleanup-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-membership-renewals-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-member-history-pagination-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-admin-dashboard-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-badminton-fo-dashboard-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-badminton-fo-check-in-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-user-management-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-coach-management-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-private-course-management-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-admin-finance-content-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-admin-rental-reschedule-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-admin-court-selection-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-rental-move-availability-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-admin-refund-ui-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-admin-request-tabs-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-badminton-fo-court-parity-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-operational-actions-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-browser-push-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-browser-push-browser.mjs --role=member",
+      "result": "passed",
+      "targeted_rerun": true
+    },
+    {
+      "command": "scripts/test-browser-push-browser.mjs --role=coach",
+      "result": "passed",
+      "targeted_rerun": true
+    },
+    {
+      "command": "scripts/test-browser-push-browser.mjs --role=badminton_fo",
+      "result": "passed",
+      "targeted_rerun": true
+    },
+    {
+      "command": "scripts/test-nav-request-badge-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-badminton-notifications-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-member-coach-notification-actions-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": true
+    },
+    {
+      "command": "scripts/test-persistent-inbox-finance-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-required-rental-phone-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-staff-booking-history-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": true
+    },
+    {
+      "command": "scripts/test-staff-requests-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-court-package-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-package-modals-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-notifications-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-court-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-member-booking-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-weekly-batch-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-reviewed-rescheduling-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": true
+    },
+    {
+      "command": "scripts/test-unified-rescheduling-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-package-management-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-holidays-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-admin-navigation-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-attendance-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-badminton-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-badminton-transactions-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-booking-history-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-booking-refunds-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-booking-sync-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-bulk-refund-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-cinematic-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": true
+    },
+    {
+      "command": "scripts/test-content-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-customer-requests-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-gym-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-member-activity-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-payment-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-private-course-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-profile-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-public-navigation-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-responsive-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-separated-finance-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    },
+    {
+      "command": "scripts/test-weekly-today-browser.mjs",
+      "result": "passed",
+      "targeted_rerun": false
+    }
+  ]
+}

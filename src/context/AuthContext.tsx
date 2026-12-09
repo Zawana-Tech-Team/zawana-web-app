@@ -119,10 +119,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       void get<User>('/auth/me')
-        .then(result => setUser(result))
-        .catch(() => {
-          setToken(null);
-          setUser(null)
+        .then(result => { accountRef.current = result; setUser(result); })
+        .catch(error => {
+          if (error?.status === 401) setToken(null);
+          setUser(null);
+          reportSessionError(error);
         })
         .finally(() => setLoading(false));
       return;
@@ -174,6 +175,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener(SESSION_EXPIRED_EVENT,expired);
     return()=>window.removeEventListener(SESSION_EXPIRED_EVENT,expired);
   },[]);
+
+  // Token rotations in another tab preserve forms for the same account.
+  // Only a verified identity/role change resets the account workspace.
+  useEffect(() => {
+    let generation = 0;
+    const revalidate = () => {
+      const request = ++generation, candidate = localStorage.getItem('zawana_access_token');
+      if (!candidate) { setToken(null); accountRef.current = null; setUser(null); return; }
+      void api<User>('/auth/me', { headers: { Authorization: `Bearer ${candidate}` } }).then(result => {
+        if (request !== generation || localStorage.getItem('zawana_access_token') !== candidate) return;
+        if (accountRef.current?.id !== result.id || accountRef.current?.role !== result.role) {
+          sessionOwner.current = null; exchangeRef.current?.cancel(); setPendingProfile(null);
+        }
+        setToken(candidate); accountRef.current = result; setUser(result); setSessionError('');
+      }).catch(error => {
+        if (request !== generation) return;
+        if (error?.status === 401 && localStorage.getItem('zawana_access_token') === candidate) {
+          setToken(null); accountRef.current = null; setUser(null);
+        }
+        reportSessionError(error);
+      });
+    };
+    const storage = (event: StorageEvent) => {
+      if (event.key === 'zawana_access_token' || event.key === null) revalidate();
+    };
+    window.addEventListener('zawana-reconnected', revalidate); window.addEventListener('storage', storage);
+    return () => { ++generation; window.removeEventListener('zawana-reconnected', revalidate); window.removeEventListener('storage', storage); };
+  }, [reportSessionError]);
 
   const login = async (email: string, password: string): Promise<SignInResult> => {
     if (databaseAuthMode) {
