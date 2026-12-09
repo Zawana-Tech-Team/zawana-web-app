@@ -86,7 +86,7 @@ try {
       });
     }
     const sectionColors = await page.evaluate(() => ({ arena: getComputedStyle(document.querySelector('.campaign-arena')).backgroundColor, accent: getComputedStyle(document.querySelector('.campaign-arena__heading h2 span')).color }));
-    assert.deepEqual(sectionColors, { arena: 'rgb(22, 24, 25)', accent: 'rgb(198, 163, 74)' });
+    assert.deepEqual(sectionColors, { arena: 'rgb(22, 20, 66)', accent: 'rgb(196, 175, 73)' });
     const serviceImage = page.locator('.campaign-service-panel__image img');
     await serviceImage.scrollIntoViewIfNeeded();
     await serviceImage.evaluate(image => image.decode());
@@ -102,7 +102,7 @@ try {
       await page.keyboard.press('Escape'); await menu.waitFor({ state: 'hidden' });
     }
     results.push({ width, height, cinematic, measurements });
-    console.log(`PASS ${width}×${height}: chapter fit, controls, services, menu, footer and gold theme`);
+    console.log(`PASS ${width}×${height}: chapter fit, controls, services, menu, footer and brand blue/yellow theme`);
     await page.context().close();
   }
   const lowPower = await createPage(1366, 650);

@@ -25,5 +25,5 @@
 .staff-history-detail-session p{font-size:12px;color:var(--desk-muted);line-height:1.8;margin-top:5px;overflow-wrap:anywhere}
 .staff-booking-workspace__tabs{margin-bottom:24px}
 .staff-booking-workspace>.staff-requests{margin-top:0}
-.staff-booking-workspace__refunds>p{padding:28px 20px;border:1px solid var(--desk-line,#e2e4db);border-radius:14px;background:white}
+.staff-booking-workspace__refunds>p{padding:28px 20px;border:1px solid var(--desk-line,#e1e2eb);border-radius:14px;background:white}
 @media(max-width:600px){.staff-booking-workspace__tabs>.premium-segments{display:flex;flex-wrap:wrap;gap:4px}.staff-booking-workspace__tabs>.premium-segments>button{flex:1 1 auto;min-height:44px}.staff-booking-workspace__tabs{margin-bottom:20px}}

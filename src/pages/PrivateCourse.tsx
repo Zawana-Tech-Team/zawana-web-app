@@ -283,7 +283,7 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
   const floors = [
     {
       label: "2nd floor",
-      color: "green",
+      color: "blue",
       courts: courts.filter((c) => {
         const n = Number(c.name.match(/(\d+)\D*$/)?.[1]);
         return n >= 1 && n <= 4;
@@ -629,8 +629,8 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
                       <MapPin
                         size={14}
                         className={
-                          floor.color === "green"
-                            ? "text-emerald-600"
+                          floor.color === "blue"
+                            ? "text-zawana-blue-muted"
                             : floor.color === "red"
                               ? "text-rose-600"
                               : "text-zawana-500"
@@ -656,7 +656,7 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
                           return (
                             <Card
                               key={c.id}
-                              className={`overflow-hidden p-0 ${expanded ? "sm:col-span-2" : ""} ${floor.color === "green" ? "!border-emerald-200/70" : floor.color === "red" ? "!border-rose-200/70" : ""}`}
+                              className={`overflow-hidden p-0 ${expanded ? "sm:col-span-2" : ""} ${floor.color === "blue" ? "!border-zawana-blue-border/70" : floor.color === "red" ? "!border-rose-200/70" : ""}`}
                             >
                               <button
                                 type="button"
@@ -672,7 +672,7 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
                               >
                                 <span
                                   aria-hidden="true"
-                                  className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-lg font-semibold ${floor.color === "green" ? "bg-emerald-100 text-emerald-800" : floor.color === "red" ? "bg-rose-100 text-rose-800" : "bg-zawana-950/5 text-zawana-950"}`}
+                                  className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-lg font-semibold ${floor.color === "blue" ? "bg-zawana-blue-tint text-zawana-blue" : floor.color === "red" ? "bg-rose-100 text-rose-800" : "bg-zawana-950/5 text-zawana-950"}`}
                                 >
                                   {c.name.match(/(\d+)\D*$/)?.[1] || (
                                     <MapPin size={18} />
@@ -757,7 +757,7 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
                                                 </span>
                                               </span>
                                               <span
-                                                className={`mt-2 block text-[10px] ${selected && free ? "text-white/70" : free ? "text-emerald-700" : "text-zawana-500"}`}
+                                                className={`mt-2 block text-[10px] ${selected && free ? "text-white/70" : free ? "text-zawana-blue-muted" : "text-zawana-500"}`}
                                               >
                                                 {selected && free
                                                   ? "Selected"

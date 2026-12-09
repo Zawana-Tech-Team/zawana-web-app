@@ -149,7 +149,7 @@ function FacilityManagement({ section, department = "Badminton" }: { section: Se
               phone: "",
               email: "",
               status: "active",
-              color: "#D6FF3F"
+              color: "#f5f5fa"
             }
     );
     setOpen(true);

@@ -95,8 +95,8 @@ export function CoachCalendar() {
             : String(b.status).toUpperCase() === 'AWAITING_PAYMENT'
               ? 'bg-sky-100 border-sky-400'
               : String(b.status).toUpperCase() === 'CONFIRMED'
-                ? 'bg-emerald-50 border-emerald-200'
-                : 'bg-emerald-100 border-emerald-300'
+                ? 'bg-zawana-blue-soft border-zawana-blue-border'
+                : 'bg-zawana-blue-tint border-zawana-blue-light'
     }))
     .filter((b: any) => b.start < b.end);
   useEffect(()=>{
@@ -255,7 +255,7 @@ export function CoachCalendar() {
         <span>
           <i className="mr-2 inline-block h-3 w-3 rounded bg-sky-300" />Payment due</span>
         <span>
-          <i className="mr-2 inline-block h-3 w-3 rounded bg-emerald-300" />Confirmed</span>
+          <i className="mr-2 inline-block h-3 w-3 rounded bg-zawana-blue-light" />Confirmed</span>
         <span>
           <i className="mr-2 inline-block h-3 w-3 rounded bg-zawana-900" />Completed</span>
 

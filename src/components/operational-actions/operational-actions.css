@@ -2,7 +2,7 @@
 .operational-action-indicator{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:40px;padding:5px 8px;border:1px solid #ead9a8;border-radius:8px;background:#fff8e4;color:#745a1e;font-size:10px;font-weight:600;line-height:1.5;overflow-wrap:anywhere;animation:operational-enter .2s ease-out}
 .operational-action-indicator[data-state=refund]{border-color:#e8c9c2;background:#fff3ef;color:#984b3e}
 .operational-action-indicator[data-state=admin]{border-color:#cddce8;background:#eff5fa;color:#456d8e}
-.operational-action-indicator[data-state=completed]{border-color:#d8e5d5;background:#f0f7ed;color:#4b7044}
+.operational-action-indicator[data-state=completed]{border-color:var(--color-zawana-blue-border);background:var(--color-zawana-blue-soft);color:var(--color-zawana-blue-muted)}
 .operational-action-indicator[data-required]:hover{filter:brightness(.97)}
 .operational-action-indicator:focus-visible,.operational-action-health:focus-visible{outline:2px solid #b79d36;outline-offset:3px}
 .operational-action-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0}

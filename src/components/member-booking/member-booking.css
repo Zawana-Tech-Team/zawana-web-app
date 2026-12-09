@@ -140,6 +140,6 @@ details[open]>.member-booking-disclosure::before {
 .member-booking-management > button { min-height: 44px; padding: 10px 4px; }
 .member-booking-management .premium-segments__active { background: transparent; border: 0; border-bottom: 2px solid var(--color-zawana-950); border-radius: 0; box-shadow: none; }
 
-.court-choice--unavailable{border-color:#e0e3db!important;background:#f1f2ee!important;box-shadow:none!important}
-.court-choice--unavailable>button{cursor:not-allowed;color:#6d7565;opacity:1}
-.court-choice--unavailable>button>span[aria-hidden=true]{background:#e3e6df!important;color:#929a8b!important}
+.court-choice--unavailable{border-color:var(--color-zawana-blue-border)!important;background:var(--color-zawana-blue-soft)!important;box-shadow:none!important}
+.court-choice--unavailable>button{cursor:not-allowed;color:var(--color-zawana-blue-subtle);opacity:1}
+.court-choice--unavailable>button>span[aria-hidden=true]{background:var(--color-zawana-blue-border)!important;color:var(--color-zawana-blue-subtle)!important}

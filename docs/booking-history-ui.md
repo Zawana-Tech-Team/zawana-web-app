@@ -139,7 +139,7 @@ Frontend build and scoped lint passed. The grouped browser regression checks cou
 
 ### Visual booking states and automatic session completion
 
-Member history, Admin/Badminton FO history, staff private-course cards and coach bookings share an accessible status badge with text and icons: green Confirmed, blue Completed, red Cancelled/Coach declined, amber pending/awaiting coach/payment, and grey Expired. Member cards also use a subtle status edge. Booking status remains separate from payment status.
+Member history, Admin/Badminton FO history, staff private-course cards and coach bookings share an accessible status badge with text and icons: brand navy Confirmed, blue Completed, red Cancelled/Coach declined, amber pending/awaiting coach/payment, and grey Expired. Member cards also use a subtle status edge. Booking status remains separate from payment status.
 
 Confirmed Court Rentals and Private Courses automatically become `COMPLETED` after their scheduled end, using the configured business timezone (Yangon by default). `completeElapsedBookings` runs on server startup, in the existing minute sweep and before booking reads through the reservation lifecycle hook. It uses a conditional schedule/status update and writes a `SYSTEM_AUTO_COMPLETED` history record in the same transaction. Repeated sweeps cannot duplicate the transition. Financial records, attendance and schedules are preserved. Pending/unapproved, cancelled, expired, refunded and malformed-time bookings are excluded. Recurring weekly classes and unrelated PT/clinic bookings retain their own lifecycles.
 

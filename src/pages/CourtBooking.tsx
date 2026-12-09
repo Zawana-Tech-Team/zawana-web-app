@@ -180,7 +180,7 @@ const CourtDateCalendar = memo(function CourtDateCalendar({
                       >
                         <span>{cell.day}</span>
                         <span
-                          className={`h-1.5 w-1.5 rounded-full ${cell.closed ? "bg-red-500" : hasPicks ? "bg-zawana-accent" : cell.hasCourt ? "bg-emerald-500" : cell.anyBooked ? "bg-zawana-950/30" : "bg-transparent"}`}
+                          className={`h-1.5 w-1.5 rounded-full ${cell.closed ? "bg-red-500" : hasPicks ? "bg-zawana-accent" : cell.hasCourt ? "bg-zawana-blue-muted" : cell.anyBooked ? "bg-zawana-950/30" : "bg-transparent"}`}
                         />
                       </button>
                     );
@@ -194,7 +194,7 @@ const CourtDateCalendar = memo(function CourtDateCalendar({
               Selected dates
             </span>
             <span>
-              <i className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-500" />
+              <i className="mr-1 inline-block h-2 w-2 rounded-full bg-zawana-blue-muted" />
               Available
             </span>
             <span>
@@ -633,7 +633,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
               Your booking and simulated payment were saved together. No external charge was made.
             </p>
             {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
-            <p className="mt-4 text-sm font-semibold text-emerald-800">Payment recorded with your booking.</p>
+            <p className="mt-4 text-sm font-semibold text-zawana-blue">Payment recorded with your booking.</p>
             <div className="mt-6 flex flex-wrap gap-2">
               <Button
                 onClick={() => {
@@ -820,7 +820,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
                   </p>
                 )}
                 {dateOverride?.type === "open" && !dateOverride.weeklyOnly && (
-                  <p className="text-xs text-emerald-700">
+                  <p className="text-xs text-zawana-blue-muted">
                     {dateOverride.title} · Special opening hours
                   </p>
                 )}
@@ -850,7 +850,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
                     {[
                       {
                         label: "2nd floor",
-                        color: "green",
+                        color: "blue",
                         courts: courts.filter((c: any) => {
                           return courtFloor(c) === "2nd floor";
                         }),
@@ -881,8 +881,8 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
                             <MapPin
                               size={14}
                               className={
-                                floor.color === "green"
-                                  ? "text-emerald-600"
+                                floor.color === "blue"
+                                  ? "text-zawana-blue-muted"
                                   : floor.color === "red"
                                     ? "text-rose-600"
                                     : "text-zawana-500"
@@ -920,7 +920,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
                                 return (
                                   <Card
                                     key={court.id}
-                                    className={`overflow-hidden p-0 ${expanded ? "sm:col-span-2" : ""} ${unavailable ? "court-choice--unavailable" : floor.color === "green" ? "!border-emerald-200/70" : floor.color === "red" ? "!border-rose-200/70" : ""}`}
+                                    className={`overflow-hidden p-0 ${expanded ? "sm:col-span-2" : ""} ${unavailable ? "court-choice--unavailable" : floor.color === "blue" ? "!border-zawana-blue-border/70" : floor.color === "red" ? "!border-rose-200/70" : ""}`}
                                   >
                                     <button
                                       type="button"
@@ -935,7 +935,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
                                     >
                                       <span
                                         aria-hidden="true"
-                                        className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-lg font-semibold ${floor.color === "green" ? "bg-emerald-100 text-emerald-800" : floor.color === "red" ? "bg-rose-100 text-rose-800" : "bg-zawana-950/5 text-zawana-950"}`}
+                                        className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-lg font-semibold ${floor.color === "blue" ? "bg-zawana-blue-tint text-zawana-blue" : floor.color === "red" ? "bg-rose-100 text-rose-800" : "bg-zawana-950/5 text-zawana-950"}`}
                                       >
                                         {court.name.match(/(\d+)\D*$/)?.[1] || (
                                           <MapPin size={20} />
@@ -1042,7 +1042,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
                                                         )}
                                                       </span>
                                                       <span
-                                                        className={`mt-1 block text-[10px] ${isSelected ? "text-white/70" : state === "Available" ? "text-emerald-700" : "text-zawana-500"}`}
+                                                        className={`mt-1 block text-[10px] ${isSelected ? "text-white/70" : state === "Available" ? "text-zawana-blue-muted" : "text-zawana-500"}`}
                                                       >
                                                         {isSelected
                                                           ? "Selected"

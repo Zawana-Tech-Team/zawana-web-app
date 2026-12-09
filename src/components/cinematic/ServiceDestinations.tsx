@@ -14,9 +14,9 @@ export const destinations = [
 function EquipmentIllustration() {
   return <div className="campaign-equipment" role="img" aria-label="Illustration of badminton rackets and a shuttlecock">
     <svg viewBox="0 0 600 520" fill="none" aria-hidden="true">
-      <defs><pattern id="racket-strings" width="13" height="13" patternUnits="userSpaceOnUse"><path d="M13 0H0V13" stroke="#d7ddd2" strokeOpacity=".45" strokeWidth=".8" /></pattern></defs>
-      <g transform="rotate(27 300 280)"><ellipse cx="300" cy="185" rx="95" ry="125" fill="url(#racket-strings)" stroke="#c6a34a" strokeWidth="9" /><path d="M264 301L300 355L336 301M300 355V473" stroke="#879b8e" strokeWidth="6" /><path d="M300 436V505" stroke="#c6a34a" strokeWidth="22" /></g>
-      <g transform="translate(70 190) rotate(-25 190 120)"><path d="M170 105L132 16L221 16L187 105" fill="#f0eee3" fillOpacity=".85" /><path d="M143 18L174 102M162 18L177 102M181 18V102M201 18L184 102" stroke="#567063" /><path d="M170 105C161 131 193 139 193 111L187 105" fill="#c9bca1" /><path d="M169 102H190" stroke="#c6a34a" strokeWidth="7" /></g>
+      <defs><pattern id="racket-strings" width="13" height="13" patternUnits="userSpaceOnUse"><path d="M13 0H0V13" stroke="#d5d6d8" strokeOpacity=".45" strokeWidth=".8" /></pattern></defs>
+      <g transform="rotate(27 300 280)"><ellipse cx="300" cy="185" rx="95" ry="125" fill="url(#racket-strings)" stroke="#c6a34a" strokeWidth="9" /><path d="M264 301L300 355L336 301M300 355V473" stroke="#53526b" strokeWidth="6" /><path d="M300 436V505" stroke="#c6a34a" strokeWidth="22" /></g>
+      <g transform="translate(70 190) rotate(-25 190 120)"><path d="M170 105L132 16L221 16L187 105" fill="#f0eee3" fillOpacity=".85" /><path d="M143 18L174 102M162 18L177 102M181 18V102M201 18L184 102" stroke="#53526b" /><path d="M170 105C161 131 193 139 193 111L187 105" fill="#c9bca1" /><path d="M169 102H190" stroke="#c6a34a" strokeWidth="7" /></g>
     </svg><span>SPORTING ESSENTIALS / EQUIPMENT ILLUSTRATION</span>
   </div>;
 }

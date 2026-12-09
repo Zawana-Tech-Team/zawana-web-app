@@ -102,7 +102,7 @@ export function Login() {
           <p
             role="status"
             aria-live="polite"
-            className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800"
+            className="rounded-xl bg-zawana-blue-soft p-3 text-sm text-zawana-blue"
           >
             {notice}
           </p>}

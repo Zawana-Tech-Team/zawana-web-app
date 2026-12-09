@@ -37,7 +37,7 @@ type ButtonProps = {
 export function Button({ children, variant = 'primary', className = '', loading = false, disabled, ...props }: ButtonProps) {
   const variantClass = {
     primary:
-      'border border-zawana-gold bg-zawana-gold text-zawana-950 shadow-sm hover:border-zawana-purple hover:bg-zawana-purple',
+      'border border-zawana-gold bg-zawana-gold text-zawana-950 shadow-sm hover:border-zawana-purple hover:bg-zawana-purple hover:text-white',
     secondary:
       'border border-zawana-border bg-white text-zawana-950 shadow-sm hover:border-zawana-500 hover:bg-zawana-900',
     ghost: 'border border-transparent bg-transparent text-zawana-950 hover:bg-zawana-800',
@@ -70,7 +70,7 @@ export function Card({ children, className = '' }: { children?: ReactNode; class
 export function Badge({ children, good = false }: { children: ReactNode; good?: boolean }) {
   return (
     <span
-      className={`zawana-badge inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold leading-4 ${good ? 'bg-emerald-50 text-emerald-800' : 'bg-zawana-800 text-zawana-600'}`}
+      className={`zawana-badge inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold leading-4 ${good ? 'bg-zawana-blue-soft text-zawana-blue' : 'bg-zawana-800 text-zawana-600'}`}
     >
       {children}
     </span>

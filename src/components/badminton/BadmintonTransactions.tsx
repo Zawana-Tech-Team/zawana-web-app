@@ -26,7 +26,7 @@ const methodLabel = (value: string) => ['Cash', 'CASH'].includes(value) ? 'Cash'
 const confirmation = (row: Receipt) => row.resourceType==='booking_refund' ? 'Staff confirmed returned funds · no automatic transfer' : row.confirmationMode === 'SIMULATED' ? 'Simulated confirmation · no external charge'
   : row.confirmationMode === 'MANUAL' ? 'Manually confirmed · not gateway verified' : 'Historical payment · original method retained';
 function Status({ value }: { value: string }) {
-  const colors: Record<string, string> = { paid: 'bg-emerald-50 text-emerald-800', pending: 'bg-amber-50 text-amber-800', failed: 'bg-red-50 text-red-700', refunded: 'bg-zawana-950/5 text-zawana-600' };
+  const colors: Record<string, string> = { paid: 'bg-zawana-blue-soft text-zawana-blue', pending: 'bg-amber-50 text-amber-800', failed: 'bg-red-50 text-red-700', refunded: 'bg-zawana-950/5 text-zawana-600' };
   return <span className={`inline-flex rounded-md px-2 py-1 text-xs font-medium ${colors[value.toLowerCase()] || 'bg-zawana-950/5 text-zawana-600'}`}>{value.charAt(0).toUpperCase() + value.slice(1).toLowerCase()}</span>;
 }
 

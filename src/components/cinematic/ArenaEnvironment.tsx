@@ -90,22 +90,22 @@ export function ArenaEnvironment({ progress, compact }: { progress: MotionValue<
   });
   return <group name="Concept_Arena">
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -.18, 0]} receiveShadow>
-      <planeGeometry args={[100, 100]} /><meshStandardMaterial color="#0b1211" metalness={.3} roughness={.5} />
+      <planeGeometry args={[100, 100]} /><meshStandardMaterial color="#161442" metalness={.3} roughness={.5} />
     </mesh>
-    <mesh position={[0, -.12, 0]} receiveShadow><boxGeometry args={[9.2, .2, 17.5]} /><meshStandardMaterial color="#1d302b" roughness={.5} metalness={.35} /></mesh>
-    <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><planeGeometry args={[6.1, 13.4]} /><meshStandardMaterial color="#16785e" roughness={.78} metalness={.08} normalMap={surface} normalScale={new THREE.Vector2(.32, .32)} /></mesh>
+    <mesh position={[0, -.12, 0]} receiveShadow><boxGeometry args={[9.2, .2, 17.5]} /><meshStandardMaterial color="#1d1b47" roughness={.5} metalness={.35} /></mesh>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><planeGeometry args={[6.1, 13.4]} /><meshStandardMaterial color="#3b395f" roughness={.78} metalness={.08} normalMap={surface} normalScale={new THREE.Vector2(.32, .32)} /></mesh>
     <mesh geometry={lineGeometry}><meshStandardMaterial color="#ecece2" roughness={.7} emissive="#ecece2" emissiveIntensity={.12} /></mesh>
-    <lineSegments geometry={net}><lineBasicMaterial color="#e0e5dd" transparent opacity={.28} /></lineSegments>
+    <lineSegments geometry={net}><lineBasicMaterial color="#d5d6d8" transparent opacity={.28} /></lineSegments>
     <mesh position={[0, 1.54, 0]}><boxGeometry args={[6.1,.04,.028]} /><meshStandardMaterial color="#f2eedb" /></mesh>
     {[-3.08, 3.08].map(x => <group key={x} position={[x, 0, 0]}>
-      <mesh position={[0,.775,0]} castShadow={!compact}><cylinderGeometry args={[.035,.045,1.55,8]} /><meshStandardMaterial color="#c6a34a" metalness={.6} roughness={.3} /></mesh>
-      <mesh position={[0,.04,0]}><boxGeometry args={[.35,.08,.4]} /><meshStandardMaterial color="#1d2321" /></mesh>
+      <mesh position={[0,.775,0]} castShadow={!compact}><cylinderGeometry args={[.035,.045,1.55,8]} /><meshStandardMaterial color="#c4af49" metalness={.6} roughness={.3} /></mesh>
+      <mesh position={[0,.04,0]}><boxGeometry args={[.35,.08,.4]} /><meshStandardMaterial color="#1d1b47" /></mesh>
     </group>)}
     <group ref={roof}>
-      <RepeatedBoxes boxes={structure} color="#27332f" />
-      <RepeatedBoxes boxes={fixtures} color="#e2f6e9" emissive />
+      <RepeatedBoxes boxes={structure} color="#3b395f" />
+      <RepeatedBoxes boxes={fixtures} color="#f5f5fa" emissive />
       <RepeatedBoxes boxes={accents} color="#b7a14d" emissive />
-      <mesh position={[0, 3.5, -12]}><boxGeometry args={[16, 7,.25]} /><meshStandardMaterial color="#121e1a" roughness={.75} /></mesh>
+      <mesh position={[0, 3.5, -12]}><boxGeometry args={[16, 7,.25]} /><meshStandardMaterial color="#1d1b47" roughness={.75} /></mesh>
     </group>
   </group>;
 }

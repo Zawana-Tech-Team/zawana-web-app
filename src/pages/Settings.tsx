@@ -164,7 +164,7 @@ export function Settings() {
           {error}
         </p>}
       {notice &&
-        <p role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">
+        <p role="status" className="rounded-xl bg-zawana-blue-soft p-4 text-sm text-zawana-blue">
           {notice}
         </p>}
     </div>
