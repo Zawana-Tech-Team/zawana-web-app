@@ -792,7 +792,7 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
           actions={<Button loading={busy} disabled={!ready || busy} onClick={submit}>{busy ? 'Sending request…' : 'Request private course'}</Button>}>
           <h3 className="mb-5 font-semibold">{course?.title}</h3>
           <dl className="space-y-4 text-sm">{[['Coach',coach?.user?.name || coach?.name], ['Date',dateLabel(date)], ['Court',court?.name], ['Time',time], ['Duration',`${course?.duration} minutes`], ['Payment','Pending coach approval']].map(([label,value]) => <div key={label} className="flex justify-between gap-4"><dt className="text-zawana-500">{label}</dt><dd className="text-right">{value}</dd></div>)}</dl>
-          <p className="mt-6 text-xs leading-6 text-zawana-500">Your coach will review this request. Your court and time stay reserved. Once accepted, you have 24 hours to pay and confirm.</p>
+          <p className="mt-6 text-xs leading-6 text-zawana-500">Your coach has 1 hour to accept this request before it expires. Your court and time stay reserved during review. Once accepted, you have 1 hour to pay and confirm.</p>
           {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
         </DeskDialog>}
       </div>

@@ -558,8 +558,8 @@ const burmese: Record<string, string> = {
   'Badminton Private Course': 'ကြက်တောင်ရိုက်သီးသန့်သင်တန်း',
   'Sending request…': 'တောင်းဆိုမှု ပို့နေသည်…',
   'Request private course': 'သီးသန့်သင်တန်းတောင်းဆိုရန်',
-  'This sends a request to your selected coach. Your court and time stay reserved while the coach reviews it. If accepted, you will have 24 hours to pay and confirm the course.':
-    'ရွေးချယ်ထားသောနည်းပြထံ တောင်းဆိုမှုကို ပို့မည်ဖြစ်သည်။ နည်းပြစစ်ဆေးနေစဉ် ကွင်းနှင့်အချိန်ကို ထိန်းသိမ်းထားပါမည်။ လက်ခံပါက သင်တန်းအတည်ပြုရန် ၂၄ နာရီအတွင်း ပေးချေရပါမည်။',
+  'This sends a request to your selected coach. Your court and time stay reserved while the coach reviews it. If accepted, you will have 1 hour to pay and confirm the course.':
+    'ရွေးချယ်ထားသောနည်းပြထံ တောင်းဆိုမှုကို ပို့မည်ဖြစ်သည်။ နည်းပြစစ်ဆေးနေစဉ် ကွင်းနှင့်အချိန်ကို ထိန်းသိမ်းထားပါမည်။ လက်ခံပါက သင်တန်းအတည်ပြုရန် ၁ နာရီအတွင်း ပေးချေရပါမည်။',
   '04 · DATE & TIME': '၀၄ · ရက်စွဲနှင့်အချိန်',
   'Choose date & time': 'ရက်စွဲနှင့်အချိန်ရွေးချယ်ပါ',
   'Loading availability…': 'ရရှိနိုင်မှုကို စစ်ဆေးနေသည်…',

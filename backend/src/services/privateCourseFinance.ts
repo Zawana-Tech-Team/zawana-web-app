@@ -1,3 +1,4 @@
+import { privateCourseDeadline } from './privateCoursePolicy.js';
 import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient, Role } from "@prisma/client";
 import { z } from "zod";
@@ -58,7 +59,8 @@ export async function recordCourseCash(
     !["PENDING_COACH_CONFIRMATION", "AWAITING_PAYMENT"].includes(b.status)
   )
     throw fail(409, "This booking is no longer payable.");
-  if (b.paymentExpiresAt && b.paymentExpiresAt <= new Date())
+  const deadline = b.paymentExpiresAt || b.reservationExpiresAt;
+  if (deadline && deadline <= new Date())
     throw fail(409, "Payment deadline expired.");
   const transaction = await tx.transaction.create({
     data: {
@@ -192,6 +194,7 @@ export async function createStaffCourse(
             location: "Zawana Badminton Arena",
             price: course.price,
             status: "PENDING_COACH_CONFIRMATION",
+            reservationExpiresAt: privateCourseDeadline(),
             meta: JSON.stringify({
               courseId: course.id,
               createdById: actor.id,

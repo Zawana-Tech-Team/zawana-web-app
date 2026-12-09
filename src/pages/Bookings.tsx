@@ -335,7 +335,7 @@ export function Bookings() {
               <div className="booking-history-guidance">
                 {isPrivate && booking.paymentStatus === 'paid' && paymentSource && <p>{paymentSource}</p>}
                 {booking.kind === "private_course" && booking.status === "AWAITING_PAYMENT" &&
-                  <p className="mt-2 text-sm font-bold text-amber-800">Coach accepted. Confirm manual/simulated payment within 24 hours to confirm your session.</p>}
+                  <p className="mt-2 text-sm font-bold text-amber-800">Coach accepted. Confirm manual/simulated payment within 1 hour to confirm your session.</p>}
                 {booking.kind === "private_course" &&
                   booking.status === "CONFIRMED" &&
                   booking.paymentStatus !== "paid" &&

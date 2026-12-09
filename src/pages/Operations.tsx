@@ -3326,7 +3326,7 @@ function NotificationCenter({ role }: { role: UserRole }) {
         new CustomEvent('zawana-toast', {
           detail:
             decision === 'accept'
-              ? result.paymentStatus === 'paid' ? 'Paid session approved.' : 'Request accepted. The member has 24 hours to pay.'
+              ? result.paymentStatus === 'paid' ? 'Paid session approved.' : 'Request accepted. The member has 1 hour to pay.'
               : 'Request declined; the reservation was released.'
         })
       );

@@ -26,7 +26,7 @@ export function NotificationBookingActions({ notice, onChanged }: { notice: Inbo
       let message: string;
       if (action === 'accept' || action === 'decline') {
         const result = await post<{ paymentStatus: string }>(`/coach/private-courses/${notice.entityId}/decision`, { decision: action });
-        message = action === 'decline' ? 'Request declined; the reservation was released.' : result.paymentStatus === 'paid' ? 'Paid session approved.' : 'Request accepted. The member has 24 hours to pay.';
+        message = action === 'decline' ? 'Request declined; the reservation was released.' : result.paymentStatus === 'paid' ? 'Paid session approved.' : 'Request accepted. The member has 1 hour to pay.';
       } else if (action === 'pay') {
         await startPayment(`/member/private-courses/${notice.entityId}/pay`);
         message = 'Manual/simulated payment confirmed. No external charge was made.';

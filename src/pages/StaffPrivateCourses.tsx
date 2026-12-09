@@ -1752,7 +1752,7 @@ function StaffCourseForm({
                     ? `This records ${money(course?.price || 0)} cash collected by ${collectorName} and confirms the session.`
                     : form.paymentSource === "ONLINE"
                       ? "This creates an unpaid booking. After coach approval, explicitly confirm the manual/simulated payment from the booking. No external charge is made."
-                      : "The coach will accept the request first. The member then has the existing 24-hour payment window."}
+                      : "The coach has 1 hour to accept the request. The member then has 1 hour to pay before the booking expires."}
                 </p>
               </div>
               <details className="pc-optional">

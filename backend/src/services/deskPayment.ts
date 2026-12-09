@@ -1,3 +1,4 @@
+import { privateCourseDeadline } from './privateCoursePolicy.js';
 import { createHash } from 'node:crypto';
 import type { Booking, Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -50,7 +51,7 @@ export async function recordDeskPayment(tx: Prisma.TransactionClient, booking: B
   } });
   const updated = await tx.booking.update({ where: { id: booking.id }, data: {
     paymentStatus: 'paid', status: awaitCoach ? 'PENDING_COACH_CONFIRMATION' : booking.status,
-    paymentExpiresAt: null, reservationExpiresAt: null,
+    paymentExpiresAt: null, reservationExpiresAt: awaitCoach ? (booking.reservationExpiresAt || privateCourseDeadline()) : null,
   } });
   await tx.bookingChangeHistory.create({ data: {
     bookingId: booking.id, action: 'DESK_PAYMENT_RECORDED',

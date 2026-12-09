@@ -1,3 +1,4 @@
+import { privateCourseDeadline } from './services/privateCoursePolicy.js';
 import { createNativePushRouter } from './routes/nativePush.js';
 import { startNativePushWorker } from './services/nativePush.js';
 import { registerUserManagementRoutes } from './routes/userManagement.js';
@@ -204,6 +205,8 @@ async function expirePrivateCourseReservations() {
       time: true,
       status: true,
       coachAcceptedAt: true,
+      paymentStatus: true,
+      code: true,
       paymentExpiresAt: true,
       reservationExpiresAt: true,
       coach: { select: { userId: true, name: true } }
@@ -261,6 +264,16 @@ async function expirePrivateCourseReservations() {
             entityId: booking.id
           }
         });
+      await tx.notification.createMany({
+        data: ['admin', 'badminton_fo'].map(audience => ({
+          audience,
+          title: booking.status === 'AWAITING_PAYMENT'
+            ? 'Private course payment window expired' : 'Private course request expired',
+          body: `${booking.code} · ${booking.title} · ${booking.date} · ${booking.time} expired after the one-hour deadline. Court and coach reservations were released.${booking.paymentStatus === 'paid' ? ' Payment is already recorded; review refund or rebooking separately.' : ''}`,
+          link: `/${audience === 'admin' ? 'admin/court-rentals' : 'badminton-fo/bookings'}?history=1&kind=private_course`,
+          type: 'booking', icon: 'clock', entityType: 'booking', entityId: booking.id,
+        })),
+      });
       return true;
     });
   }
@@ -621,7 +634,7 @@ async function ensurePrivateCourseTables() {
   } catch {}
   await rawExec(
     prisma,
-    `UPDATE "Booking" SET "coachAcceptedAt"=COALESCE("coachAcceptedAt","createdAt"),"paymentExpiresAt"=COALESCE("paymentExpiresAt","reservationExpiresAt",datetime("createdAt", '+24 hours')) WHERE "kind"='private_course' AND "status"='AWAITING_PAYMENT'`
+    `UPDATE "Booking" SET "coachAcceptedAt"=COALESCE("coachAcceptedAt","createdAt"),"paymentExpiresAt"=COALESCE("paymentExpiresAt","reservationExpiresAt",datetime("createdAt", '+1 hour')) WHERE "kind"='private_course' AND "status"='AWAITING_PAYMENT'`
   );
   await rawExec(
     prisma,
@@ -3389,7 +3402,7 @@ app.post(
           meta,
           status: "PENDING_COACH_CONFIRMATION",
           paymentStatus: "pending",
-          reservationExpiresAt: null,
+          reservationExpiresAt: privateCourseDeadline(),
           coachAcceptedAt: null,
           paymentExpiresAt: null
         }
@@ -3398,7 +3411,7 @@ app.post(
         data: {
           userId: req.user!.id,
           title: "Private course request sent",
-          body: `Your request for ${course.title} with ${coach.name} · ${b.date} · ${b.time} · ${court.name} is waiting for coach confirmation.`,
+          body: `Your request for ${course.title} with ${coach.name} · ${b.date} · ${b.time} · ${court.name} is waiting for coach confirmation within one hour.`,
           link: "/bookings",
           audience: "member",
           type: "booking",
@@ -3411,7 +3424,7 @@ app.post(
         data: {
           userId: coach.user.id,
           title: "New private course request",
-          body: `${member?.name || "A member"} (${member?.email || "No email"} · ${member?.phone || "No phone"}) requested ${course.title} · ${b.date} · ${b.time} · ${court.name}. Request ${created.code}.`,
+          body: `${member?.name || "A member"} (${member?.email || "No email"} · ${member?.phone || "No phone"}) requested ${course.title} · ${b.date} · ${b.time} · ${court.name}. Request ${created.code}. Accept within one hour or the request expires.`,
           link: "/coach/bookings",
           audience: "coach",
           type: "booking",
@@ -3557,7 +3570,7 @@ app.post(
         throw Object.assign(new Error("The court is blocked during this time."), {
           statusCode: 409
         });
-      const paymentExpiresAt = booking.paymentStatus === 'paid' ? null : new Date(now.getTime() + 24 * 60 * 60 * 1000);
+      const paymentExpiresAt = booking.paymentStatus === 'paid' ? null : privateCourseDeadline(now);
       const changed = await tx.booking.updateMany({
         where: { id, status: "PENDING_COACH_CONFIRMATION" },
         data: {

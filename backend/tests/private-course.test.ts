@@ -26,6 +26,25 @@ const schema = execFileSync(
   ],
   { encoding: "utf8" },
 );
+test("one-hour migration handles legacy and numeric dates without extending earlier deadlines", () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec('CREATE TABLE Booking (id TEXT, kind TEXT, status TEXT, createdAt DATETIME, coachAcceptedAt DATETIME, reservationExpiresAt DATETIME, paymentExpiresAt DATETIME)');
+    const start = Date.parse('2026-12-09T10:00:00Z');
+    const insert = db.prepare('INSERT INTO Booking VALUES (?, ?, ?, ?, ?, ?, ?)');
+    insert.run('review', 'private_course', 'PENDING_COACH_CONFIRMATION', start, null, null, null);
+    insert.run('legacy', 'private_course', 'AWAITING_PAYMENT', '2026-12-09 09:00:00', '2026-12-09 10:00:00', '2026-12-10 10:00:00', '2026-12-10 10:00:00');
+    insert.run('earlier', 'private_course', 'AWAITING_PAYMENT', start, start, start + 1800000, start + 86400000);
+    insert.run('confirmed', 'private_course', 'CONFIRMED', start, start, null, null);
+    db.exec(readFileSync(new URL('../prisma/migrations/20261209120000_private_course_one_hour_expiry/migration.sql', import.meta.url), 'utf8'));
+    const row = (id: string) => db.prepare('SELECT * FROM Booking WHERE id = ?').get(id)!;
+    assert.equal(row('review').reservationExpiresAt, start + 3600000);
+    assert.equal(row('legacy').paymentExpiresAt, start + 3600000);
+    assert.equal(row('legacy').reservationExpiresAt, start + 3600000);
+    assert.equal(row('earlier').paymentExpiresAt, start + 1800000);
+    assert.equal(row('confirmed').reservationExpiresAt, null);
+  } finally { db.close(); }
+});
 test("badminton private courses: independent availability, concurrency, acceptance and payment", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "zawana-courts-")),
     file = join(dir, "test.db");
@@ -328,6 +347,9 @@ test("badminton private courses: independent availability, concurrency, acceptan
         JSON.stringify(results),
       );
       bookingId = results.find((r) => r.status === 201)!.value.booking.id;
+      const pending = await db.booking.findUniqueOrThrow({ where: { id: bookingId } });
+      assert.ok(Math.abs(pending.reservationExpiresAt!.getTime() - pending.createdAt.getTime() - 3600000) < 1000);
+
       assert.equal(
         await db.booking.count({
           where: {
@@ -349,7 +371,7 @@ test("badminton private courses: independent availability, concurrency, acceptan
     },
   );
   await t.test(
-    "acceptance gives 24 hours; payment initiation cannot confirm; ownership is enforced",
+    "acceptance gives a fresh one-hour payment window; payment initiation cannot confirm; ownership is enforced",
     async () => {
       assert.equal(
         (
@@ -369,7 +391,7 @@ test("badminton private courses: independent availability, concurrency, acceptan
       assert.equal(
         booking.paymentExpiresAt!.getTime() -
           booking.coachAcceptedAt!.getTime(),
-        24 * 60 * 60 * 1000,
+        60 * 60 * 1000,
       );
       assert.equal(
         (await request(`/member/private-courses/${bookingId}/pay`, "POST", {}))
@@ -419,6 +441,9 @@ test("badminton private courses: independent availability, concurrency, acceptan
           .status,
         409,
       );
+      for (const audience of ['admin', 'badminton_fo']) assert.equal(await db.notification.count({
+        where: { entityId: bookingId, audience, title: 'Private course payment window expired' },
+      }), 1);
       assert.ok(
         (await db.notification.count({
           where: { entityId: bookingId, type: "booking" },
@@ -426,6 +451,23 @@ test("badminton private courses: independent availability, concurrency, acceptan
       );
     },
   );
+  await t.test("coach review expires, notifies all recipients once, and blocks late acceptance", async () => {
+    const requested = await request("/member/private-courses", "POST", input);
+    assert.equal(requested.status, 201);
+    const id = requested.value.booking.id;
+    await db.booking.update({ where: { id }, data: { reservationExpiresAt: new Date(Date.now() - 1) } });
+    const decision = await request(`/coach/private-courses/${id}/decision`, "POST", { decision: "accept" }, coachSession.accessToken);
+    assert.equal(decision.status, 409);
+    assert.equal((await db.booking.findUniqueOrThrow({ where: { id } })).status, "EXPIRED");
+    const notifications = await db.notification.findMany({ where: { entityId: id, title: { in: ["Private course request expired", "Private course reservation released"] } } });
+    assert.equal(notifications.length, 4);
+    assert.ok(notifications.some(n => n.userId === user.id));
+    assert.ok(notifications.some(n => n.userId === coach.id));
+    assert.ok(notifications.some(n => n.audience === "admin"));
+    assert.ok(notifications.some(n => n.audience === "badminton_fo"));
+    await request(availabilityPath());
+    assert.equal(await db.notification.count({ where: { entityId: id } }), 6);
+  });
   await t.test("rejection and cancellation release resources", async () => {
     const requested = await request("/member/private-courses", "POST", input);
     const id = requested.value.booking.id;
