@@ -89,3 +89,23 @@ The production PWA test creates an isolated SQLite fixture/API, builds two disti
 Automated Chromium checks **do not certify actual OS installation or Safari/WebKit behavior**. Before production approval, check Android Chrome, iOS Safari/Home Screen, and desktop Chrome/Edge/Safari on real supported devices: correct icon/name, install/dismiss/standalone hiding, safe areas, login/Google/MFA/logout, each role, cold/offline launch, reconnect, two tabs, suspended tabs, pending external payments, unsaved booking/refund/attendance forms, Update now/Later and a rollback rehearsal. Google/Firebase/OTP and external payment providers are not contacted by isolated local tests. The live Nginx configuration and real device behavior need staging acceptance; no production deployment is performed by this branch.
 
 Test results and any existing regression failures are recorded with the PR so they are not mistaken for physical-device certification.
+
+## Recorded validation · 10 December 2026
+
+- Node 22 two-build production PWA browser checks passed, including portal pausing, unsaved profiles across server identity refresh, two idle-tab reloads, standalone/install-event handling and no queued replay after a committed response is lost.
+- Four update-policy tests passed. Frontend build, frontend/backend TypeScript, all eight lint domains and dependency audit passed (zero reported vulnerabilities).
+- Backend suite: 331 passed, zero failed, four PostgreSQL-only tests skipped locally. Both PostgreSQL CI jobs passed, as did verification and the dedicated PWA job on the pushed revisions.
+- All 61 existing browser journeys passed after targeted fixes/reruns; see [the command inventory](pwa-browser-validation.json). Earlier development runs included hot-reload invalidation, a Chrome startup timeout and fixture routing/locator assumptions. Public renderer/responsive fixtures now block service workers so their mocked APIs remain controlled; the dedicated production PWA suite uses a real API and generated worker.
+- Physical device installation, live Nginx configuration, external provider credentials and production deployment remain subject to the staging/approval procedure above.
+
+### Changed-file map
+
+| Area | Files |
+|---|---|
+| Build and metadata | `vite.config.ts`, `index.html`, package manifests/locks, `public/pwa/*`, `public/offline.html` |
+| Worker and installation | `src/zawana-notifications-sw.ts`, `src/pwa/*`, `src/components/pwa/*`, `src/services/browserPush.ts` |
+| Application integration | `src/main.tsx`, `src/api.ts`, Auth/App contexts, Login/Profile/Settings |
+| HTTP/deployment | `backend/src/server.ts`, `deploy/nginx/pwa-static.conf`, deployment verifier and retirement-worker generator |
+| Verification | dedicated CI PWA job, `scripts/pwa/*`, browser fixture helpers, renderer/responsive fixture isolation |
+
+Build-time glob/minimatch overrides select patched versions used by Workbox; the existing application dependency versions are retained. Implementation follows the [Vite PWA custom-worker guide](https://vite-pwa-org.netlify.app/guide/inject-manifest) and [Workbox static precaching guidance](https://developer.chrome.com/docs/workbox/precaching-dos-and-donts).

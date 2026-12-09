@@ -23,9 +23,14 @@ export function Profile() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  const previousProfile = useRef({ id: user?.id, name: user?.name || "", phone: user?.phone || "" });
   useEffect(() => {
-    setName(user?.name || "");
-    setPhone(user?.phone || "");
+    const previous = previousProfile.current;
+    // Reconnect and same-account token rotation may refresh server details.
+    // Preserve fields edited locally; a different account gets a fresh editor.
+    setName(current => previous.id === user?.id && current !== previous.name ? current : user?.name || "");
+    setPhone(current => previous.id === user?.id && current !== previous.phone ? current : user?.phone || "");
+    previousProfile.current = { id: user?.id, name: user?.name || "", phone: user?.phone || "" };
   }, [user?.id, user?.name, user?.phone]);
 
   const discard = () => {

@@ -21,7 +21,7 @@ const apiPort = await freePort();
 const fixture = join(temp, 'fixture.json');
 writeFileSync(join(temp, 'qa.db'), '');
 const env = { ...process.env, NODE_ENV: 'test', AUTH_MODE: 'database', JWT_SECRET: 'pwa-isolated-test-key-over-thirty-two-characters', DATABASE_URL: `file:${join(temp, 'qa.db')}`, PORT: String(apiPort), COURT_DESK_FIXTURE: fixture };
-let currentRelease = join(temp, 'v1'), apiLogs = '', backend, browser, pauseReads = false;
+let currentRelease = join(temp, 'v1'), apiLogs = '', backend, browser, pauseReads = false, interruptProfileReply = false;
 const calls = [];
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
@@ -29,6 +29,9 @@ const server = createServer(async (req, res) => {
     calls.push({ path: url.pathname, method: req.method });
     if (pauseReads && url.pathname === '/api/auth/me') await new Promise(done => setTimeout(done, 2200));
     const proxy = proxyRequest({ hostname: '127.0.0.1', port: apiPort, path: req.url, method: req.method, headers: req.headers }, response => {
+      if (interruptProfileReply && req.method === 'PATCH' && url.pathname === '/api/profile') {
+        response.resume(); response.on('end', () => res.destroy()); return;
+      }
       res.writeHead(response.statusCode, response.headers); response.pipe(res);
     });
     proxy.on('error', () => { res.writeHead(502); res.end('API unavailable'); }); req.pipe(proxy); return;
@@ -112,8 +115,27 @@ try {
   await second.getByRole('heading', { name: 'Profile', exact: true }).waitFor();
   const name = page.getByLabel('Full name', { exact: true });
   await name.fill('Unsaved profile name');
+  const remoteProfile = await fetch(`${origin}/api/profile`, { method: 'PATCH', headers: { Authorization: `Bearer ${data.memberToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Refreshed server name' }) });
+  assert.equal(remoteProfile.status, 200);
+
   await Promise.all([page.waitForResponse(response => response.url().endsWith('/api/auth/me') && response.status() === 200), second.evaluate(token => localStorage.setItem('zawana_access_token', token), rotation)]);
   assert.equal(await name.inputValue(), 'Unsaved profile name', 'Same-account rotation preserves unsaved forms');
+  // Lose a mutation response AFTER the backend commits it. The shared API
+  // wrapper must not replay it when health/reconnection succeeds.
+  const profileWritesBefore = calls.filter(call => call.path === '/api/profile' && call.method === 'PATCH').length;
+  interruptProfileReply = true;
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await page.getByRole('alert', { name: 'Offline status' }).waitFor();
+  const writesAfterFailure = calls.filter(call => call.path === '/api/profile' && call.method === 'PATCH').length;
+  assert.ok(writesAfterFailure > profileWritesBefore);
+  interruptProfileReply = false;
+  await page.getByRole('button', { name: 'Check connection', exact: true }).click();
+  await page.getByText(/Connection restored/).waitFor();
+  assert.equal(calls.filter(call => call.path === '/api/profile' && call.method === 'PATCH').length, writesAfterFailure);
+  await page.reload(); // Deliberate reconciliation/reset, never an automatic replay.
+  await page.getByRole('heading', { name: 'Profile', exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Full name', { exact: true }).inputValue(), 'Unsaved profile name');
+
   await second.evaluate(token => localStorage.setItem('zawana_access_token', token), data.foToken);
   await until(async () => page.url().includes('/badminton-fo'), 'role switch resets workspace');
   assert.equal(await page.getByLabel('Full name', { exact: true }).count(), 0);
@@ -177,8 +199,12 @@ try {
   await checkCache(page);
   await until(async () => !(await cacheInventory(page)).some(entry => entry.name === oldCache), 'safe old-cache cleanup');
   for (const width of [1440, 390, 320]) { await page.setViewportSize({ width, height: 900 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await page.screenshot({ path: join(artifacts, `install-${width}.png`) }); }
+  await page.evaluate(() => { history.pushState({}, '', '/achievements'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  await until(() => page.getByRole('button', { name: 'Install Zawana', exact: true }).count().then(count => count === 0), 'install control unmounted');
   await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
-  assert.equal(await page.getByRole('button', { name: 'Install Zawana', exact: true }).count(), 0);
+  await page.evaluate(() => { history.pushState({}, '', '/login'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  await page.getByRole('heading', { name: 'Sign in to Zawana' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Install Zawana', exact: true }).count(), 0, 'Installation is remembered even while the control is unmounted');
   const iosContext = await createRegressionContext(browser, { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1', viewport: { width: 390, height: 844 } });
   const ios = await iosContext.newPage(); await ios.goto(`${origin}/login`); await ios.getByRole('button', { name: 'Install Zawana', exact: true }).click(); await ios.getByText(/In Safari, open the Share menu/).waitFor();
   await ios.screenshot({ path: join(artifacts, 'ios-instructions.png') }); await iosContext.close();
@@ -189,7 +215,7 @@ try {
   assert.equal(await standalone.getByRole('button', { name: 'Install Zawana', exact: true }).count(), 0);
   await standaloneContext.close();
   assert.deepEqual(errors, []);
-  writeFileSync(join(artifacts, 'result.json'), JSON.stringify({ ok: true, checks: ['manifest and icon dimensions', 'production worker scope', 'static-only Cache Storage', 'API network-only/no-store', 'native-prompt event lifecycle', 'iOS instruction rendering', 'same-account rotation preserves edits', 'cross-tab role switching and logout', 'offline business controls and no replay', 'reconnection', 'offline deep links', 'prompted updates and Later', 'dirty second tab blocks activation', 'dirty local form blocks update', 'coordinated reload of two idle tabs and cache cleanup', 'responsive install UI'], limitations: ['Physical Android/iOS/desktop OS installation and Safari service-worker behavior require device acceptance.'], artifacts }, null, 2));
+  writeFileSync(join(artifacts, 'result.json'), JSON.stringify({ ok: true, checks: ['manifest and icon dimensions', 'production worker scope', 'static-only Cache Storage', 'API network-only/no-store', 'native-prompt event lifecycle', 'iOS instruction rendering', 'same-account rotation preserves edits', 'cross-tab role switching and logout', 'offline portal/business controls and no replay after a committed response is lost', 'reconnection', 'offline deep links', 'prompted updates and Later', 'dirty second tab blocks activation', 'dirty local form blocks update', 'coordinated reload of two idle tabs and cache cleanup', 'responsive install UI'], limitations: ['Physical Android/iOS/desktop OS installation and Safari service-worker behavior require device acceptance.'], artifacts }, null, 2));
   console.log(`PWA production checks passed. Artifacts: ${artifacts}`);
   await context.close();
 } catch (error) {

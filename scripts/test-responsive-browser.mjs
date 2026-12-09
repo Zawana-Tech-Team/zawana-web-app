@@ -37,7 +37,7 @@ try {
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader'], ...(process.env.RESPONSIVE_BROWSER_EXECUTABLE_PATH ? { executablePath: process.env.RESPONSIVE_BROWSER_EXECUTABLE_PATH } : existsSync(chrome) ? { executablePath: chrome } : {}) });
   const createPage = async (width, height) => {
-    const context = await createRegressionContext(browser, { viewport: { width, height }, reducedMotion: 'no-preference' });
+    const context = await createRegressionContext(browser, { viewport: { width, height }, reducedMotion: 'no-preference', serviceWorkers: 'block' });
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/api/**', route => {
