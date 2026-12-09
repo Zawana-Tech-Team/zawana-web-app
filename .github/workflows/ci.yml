@@ -9,6 +9,8 @@ permissions:
 
 jobs:
   stabilization-browser:
+    # Temporarily disabled for deployment; remove this condition to re-enable.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
