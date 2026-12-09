@@ -2,7 +2,7 @@
 
 ## Scope and review
 
-Implemented on `feature/coach-availability-brand`, stacked on `feature/pwa-support` (PR #20). The PWA work stays separately reviewable. No merge or production deployment is authorized by this change. The original working checkout and its unrelated pending work are preserved.
+Implemented on `feature/coach-availability-brand`, rebased onto latest main after PR #20 was merged. The PWA work remains separately documented in that PR. No merge or production deployment of this feature is authorized by this change. The original working checkout and its unrelated pending work are preserved.
 
 The supplied Desktop `ref1.png` and `ref2.png` informed the summary cards, filters, weekly grid and daily focus list. Session content and metrics come from application records; screenshot example people, sessions and counts are not production data.
 
@@ -97,7 +97,7 @@ Local artifacts: `artifacts/coach-availability`, `artifacts/photography`, `artif
 
 ## Deployment, acceptance and rollback
 
-1. Review/merge the PWA and this dependent feature in order, only after approval. Preserve existing reverse-proxy, exact-SHA release and backup procedures.
+1. PWA PR #20 is already on main. Review this feature and merge only after approval. Preserve existing reverse-proxy, exact-SHA release and backup procedures.
 2. Back up the database; run the matching provider migration before starting the new backend. For SQLite: `pnpm --dir backend exec prisma migrate deploy`. For PostgreSQL: `pnpm --dir backend run prisma:migrate:postgres` followed by the existing PostgreSQL client/build procedure.
 3. Confirm a coach's linked working hours, date/timezone and block ownership on staging. Check member/coach/FO/admin availability, a competing booking, rescheduling, cancellation/refund release and one-hour expiry. Link ambiguous legacy hours only after verifying coach identity.
 4. Release backend and web together so the new revision/block endpoints exist when the new UI loads. Run the existing PWA HTTPS/scope/cache-header verifier and prompted-update acceptance procedure. Existing installed clients update through the safe PWA prompt.
