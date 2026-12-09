@@ -377,7 +377,7 @@ export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (
           <fieldset disabled={busy}><legend className="mb-2 text-xs font-medium text-zawana-500">Payment method</legend><div className="grid grid-cols-2 gap-2">{['Cash', 'Manual (simulated)'].map(method => <button key={method} type="button" aria-pressed={paymentMethod === method} onClick={() => setPaymentMethod(method)} className={`min-h-11 rounded-xl border text-sm font-medium transition focus-visible:ring-2 focus-visible:ring-zawana-gold ${paymentMethod === method ? 'border-zawana-950 bg-zawana-950 text-white' : 'border-zawana-border text-zawana-500 hover:border-zawana-500'}`}>{method === 'Cash' ? 'Cash' : 'Online Payment'}</button>)}</div></fieldset>
           <label className="block text-xs font-medium text-zawana-500">Discount (%)<div className="relative mt-2"><input disabled={busy} type="number" min="0" max="100" step="0.01" className="w-full rounded-xl border !pr-10 text-sm text-zawana-950" value={discountPercent} onChange={e => setDiscountPercent(e.target.value)} aria-invalid={!validDiscount} aria-describedby={!validDiscount ? 'activation-discount-error' : undefined} /><span aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-zawana-500">%</span></div></label>
           {!validDiscount && <p id="activation-discount-error" role="alert" className="text-xs text-red-700">Enter a discount from 0 to 100%.</p>}
-          <dl className="space-y-3 text-sm"><div className="flex justify-between gap-3"><dt className="text-zawana-500">Package price</dt><dd>{money(salePackage?.price || 0)}</dd></div><div className="flex justify-between gap-3"><dt className="text-zawana-500">Discount{validDiscount && percent > 0 ? ` (${percent}%)` : ''}</dt><dd className={discountAmount > 0 ? 'text-emerald-700' : ''}>−{money(discountAmount)}</dd></div></dl>
+          <dl className="space-y-3 text-sm"><div className="flex justify-between gap-3"><dt className="text-zawana-500">Package price</dt><dd>{money(salePackage?.price || 0)}</dd></div><div className="flex justify-between gap-3"><dt className="text-zawana-500">Discount{validDiscount && percent > 0 ? ` (${percent}%)` : ''}</dt><dd className={discountAmount > 0 ? 'text-zawana-blue-muted' : ''}>−{money(discountAmount)}</dd></div></dl>
           <div className="border-t border-zawana-border pt-5"><p className="text-xs text-zawana-500">Total due · {paymentMethod}</p><p aria-live="polite" className="mt-1 text-3xl font-semibold tracking-tight">{money(finalAmount)}</p></div>
           {actionError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{actionError}</p>}
           <div><Button className="w-full" loading={busy} disabled={!packageId || !validDiscount || (customerType === 'member' ? !selectedStudent : walkIn.name.trim().length < 2 || walkIn.phone.trim().length < 5)} onClick={buy}>{busy ? 'Activating…' : 'Activate package'}{!busy && <ArrowRight size={16} aria-hidden="true" />}</Button><p className="mt-3 text-center text-xs leading-relaxed text-zawana-500">Activate after receiving payment.<br />Package access starts immediately.</p></div>
@@ -467,7 +467,7 @@ export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (
                 <div className="flex items-center justify-between">
                   <b>{x.studentName}</b>
                   <span
-                    className={`rounded-full px-2 py-1 text-[9px] font-black uppercase ${x.status === 'active' && x.expiryDate >= today && x.sessionsRemaining > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}
+                    className={`rounded-full px-2 py-1 text-[9px] font-black uppercase ${x.status === 'active' && x.expiryDate >= today && x.sessionsRemaining > 0 ? 'bg-zawana-blue-tint text-zawana-blue-muted' : 'bg-red-100 text-red-700'}`}
                   >
                     {!x.categoryCode ? 'REVIEW' : x.expiryDate < today ? 'EXPIRED' : x.sessionsRemaining <= 0 ? 'EXHAUSTED' : x.startDate > today ? 'PENDING' : x.status.toUpperCase()}
                   </span>
@@ -554,7 +554,7 @@ export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (
                   <b className="mt-1 block">{current.startDate}</b>
                 </div>
                 <div
-                  className={`rounded-2xl p-4 ${expired || Number(current.sessionsRemaining) <= 0 ? 'bg-red-50 text-red-700' : low ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}
+                  className={`rounded-2xl p-4 ${expired || Number(current.sessionsRemaining) <= 0 ? 'bg-red-50 text-red-700' : low ? 'bg-amber-50 text-amber-700' : 'bg-zawana-blue-soft text-zawana-blue-muted'}`}
                 >
                   <p className="text-xs opacity-70">Access status</p>
                   <b className="mt-1 block">

@@ -20,7 +20,7 @@ function QrCard({ slot, qr, options, otherCategory, loading, onUpdated }: Slot &
   useEffect(() => {
     setImage(''); if (!qrToken || qrStatus !== 'ACTIVE') return;
     let active = true;
-    import('qrcode').then(({ default: QRCode }) => QRCode.toDataURL(`${location.origin}/check-in#${qrToken}`, { width: 420, margin: 3, errorCorrectionLevel: 'M', color: { dark: '#19392b', light: '#ffffff' } })).then(value => { if (active) setImage(value); }).catch(() => { if (active) setError('Could not render QR. Refresh the desk to retry.'); });
+    import('qrcode').then(({ default: QRCode }) => QRCode.toDataURL(`${location.origin}/check-in#${qrToken}`, { width: 420, margin: 3, errorCorrectionLevel: 'M', color: { dark: '#161442', light: '#ffffff' } })).then(value => { if (active) setImage(value); }).catch(() => { if (active) setError('Could not render QR. Refresh the desk to retry.'); });
     return () => { active = false; };
   }, [qrToken, qrStatus]);
   const generate = async (regenerate = false) => {

@@ -1,8 +1,8 @@
 .zawana-public {
   --public-gold: #c4af49;
-  --public-charcoal: #161819;
-  --public-paper: #f3f1ea;
-  --public-muted: #b3b4ad;
+  --public-charcoal: #161442;
+  --public-paper: #f5f5fa;
+  --public-muted: #a2a3ae;
   --public-line: rgb(255 255 255 / 18%);
   background: var(--public-charcoal);
   color: var(--public-paper);
@@ -44,7 +44,7 @@
 .public-light {
   background: var(--public-paper);
   color: var(--public-charcoal);
-  --public-line: rgb(22 24 25 / 20%);
+  --public-line: rgb(22 20 66 / 20%);
 }
 .public-eyebrow,
 .public-small {
@@ -142,7 +142,7 @@
 }
 .public-button--outline {
   border-color: rgb(255 255 255 / 45%);
-  background: rgb(22 24 25 / 16%);
+  background: rgb(22 20 66 / 16%);
 }
 .public-button--outline:hover {
   background: rgb(255 255 255 / 12%);
@@ -387,8 +387,8 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, rgb(12 15 14 / 80%), rgb(12 15 14 / 30%)),
-    linear-gradient(0deg, #161819 0%, transparent 40%, rgb(12 15 14 / 22%) 90%);
+    linear-gradient(90deg, rgb(22 20 66 / 80%), rgb(22 20 66 / 30%)),
+    linear-gradient(0deg, #161442 0%, transparent 40%, rgb(22 20 66 / 22%) 90%);
 }
 .hero-content {
   position: relative;
@@ -429,7 +429,7 @@
   max-width: 400px;
   font-size: 14px;
   line-height: 1.8;
-  color: #d5d6ce;
+  color: #d5d6d8;
   margin-bottom: 30px;
 }
 .hero-note {
@@ -439,7 +439,7 @@
   width: 225px;
   border-top: 1px solid var(--public-gold);
   padding: 20px;
-  background: rgb(22 24 25 / 64%);
+  background: rgb(22 20 66 / 64%);
   backdrop-filter: blur(8px);
 }
 .hero-note__index {
@@ -479,7 +479,7 @@
   gap: 30px;
 }
 .cinematic-hero--three {
-  background: #111715;
+  background: #161442;
 }
 .hero-three-scene {
   position: absolute;
@@ -492,7 +492,7 @@
 .hero-three-fallback {
   position: absolute;
   inset: 0;
-  background: #111715;
+  background: #161442;
   overflow: hidden;
 }
 .hero-three-fallback__court {
@@ -524,12 +524,12 @@
   background:
     linear-gradient(
       90deg,
-      #111715 0%,
-      rgb(17 23 21 / 95%) 25%,
-      rgb(17 23 21 / 40%) 53%,
+      #161442 0%,
+      rgb(22 20 66 / 95%) 25%,
+      rgb(22 20 66 / 40%) 53%,
       transparent 73%
     ),
-    linear-gradient(0deg, #161819 0%, transparent 18%);
+    linear-gradient(0deg, #161442 0%, transparent 18%);
 }
 .cinematic-hero--three h1 {
   font-size: clamp(46px, 5.7vw, 96px);
@@ -562,7 +562,7 @@
   padding: 10px 14px;
   border: 1px solid rgb(255 255 255 / 18%);
   color: var(--public-paper);
-  background: rgb(17 23 21 / 50%);
+  background: rgb(22 20 66 / 50%);
   font-size: 9px;
   letter-spacing: 0.08em;
 }
@@ -584,7 +584,7 @@
     height: 430px;
   }
   .cinematic-hero--three .hero-shade {
-    background: linear-gradient(0deg, #161819 0%, transparent 12%, transparent 41%, #111715 50%);
+    background: linear-gradient(0deg, #161442 0%, transparent 12%, transparent 41%, #161442 50%);
   }
   .hero-scene-caption {
     top: auto;
@@ -620,7 +620,7 @@
 .recovery-copy > p:not(.public-lead):not(.public-eyebrow) {
   font-size: 14px;
   line-height: 1.9;
-  color: #5a5c57;
+  color: #53526b;
   margin-top: 22px;
 }
 .philosophy-copy .public-text-link {
@@ -749,7 +749,7 @@
 .badminton-experience {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  background: #202322;
+  background: #1d1b47;
 }
 .badminton-photo {
   position: relative;
@@ -833,7 +833,7 @@
 .performance-experience {
   background: var(--public-gold);
   color: var(--public-charcoal);
-  --public-line: rgb(22 24 25 / 25%);
+  --public-line: rgb(22 20 66 / 25%);
 }
 .performance-experience .public-eyebrow > span:first-child {
   color: #161442;
@@ -953,7 +953,7 @@
   border-bottom: 1px solid var(--public-line);
 }
 .membership-options .is-selected {
-  background: #232622;
+  background: #1d1b47;
 }
 .membership-options input {
   position: absolute;
@@ -1060,14 +1060,14 @@
 .community-story > p:not(.public-small) {
   font-size: 13px;
   line-height: 1.8;
-  color: #5a5c57;
+  color: #53526b;
 }
 .community-story .public-text-link {
   margin-top: 20px;
 }
 .community-status {
   padding-block: 20px 40px;
-  color: #5a5c57;
+  color: #53526b;
   font-size: 13px;
 }
 .zawana-public .partners-section {
@@ -1095,7 +1095,7 @@
 .closing-shade {
   position: absolute;
   inset: 0;
-  background: rgb(10 14 12 / 75%);
+  background: rgb(22 20 66 / 75%);
 }
 .closing-content {
   position: relative;
@@ -1109,7 +1109,7 @@
 }
 .closing-content > div > p {
   font-size: 14px;
-  color: #d5d6ce;
+  color: #d5d6d8;
   margin-bottom: 30px;
 }
 .closing-signature {

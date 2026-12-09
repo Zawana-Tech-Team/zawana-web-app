@@ -219,7 +219,7 @@ export function Bookings() {
     {message &&
       <p
         role="status"
-        className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800"
+        className="mb-4 rounded-xl border border-zawana-blue-border bg-zawana-blue-soft p-4 text-sm font-semibold text-zawana-blue"
       >
         {message}
       </p>}

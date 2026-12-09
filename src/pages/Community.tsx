@@ -15,7 +15,7 @@ export function Community() {
         'Performance Lab Notes'
       ].map((x, i) =>
         <Card key={x} className="overflow-hidden">
-          <div className="h-40 bg-[linear-gradient(135deg,#15191a,#2a302d)]" />
+          <div className="h-40 bg-[linear-gradient(135deg,#15191a,#161442)]" />
           <div className="p-6">
             <p className="text-xs font-bold tracking-widest text-zawana-accent">
               {i % 2 ? 'COMMUNITY' : 'ZAWANA ATHLETE'}

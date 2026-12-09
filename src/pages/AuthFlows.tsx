@@ -181,7 +181,7 @@ export function ForgotPassword() {
           {error}
         </p>}
       {message &&
-        <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
+        <p role="status" className="rounded-xl bg-zawana-blue-soft p-3 text-sm text-zawana-blue">
           {message}
         </p>}
       {(ready || mode !== 'resetPassword') &&
@@ -235,7 +235,7 @@ export function AuthAction() {
     <div className="space-y-4">
       <p
         role={error ? 'alert' : 'status'}
-        className={`rounded-xl p-4 text-sm ${error ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'}`}
+        className={`rounded-xl p-4 text-sm ${error ? 'bg-red-50 text-red-700' : 'bg-zawana-blue-soft text-zawana-blue'}`}
       >
         {error || message}
       </p>

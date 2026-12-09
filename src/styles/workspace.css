@@ -2,11 +2,11 @@
 .zawana-workspace,
 .workspace-page,
 .zawana-auth {
-  --color-zawana-page: #f3f1ea;
-  --color-zawana-surface-muted: #f7f6f0;
-  --color-zawana-900: #f7f6f0;
-  --color-zawana-800: #eeeee6;
-  --color-zawana-border: #dddfd5;
+  --color-zawana-page: #f5f5fa;
+  --color-zawana-surface-muted: #f5f5fa;
+  --color-zawana-900: #f5f5fa;
+  --color-zawana-800: #ededf5;
+  --color-zawana-border: #e1e2eb;
   --color-zawana-accent: #3b395f;
   --color-zawana-gold: #c4af49;
   --color-zawana-purple: #dfce75;
@@ -15,7 +15,7 @@
   color: #17191c;
 }
 .zawana-workspace {
-  background: #f3f1ea;
+  background: #f5f5fa;
 }
 .workspace-main {
   min-width: 0;
@@ -29,7 +29,7 @@
   justify-content: space-between;
   gap: 28px;
   padding: 28px 32px;
-  border-bottom: 1px solid #dddfd5;
+  border-bottom: 1px solid #e1e2eb;
 }
 .info-header nav {
   display: flex;
@@ -54,9 +54,9 @@
   justify-content: space-between;
   gap: 24px;
   padding: 30px 32px;
-  border-top: 1px solid #dddfd5;
+  border-top: 1px solid #e1e2eb;
   font-size: 10px;
-  color: #535e4d;
+  color: #53526b;
 }
 .info-footer > a {
   display: inline-flex;
@@ -111,7 +111,7 @@
   }
 }
 .workspace-header {
-  background: rgb(243 241 234 / 95%);
+  background: rgb(245 245 250 / 95%);
   height: 80px;
 }
 .workspace-header > div:first-of-type p:first-child {
@@ -123,20 +123,20 @@
   height: 40px;
 }
 .workspace-sidebar {
-  --color-zawana-950: #f3f1ea;
-  --color-zawana-900: #222724;
-  --color-zawana-800: #272d28;
-  --color-zawana-600: #c7cbbf;
-  --color-zawana-500: #a5ab9e;
-  --color-zawana-400: #929b88;
-  --color-zawana-border: #343b33;
+  --color-zawana-950: #f5f5fa;
+  --color-zawana-900: #1d1b47;
+  --color-zawana-800: #1d1b47;
+  --color-zawana-600: #d5d6d8;
+  --color-zawana-500: #a2a3ae;
+  --color-zawana-400: #a2a3ae;
+  --color-zawana-border: #3b395f;
   --color-zawana-accent: #c4af49;
-  --color-zawana-gold-soft: #333528;
-  background: #161c18;
-  color: #f3f1ea;
+  --color-zawana-gold-soft: #3b395f;
+  background: #161442;
+  color: #f5f5fa;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: #4a5144 transparent;
+  scrollbar-color: #53526b transparent;
 }
 .workspace-sidebar > div:first-child {
   min-height: 80px;
@@ -151,11 +151,11 @@
   font-weight: 500;
 }
 .workspace-sidebar nav a[aria-current='page'] {
-  background: #333528;
+  background: #3b395f;
   color: #e1d27b;
 }
 .workspace-sidebar nav a:not([aria-current='page']):hover {
-  background: #272d28;
+  background: #1d1b47;
   color: #fff;
 }
 .workspace-sidebar nav a[aria-current='page']::before {
@@ -165,7 +165,7 @@
   border-radius: 7px;
 }
 .workspace-sidebar button.bg-white {
-  background: #222724;
+  background: #1d1b47;
 }
 .workspace-sidebar :focus-visible {
   outline-color: #c4af49;
@@ -181,14 +181,14 @@
   justify-content: space-between;
   align-items: center;
   gap: 18px;
-  border-bottom: 1px solid #dddfd5;
+  border-bottom: 1px solid #e1e2eb;
   padding-bottom: 18px;
   margin-bottom: 28px;
 }
 .workspace-page__trail > span {
   font-size: 8px;
   letter-spacing: 0.2em;
-  color: #686b60;
+  color: #53526b;
 }
 .workspace-page__trail > a {
   display: flex;
@@ -196,7 +196,7 @@
   gap: 10px;
   min-height: 28px;
   font-size: 11px;
-  color: #4c5146;
+  color: #53526b;
 }
 .workspace-page__heading {
   padding-bottom: 8px;
@@ -214,7 +214,7 @@
 .workspace-page .zawana-card,
 .zawana-auth .zawana-card {
   border-radius: 12px;
-  box-shadow: 0 3px 14px rgb(24 32 21 / 3%);
+  box-shadow: 0 3px 14px rgb(22 20 66 / 3%);
 }
 .workspace-page .zawana-button,
 .zawana-auth .zawana-button {
@@ -238,11 +238,11 @@
 }
 .workspace-page .zawana-button--secondary,
 .zawana-auth .zawana-button--secondary {
-  border-color: #cbd0c0;
+  border-color: #e1e2eb;
 }
 .workspace-page .zawana-button--secondary:hover,
 .zawana-auth .zawana-button--secondary:hover {
-  background: #f3f1ea;
+  background: #f5f5fa;
 }
 .workspace-page .zawana-badge {
   font-size: 10px;
@@ -274,21 +274,21 @@
   line-height: 1.6;
 }
 .workspace-page .grid > .zawana-stat:first-child {
-  background: #20281f;
-  color: #f3f1ea;
-  border-color: #20281f;
+  background: #161442;
+  color: #f5f5fa;
+  border-color: #161442;
   border-top-color: #c4af49;
 }
 .workspace-page .grid > .zawana-stat:first-child > p {
-  color: #bcc3b0;
+  color: #d5d6d8;
 }
 .workspace-page .grid > .zawana-stat:first-child > p:nth-child(2) {
-  color: #f3f1ea;
+  color: #f5f5fa;
 }
 .workspace-page :is(input:not([type='checkbox']):not([type='radio']), select, textarea),
 .zawana-auth :is(input:not([type='checkbox']):not([type='radio']), select, textarea) {
   border-radius: 7px;
-  border-color: #cbd0c0;
+  border-color: #e1e2eb;
   font-size: 13px;
   min-height: 44px;
 }
@@ -320,19 +320,19 @@
   font-size: 12px;
 }
 .workspace-page table thead {
-  background: #f7f7f0;
+  background: #f5f5fa;
 }
 .workspace-page table th {
-  color: #5a6052;
+  color: #53526b;
   font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   padding-block: 16px;
-  border-bottom: 1px solid #dddfd5;
+  border-bottom: 1px solid #e1e2eb;
 }
 .workspace-page table td {
-  border-bottom: 1px solid #eeeee6;
+  border-bottom: 1px solid #ededf5;
   padding-block: 16px;
 }
 .workspace-page table tbody tr:last-child td {
@@ -340,7 +340,7 @@
 }
 .workspace-page table tbody tr:hover,
 .workspace-page table tbody tr:focus-within {
-  background: #fafaf4;
+  background: #f5f5fa;
 }
 .workspace-page h2 {
   letter-spacing: -0.035em;
@@ -353,8 +353,8 @@
 .workspace-cover {
   position: relative;
   overflow: hidden;
-  background: #1c251d;
-  color: #f3f1ea;
+  background: #161442;
+  color: #f5f5fa;
   min-height: 250px;
   border-radius: 12px;
 }
@@ -370,7 +370,7 @@
 .workspace-cover__shade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, #1c251d 15%, rgb(28 37 29 / 94%) 40%, rgb(28 37 29 / 25%) 75%);
+  background: linear-gradient(90deg, #161442 15%, rgb(22 20 66 / 94%) 40%, rgb(22 20 66 / 25%) 75%);
 }
 .workspace-cover__copy {
   position: relative;
@@ -397,7 +397,7 @@
   max-width: 460px;
   font-size: 12px;
   line-height: 1.7;
-  color: #c4cbba;
+  color: #d5d6d8;
 }
 .workspace-cover__copy > a {
   display: inline-flex;
@@ -417,12 +417,12 @@
   letter-spacing: 0.14em;
 }
 .zawana-auth {
-  background: #f3f1ea;
+  background: #f5f5fa;
 }
 .auth-editorial {
   position: relative;
   padding: 40px;
-  background: #161c18;
+  background: #161442;
   overflow: hidden;
 }
 .auth-editorial__brand {
@@ -432,7 +432,7 @@
 }
 .auth-editorial__brand .text-zawana-950,
 .auth-editorial__brand .text-zawana-500 {
-  color: #f3f1ea;
+  color: #f5f5fa;
 }
 .auth-editorial__photo {
   position: absolute;
@@ -469,7 +469,7 @@
   right: 40px;
   bottom: 35px;
   z-index: 2;
-  color: #c4cbba;
+  color: #d5d6d8;
   font-size: 8px;
   letter-spacing: 0.12em;
   border-top: 1px solid rgb(255 255 255 / 20%);
@@ -532,7 +532,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top: 1px solid #dddfd5;
+  border-top: 1px solid #e1e2eb;
   padding-top: 22px;
   margin-top: 26px;
   font-size: 12px;
@@ -546,8 +546,8 @@
   margin-bottom: 32px;
   border-radius: 12px;
   overflow: hidden;
-  background: #20281f;
-  color: #f3f1ea;
+  background: #161442;
+  color: #f5f5fa;
 }
 .service-intro > div {
   padding: 30px;
@@ -569,7 +569,7 @@
   max-width: 400px;
   font-size: 12px;
   line-height: 1.8;
-  color: #c4cbba;
+  color: #d5d6d8;
 }
 .service-intro > img {
   width: 100%;
@@ -578,14 +578,14 @@
   object-fit: cover;
 }
 .service-intro--revive {
-  background: #e8e9df;
-  color: #1c251d;
+  background: #ededf5;
+  color: #161442;
 }
 .service-intro--revive > div > p {
   color: #3b395f;
 }
 .service-intro--revive > div > span {
-  color: #535e4d;
+  color: #53526b;
 }
 @media (max-width: 767px) {
   .service-intro {
@@ -639,7 +639,7 @@
     opacity: 0.5;
   }
   .workspace-cover__shade {
-    background: linear-gradient(90deg, rgb(28 37 29 / 93%), rgb(28 37 29 / 55%));
+    background: linear-gradient(90deg, rgb(22 20 66 / 93%), rgb(22 20 66 / 55%));
   }
   .workspace-cover__signature {
     display: none;

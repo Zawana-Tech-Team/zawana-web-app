@@ -104,7 +104,7 @@ export function GymCheckIn() {
     {notice &&
       <p
         role="status"
-        className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm font-bold text-emerald-800"
+        className="mb-4 rounded-xl bg-zawana-blue-soft p-3 text-sm font-bold text-zawana-blue"
       >
         {notice}
       </p>}

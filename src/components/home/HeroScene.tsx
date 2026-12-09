@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { useReducedMotion } from 'framer-motion';
 import HeroFallback from './HeroFallback';
 
-const FEATHER_COLORS = ['#f8f8f4', '#f2f3ef', '#fbfbf8', '#f4f5f1'];
+const FEATHER_COLORS = ['#f8f8f4', '#f5f5fa', '#fbfbf8', '#f5f5fa'];
 
 function createFeatherVane() {
   const positions: number[] = [];
@@ -90,10 +90,10 @@ function Feather({
         />
       </mesh>
       <mesh geometry={rachis} position={[0, 0.32, 0.41]} quaternion={rachisRotation}>
-        <meshStandardMaterial color="#c8cbc5" roughness={0.72} />
+        <meshStandardMaterial color="#d5d6d8" roughness={0.72} />
       </mesh>
       <lineSegments geometry={ribs}>
-        <lineBasicMaterial color="#c2c5be" transparent opacity={0.72} depthWrite={false} />
+        <lineBasicMaterial color="#a2a3ae" transparent opacity={0.72} depthWrite={false} />
       </lineSegments>
     </group>
   );
@@ -210,11 +210,11 @@ function Racket() {
         <meshStandardMaterial color="#c4af49" metalness={0.75} roughness={0.28} />
       </mesh>
       <lineSegments geometry={strings}>
-        <lineBasicMaterial color="#b4b8ad" transparent opacity={0.38} />
+        <lineBasicMaterial color="#a2a3ae" transparent opacity={0.38} />
       </lineSegments>
       <mesh position={[0, -1.72, 0]}>
         <cylinderGeometry args={[0.018, 0.022, 1.4, 10]} />
-        <meshStandardMaterial color="#656a61" metalness={0.8} roughness={0.3} />
+        <meshStandardMaterial color="#53526b" metalness={0.8} roughness={0.3} />
       </mesh>
       <mesh position={[0, -2.5, 0]}>
         <cylinderGeometry args={[0.07, 0.073, 0.62, 12]} />
@@ -238,11 +238,11 @@ function CourtStage() {
     <group position={[0, -2.35, -0.4]} rotation={[0, -0.35, 0]}>
       <mesh position={[0, -0.09, 0]}>
         <boxGeometry args={[4.8, 0.18, 8]} />
-        <meshStandardMaterial color="#30332d" metalness={0.4} roughness={0.55} />
+        <meshStandardMaterial color="#161442" metalness={0.4} roughness={0.55} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[4.6, 7.8]} />
-        <meshStandardMaterial color="#17392f" roughness={0.9} />
+        <meshStandardMaterial color="#1d1b47" roughness={0.9} />
       </mesh>
       <lineSegments geometry={lines}>
         <lineBasicMaterial color="#c4af49" transparent opacity={0.48} />
@@ -266,7 +266,7 @@ function Scene({
       <ambientLight intensity={0.8} />
       <directionalLight position={[-3, 5, 5]} intensity={3.2} color="#f7f5e9" />
       <directionalLight position={[5, 1, -3]} intensity={2.5} color="#c4af49" />
-      <directionalLight position={[0, -2, 3]} intensity={0.7} color="#b8c9c2" />
+      <directionalLight position={[0, -2, 3]} intensity={0.7} color="#d5d6d8" />
       <group
         position={compact ? [0.3, -0.2, 0] : [viewport.width * 0.21, 0.15, 0]}
         scale={compact ? 0.95 : Math.min(1, viewport.width / 10)}
@@ -356,7 +356,7 @@ export default function HeroScene({ paused = false }: { paused?: boolean }) {
 
   const onCreated = useCallback(({ gl }: RootState) => {
     setCanvas(gl.domElement);
-    gl.setClearColor('#111715', 1);
+    gl.setClearColor('#161442', 1);
     gl.toneMapping = THREE.ACESFilmicToneMapping;
     gl.toneMappingExposure = 1.1;
     setSceneReady(true);

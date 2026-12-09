@@ -252,7 +252,7 @@ export function Profile() {
               {notice && (
                 <p
                   role="status"
-                  className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800"
+                  className="flex items-center gap-2 rounded-xl bg-zawana-blue-soft p-3 text-sm text-zawana-blue"
                 >
                   <Check size={16} className="shrink-0" />
                   {notice}

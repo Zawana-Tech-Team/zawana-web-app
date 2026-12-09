@@ -158,7 +158,7 @@ export function CafeCustomer() {
             {error}
           </p>}
         {success &&
-          <p role="status" className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
+          <p role="status" className="mt-4 rounded-lg bg-zawana-blue-soft p-3 text-sm text-zawana-blue">
             {success}
           </p>}
         <Button

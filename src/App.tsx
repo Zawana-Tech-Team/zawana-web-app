@@ -3,6 +3,7 @@ import { PackageReauthentication } from './components/PackageReauthentication';
 import { PageSkeleton } from './components/UI';
 import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Construction } from 'lucide-react';
 // @ts-expect-error ScrollToTop is a JSX module without a TypeScript declaration.
 import ScrollToTop from './components/ScrollToTop';
 import RoleLayout from './components/RoleLayout';
@@ -94,6 +95,18 @@ const MemberTraining = lazy(() => import('./pages/MemberTraining'));
 
 function RouteLoading() { return <PageSkeleton />; }
 
+function WebsiteDevelopmentNotice() {
+  return (
+    <div className="website-development-notice" role="note" aria-label="Website development notice">
+      <span className="website-development-notice__icon" aria-hidden="true">
+        <Construction size={15} strokeWidth={2} />
+      </span>
+      <strong>Website under development</strong>
+      <span className="website-development-notice__detail">We’re still making improvements.</span>
+    </div>
+  );
+}
+
 function WebsiteTestingNotice() {
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -167,7 +180,7 @@ function RemovedCourseFinance({role}:{role:'admin'|'badminton_fo'|'coach'}){
 }
 
 export default function App() {
-  return <><WebsiteTestingNotice /><Suspense fallback={<RouteLoading />}>
+  return <><WebsiteDevelopmentNotice /><WebsiteTestingNotice /><Suspense fallback={<RouteLoading />}>
     <ScrollToTop />
     <><PackageReauthentication /><Routes>
       <Route path="/admin/course-finance" element={<Guard role="admin"><RemovedCourseFinance role="admin" /></Guard>} />
