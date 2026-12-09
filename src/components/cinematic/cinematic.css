@@ -19,7 +19,7 @@
   position: fixed; background: linear-gradient(#161442f2, #16144280); backdrop-filter: blur(14px); border-bottom: 1px solid #eae8d91a; z-index: 50;
 }
 .cinematic-journey { position: relative; height: 560svh; background: #161442; }
-.journey-pin { position: sticky; top: 0; height: 100svh; isolation: isolate; overflow: hidden; background: #161442; }
+.journey-pin { position: sticky; top: var(--development-notice-height, 0px); height: calc(100svh - var(--development-notice-height, 0px)); isolation: isolate; overflow: hidden; background: #161442; }
 .journey-world { z-index: -3; opacity: 0; transition: opacity 700ms ease; }
 .journey-world--ready { opacity: 1; }
 .journey-world > div { width: 100%; height: 100%; }
@@ -135,7 +135,7 @@
 .campaign-home .closing-content .public-heading { font-family: 'Zawana Athletic',Impact,'Arial Narrow',sans-serif; font-weight: 400; letter-spacing: -.015em; }
 @keyframes campaign-image-in { from { opacity: .3; transform: scale(1.025); } to { opacity: 1; transform: scale(1); } }
 @media (min-width: 1800px) { .journey-headline { font-size: min(190px,16svh); } }
-@media (max-height: 760px) and (min-width: 768px) {
+@media (max-height: 800px) and (min-width: 768px) {
   .journey-headline { font-size: min(9.5vw,16svh,128px); margin-block: 18px; }
   .journey-chapter--explore .journey-headline { font-size: min(8vw,13svh,105px); }
   .journey-chapter--book .journey-headline { font-size: min(8vw,10.5svh,100px); }
@@ -161,7 +161,7 @@
 @media (max-width: 767px) {
   .campaign-home { --campaign-header-height: 89px; }
   .cinematic-journey { height: 430svh; }
-  .journey-chapter { align-items: start; padding: 180px 24px 142px; }
+  .journey-chapter { align-items: start; padding: 148px 24px 142px; }
   .journey-eyebrow { font-size: 7px; letter-spacing: .13em; gap: 10px; }
   .journey-headline { font-size: clamp(66px,15.5vw,112px); margin: 22px 0; line-height: .97; }
   .journey-copy { font-size: 11px; max-width: 300px; line-height: 1.8; }
@@ -191,7 +191,7 @@
   .journey-destinations b { font-size: 14px; }
   .journey-destinations small { font-size: 6px; margin-top: 3px; }
   .journey-booking { margin-top: 20px; width: 290px; max-width: 100%; padding: 16px; }
-  .journey-chapter--explore { padding-top: 163px; }
+  .journey-chapter--explore { padding-top: 131px; }
   .journey-chapter--explore .journey-headline { margin-block: 16px; }
   .campaign-section-top { margin-bottom: 30px; }
   .campaign-section-top > .public-small { display: none; }
@@ -214,7 +214,7 @@
   .campaign-extra-services > span { width: 100%; }
   .campaign-extra-services > a { font-size: 10px; }
 }
-@media (max-width: 389px), (max-height: 730px) and (max-width: 767px) {
+@media (max-width: 389px), (max-height: 770px) and (max-width: 767px) {
   .journey-chapter { padding-top: 145px; }
   .journey-headline { font-size: 16vw; margin-block: 16px; }
   .journey-copy { font-size: 10px; max-width: 275px; }
@@ -230,9 +230,9 @@
   .journey-scroll-cue { min-height: 28px; }
   .journey-progress > span:first-child { font-size: 16px; }
 }
-@media (max-height: 700px) {
+@media (max-height: 740px) {
 }
-@media (max-height: 700px) and (min-width: 600px) {
+@media (max-height: 740px) and (min-width: 600px) {
   .campaign-home { --campaign-header-height: 73px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -240,7 +240,7 @@
 }
 
 /* Keep the full 3D journey usable in laptop windows shortened by browser chrome. */
-@media (min-width: 1024px) and (max-height: 700px) {
+@media (min-width: 1024px) and (max-height: 740px) {
   .cinematic-journey .journey-chapter { padding-top: 110px; padding-bottom: 155px; }
   .cinematic-journey .journey-headline { font-size: min(8vw,9svh,68px); margin-block: 12px; }
   .cinematic-journey .journey-chapter--explore .journey-headline,
@@ -250,7 +250,7 @@
   .cinematic-journey .journey-destinations { margin-top: 12px; }
 }
 
-@media (min-width: 1024px) and (max-height: 600px) {
+@media (min-width: 1024px) and (max-height: 640px) {
   .cinematic-journey .journey-headline,
   .cinematic-journey .journey-chapter--explore .journey-headline,
   .cinematic-journey .journey-chapter--book .journey-headline { font-size: min(7vw,8.5svh,60px); margin-block: 10px; }
@@ -293,20 +293,25 @@
  .arena-editorial__footer>div { gap:17px; font-size:7px; }
  .arena-editorial__footer button { margin-left:auto; }
 }
-@media(min-width:768px) and (max-height:740px) { .arena-editorial { min-height:680px; } .arena-editorial__content { padding-block:30px 50px; } .arena-editorial h1 { font-size:90px; } }
+@media(min-width:768px) and (max-height: 780px) { .arena-editorial { min-height:680px; } .arena-editorial__content { padding-block:30px 50px; } .arena-editorial h1 { font-size:90px; } }
+
+/* Keep the notice and navigation clear on compact phone screens. */
+@media (max-width: 389px), (max-height: 770px) and (max-width: 767px) {
+  .cinematic-journey .journey-chapter { padding-top: 105px; }
+}
 
 /* Keep actions clear of chapter controls on short, narrow phone screens. */
-@media (max-width: 479px) and (max-height: 600px) {
+@media (max-width: 479px) and (max-height: 640px) {
   .cinematic-journey .journey-chapter { padding-top: 100px; }
 }
-@media (min-width: 768px) and (max-width: 1023px) and (max-height: 700px) {
+@media (min-width: 768px) and (max-width: 1023px) and (max-height: 740px) {
   .cinematic-journey .journey-chapter { padding-top: 110px; padding-bottom: 160px; }
 }
-@media (min-width: 480px) and (max-width: 1023px) and (max-height: 480px) {
-  .cinematic-journey .journey-chapter { align-items: flex-start; padding-top: 95px; padding-bottom: 120px; }
+@media (min-width: 480px) and (max-width: 1023px) and (max-height: 520px) {
+  .cinematic-journey .journey-chapter { align-items: flex-start; padding-top: 84px; padding-bottom: 120px; }
   .cinematic-journey .journey-headline,
   .cinematic-journey .journey-chapter--explore .journey-headline,
-  .cinematic-journey .journey-chapter--book .journey-headline { font-size: 24px; margin-block: 6px; }
+  .cinematic-journey .journey-chapter--book .journey-headline { font-size: 23px; margin-block: 5px; }
   .cinematic-journey .journey-copy { max-width: 550px; font-size: 10px; line-height: 1.5; }
   .cinematic-journey .journey-actions,
   .cinematic-journey .journey-chapter .campaign-inline-link,
@@ -314,10 +319,32 @@
   .cinematic-journey .campaign-button { min-height: 44px; padding-block: 10px; }
   .cinematic-journey .journey-detail { margin-top: 4px !important; }
   .cinematic-journey .journey-destinations a { min-height: 44px; padding-block: 4px; }
+  .cinematic-journey .journey-destination__index { display: none; }
   .cinematic-journey .journey-chapter--book .journey-chapter__inner { display: grid; grid-template-columns: minmax(0,1fr) minmax(260px,.8fr); column-gap: 24px; }
   .cinematic-journey .journey-chapter--book :is(.journey-eyebrow,.journey-headline,.journey-copy) { grid-column: 1; }
   .cinematic-journey .journey-booking { grid-column: 2; grid-row: 1 / span 3; align-self: start; margin-top: 0; padding: 10px; }
   .cinematic-journey .journey-booking > div { margin-bottom: 8px; }
   .cinematic-journey .journey-booking small,
   .cinematic-journey .journey-booking__note { margin-top: 4px; }
+}
+
+/* Preserve room for the development notice on short phone screens. */
+@media (max-width: 479px) and (max-height: 640px) {
+  .cinematic-journey :is(.journey-chapter--reveal, .journey-chapter--impact, .journey-chapter--arena) .journey-headline { font-size: 15vw; margin-block: 12px; }
+  .cinematic-journey .journey-actions { margin-top: 12px; gap: 8px; }
+  .cinematic-journey .journey-chapter--explore .journey-headline,
+  .cinematic-journey .journey-chapter--book .journey-headline { margin-block: 8px; }
+  .cinematic-journey .journey-destinations { margin-top: 8px; }
+  .cinematic-journey .journey-destinations a { min-height: 44px; padding-block: 6px; }
+
+  .cinematic-journey .journey-chapter--explore .journey-headline { font-size: min(10.5vw, 7svh); margin-block: 6px; }
+  .cinematic-journey .journey-copy { line-height: 1.6; }
+  .cinematic-journey .journey-chapter--book .journey-headline { margin-block: 6px; }
+  .cinematic-journey .journey-chapter--book .journey-booking { margin-top: 8px; padding: 10px; }
+  .cinematic-journey .journey-chapter--book .journey-booking > div { margin-bottom: 8px; }
+  .cinematic-journey .journey-chapter--book .journey-booking__note { margin-top: 4px; }
+}
+
+@media (max-width: 479px) and (max-height: 640px), (min-width: 480px) and (max-width: 1023px) and (max-height: 520px) {
+  .cinematic-journey .journey-destinations small { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 }
