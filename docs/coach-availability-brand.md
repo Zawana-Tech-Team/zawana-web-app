@@ -16,6 +16,8 @@ Mutation entry points serialize on the Coach row. Private-course submissions, ac
 
 Working hours use `Schedule.coachId` and role `coach`. Recognized weekdays are full/abbreviated English day names or 0–6 (Sunday–Saturday). Adjacent shifts combine. If no linked schedule exists, the existing 06:00–21:00 facility policy remains in effect; once a schedule exists, missing/disabled weekdays mean off-duty. There is no new recurring-shift editor in this change. Legacy ambiguous/unmatched person-name schedules remain intact for administrator review. A catalog `Class` with only a coach name and display time is not treated as a dated reservation; only actual dated, assigned activities occupy a coach.
 
+The member web course picker now consumes the shared coach-slot response, including working hours and blocks, rather than deriving coach availability from bookings alone. Its rescheduling flow may exclude only the authenticated member’s own assigned booking. Staff creation forms subscribe to revision changes and clear newly invalid selected times.
+
 The web calendar has day/week/month navigation, status filters/legend, selected-slot blocking, date ranges, full-day off-duty and edit/removal. The Today button opens a chronological activity list without empty slots. It highlights upcoming/ongoing activities. The week view shows selectable available hours; the month view opens a day. Bookings retain links to their existing workflow pages. Gym activities and unavailable periods are included.
 
 A durable `CoachAvailabilityRevision` row changes in the same transaction as block writes. One shared visible-web-tab check every two seconds and an active-app mobile check invalidate relevant reads when this revision changes, including across server workers. Same-browser mutations also broadcast immediately; normal booking polling/focus/reconnection refresh remains in place. Disconnected/suspended clients refresh on reconnection/resume; the backend always validates the final submission. This is bounded polling, not a promise of instantaneous delivery over a disconnected network.
@@ -42,6 +44,7 @@ New authenticated endpoints:
 | Endpoint | Access | Behavior |
 | --- | --- | --- |
 | GET `/api/coach/availability/revision` | Member, coach, admin, badminton FO, gym FO | Opaque integer invalidation revision; no customer/schedule details |
+| GET `/api/coach/availability/slots` | Member, coach, admin, badminton FO | Shared coach-only slot policy for member court choices; optional booking exclusion requires ownership |
 | POST `/api/coach/availability/blocks` | Active owning coach | Atomic `{slots:[{date,startMinute,endMinute}],kind,reason}`; maximum 90 slots |
 | PATCH `/api/coach/availability/blocks/:id` | Active owning coach | Same body for one period plus `revision` |
 | DELETE `/api/coach/availability/blocks/:id` | Active owning coach | `{revision}`; 204 on success |

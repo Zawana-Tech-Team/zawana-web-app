@@ -1129,6 +1129,7 @@ function StaffCourseForm({
   onCreated: () => Promise<void>;
   onViewBookings: () => void;
 }) {
+  const availabilityRevision = useBookingRevision();
   const [step, setStep] = useState(0);
   const [query, setQuery] = useState("");
   const [members, setMembers] = useState<Person[]>([]);
@@ -1225,7 +1226,7 @@ function StaffCourseForm({
     });
     get<{ slots: typeof slots }>(`/private-courses/availability?${p}`)
       .then((v) => {
-        if (active) setSlots(v.slots);
+        if (active) {setSlots(v.slots);setForm(current=>v.slots.some(s=>s.time===current.time&&s.available)?current:{...current,time:''});}
       })
       .catch((e) => {
         if (active) setError(message(e));
@@ -1236,7 +1237,7 @@ function StaffCourseForm({
     return () => {
       active = false;
     };
-  }, [course, form.coachId, form.courtId, form.date]);
+  }, [course, form.coachId, form.courtId, form.date, availabilityRevision]);
   const submit = async () => {
     if (!member || !course || submitLock.current) return;
     submitLock.current = true;

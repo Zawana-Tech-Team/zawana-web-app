@@ -124,6 +124,7 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
   );
 
   const isRescheduling = !!reschedule;
+  const rescheduleBookingId = reschedule?.booking.id;
   const calendarPath = reschedule?.calendarPath;
   useEffect(() => {
     Promise.all([isRescheduling?Promise.resolve([]):get<any[]>("/private-courses"), get<any[]>("/courts")])
@@ -148,12 +149,17 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
   const needsAvailability = step >= 2;
   const bookingRevision = useBookingRevision();
   useEffect(() => {
-    if (!needsAvailability) return;
+    if (!needsAvailability || !coach?.id || !course?.duration) return;
     let active = true;
     setAvailabilityResult(null);
     setLoadingAvailability(true);
-    get<any>(isRescheduling?`${calendarPath}?month=${date.slice(0,7)}`:`/bookings/availability?date=${date}`)
-      .then((data) => {
+    const coachQuery = new URLSearchParams({coachId:coach.id,date,durationMinutes:String(course.duration),...(rescheduleBookingId?{bookingId:rescheduleBookingId}:{})});
+    Promise.all([
+      get<any>(isRescheduling?`${calendarPath}?month=${date.slice(0,7)}`:`/bookings/availability?date=${date}`),
+      get<{coachId:string;slots:{time:string;available:boolean}[]}>(`/coach/availability/slots?${coachQuery}`),
+    ])
+      .then(([courtData, coachData]) => {
+        const data = {...courtData,coachId:coachData.coachId,coachSlots:coachData.slots};
         if (active) {const override=data.overrides?.find((o:{date:string})=>o.date===date);const result=isRescheduling?{...data,bookings:data.bookings.filter((b:{date:string})=>b.date===date),blocks:data.blocks.filter((b:Parameters<typeof courtBlockOccurs>[0])=>courtBlockOccurs(b,date,override)),closed:override?.type==='closed'}:data;setAvailabilityResult({ date, data:result }); setError(''); }
       })
       .catch((e: any) => {
@@ -165,7 +171,7 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
     return () => {
       active = false;
     };
-  }, [date, needsAvailability, bookingRevision, calendarPath, isRescheduling]);
+  }, [date, needsAvailability, bookingRevision, calendarPath, isRescheduling, coach?.id, course?.duration, rescheduleBookingId]);
 
   const courseOptions = courses;
   const eligibleCoaches = useMemo(
@@ -180,20 +186,7 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
   );
   const coursePrice = Number(course?.price ?? 0);
   const calculateCoachAt = useCallback((c: any, t: string) => {
-    const wanted = span(t);
-    return (
-      !!wanted &&
-      !availability?.bookings?.some(
-        (b: any) =>
-          b.coachId === c.id &&
-          (() => {
-            const booked = span(b.time);
-            return (
-              !!booked && wanted.start < booked.end && booked.start < wanted.end
-            );
-          })(),
-      )
-    );
+    return availability?.coachId === c?.id && availability?.coachSlots?.some((s:{time:string;available:boolean})=>s.available && normalizeBookingTime(s.time)===normalizeBookingTime(t)) === true;
   }, [availability]);
   const calculateFreeAt = useCallback((c: any, t: string) => {
     const wanted = span(t);

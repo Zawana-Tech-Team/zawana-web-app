@@ -552,10 +552,59 @@
     grid-template-columns: 1fr;
   }
 }
-.coach-calendar { min-width:0; grid-template-columns:minmax(0,1fr); }
-.coach-calendar-controls,.coach-focus { min-width:0; }
-@media(max-width:600px) {
- .coach-calendar-toolbar>.premium-segments { max-width:100%;width:100%;padding:3px;gap:2px; }
- .coach-calendar-toolbar>.premium-segments button { min-width:0;flex:1;padding:8px 9px;font-size:11px; }
- .coach-calendar-toolbar>.premium-segments .premium-segments__label { font-size:11px; }
+.coach-calendar {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.coach-calendar-controls,
+.coach-focus {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .coach-calendar-toolbar > .premium-segments {
+    max-width: 100%;
+    width: 100%;
+    padding: 3px;
+    gap: 2px;
+  }
+  .coach-calendar-toolbar > .premium-segments button {
+    min-width: 0;
+    flex: 1;
+    padding: 8px 9px;
+    font-size: 11px;
+  }
+  .coach-calendar-toolbar > .premium-segments .premium-segments__label {
+    font-size: 11px;
+  }
+}
+.coach-calendar-controls {
+  grid-template-columns: minmax(0, 1fr);
+}
+.coach-calendar-controls > * {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .coach-calendar-navigation {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) 36px 28px;
+    gap: 4px;
+  }
+  .coach-calendar-navigation > button:first-child {
+    grid-column: 1/-1;
+    justify-self: start;
+    margin-bottom: 4px;
+  }
+  .coach-calendar-navigation > button[aria-label] {
+    min-width: 0;
+    padding-inline: 0;
+  }
+  .coach-calendar-navigation h2 {
+    min-width: 0;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .coach-calendar-navigation input {
+    width: 28px;
+    min-width: 0;
+  }
 }

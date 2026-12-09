@@ -258,6 +258,12 @@ test("badminton private courses: independent availability, concurrency, acceptan
     const block = created.value[0];
     assert.equal((await request(availabilityPath())).value.slots.find((s: any) => s.startMinute === 480).available, false);
     assert.equal((await request('/member/private-courses', 'POST', input)).status, 409);
+    const coachSlotsPath = `/coach/availability/slots?${new URLSearchParams({coachId:coachProfile.id,date:keyDate,durationMinutes:'90'})}`;
+    const coachSlots = await request(coachSlotsPath);
+    assert.equal(coachSlots.status,200);
+    assert.equal(coachSlots.value.slots.find((s:any)=>s.startMinute===480).available,false);
+    assert.doesNotMatch(JSON.stringify(coachSlots.value),/Rest/,'Personal block reason is not exposed');
+    assert.equal((await request(`${coachSlotsPath}&bookingId=missing`)).status,404);
     const calendar = await request(`/coach/calendar?start=${keyDate}&end=${keyDate}`, 'GET', undefined, coachSession.accessToken);
     assert.equal(calendar.value.blocks[0].id, block.id);
     assert.equal((await request('/coach/availability/revision')).value.revision, initialRevision + 1);
