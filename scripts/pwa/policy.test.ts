@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { beginRequest, isUpdateLocked, lockForUpdate, markUncertainRequest, updateBlockedReason } from '../../src/pwa/activity.ts';
+import { beginRequest, blockUpdateForWork, isUpdateLocked, lockForUpdate, markUncertainRequest, updateBlockedReason } from '../../src/pwa/activity.ts';
 
 const location = { pathname: '/member' };
 let modal = false;
@@ -14,7 +14,7 @@ test('an idle dashboard can update, but a live request, workflow or modal cannot
   assert.match(updateBlockedReason(), /requests/);
   finish(); finish(); // Idempotent cleanup, including rejected requests.
   assert.equal(updateBlockedReason(), '');
-  for (const pathname of ['/court-booking', '/private-course', '/admin/transactions', '/check-in', '/bookings']) {
+  for (const pathname of ['/court-booking', '/private-course', '/admin/transactions', '/check-in', '/bookings', '/cafe', '/store-fo']) {
     location.pathname = pathname;
     assert.match(updateBlockedReason(), /workflow/);
   }
@@ -26,6 +26,11 @@ test('update preparation stops new API operations until released', () => {
   lockForUpdate(true); assert.equal(isUpdateLocked(), true);
   assert.throws(() => beginRequest(), /updating/);
   lockForUpdate(false); beginRequest()();
+});
+test('pending shared carts stay protected after leaving a transaction route', () => {
+  const release = blockUpdateForWork('Finish the pending cart.');
+  assert.match(updateBlockedReason(), /pending cart/);
+  release(); assert.equal(updateBlockedReason(), '');
 });
 test('unknown operation outcomes prevent automatic update/reload', () => {
   markUncertainRequest();

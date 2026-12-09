@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { RefreshCw, WifiOff, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { connectionFailed, networkSnapshot, observeNetwork, subscribeNetwork, checkConnection } from '../../pwa/network';
@@ -15,6 +15,23 @@ export function PwaBoundary({ children }: { children: ReactNode }) {
   const [dismissed, setDismissed] = useState<ServiceWorker | null>(null);
   const [message, setMessage] = useState('');
   const [reconnected, setReconnected] = useState(false);
+  // DialogSurface and other business overlays render through portals outside
+  // #root. Pause those controls too, while leaving the connection/update UI usable.
+  useLayoutEffect(() => {
+    if (online && !frozen) return;
+    const previous = new Map<HTMLElement, boolean>();
+    const pausePortals = () => {
+      for (const node of Array.from(document.body.children)) {
+        if (!(node instanceof HTMLElement) || node.id === 'root' || ['SCRIPT', 'STYLE', 'LINK'].includes(node.tagName)) continue;
+        if (!previous.has(node)) previous.set(node, node.inert);
+        node.inert = true;
+      }
+    };
+    pausePortals();
+    const observer = new MutationObserver(pausePortals); observer.observe(document.body, { childList: true });
+    return () => { observer.disconnect(); previous.forEach((inert, node) => { node.inert = inert; }); };
+  }, [online, frozen]);
+
   useEffect(() => {
     const stopNetwork = observeNetwork(), stopActivity = observeActivity(), stopRegistration = observeRegistration();
     const connected = () => {

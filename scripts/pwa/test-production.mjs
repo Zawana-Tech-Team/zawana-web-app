@@ -121,14 +121,21 @@ try {
   await page.getByRole('heading', { name: 'Sign in to Zawana' }).waitFor();
   await second.close();
   // Offline controls do not produce network-dependent requests or mutation replay.
+  await page.evaluate(() => {
+    const portal = document.createElement('div'); portal.id = 'pwa-test-portal'; portal.setAttribute('role', 'dialog');
+    portal.innerHTML = '<button>Portal action</button>'; document.body.appendChild(portal);
+  });
   await context.setOffline(true);
   await page.getByRole('alert', { name: 'Offline status' }).waitFor();
   const writesBefore = calls.filter(call => call.method !== 'GET').length;
   assert.equal(await page.locator('.pwa-app').evaluate(node => node.inert), true);
+  assert.equal(await page.locator('#pwa-test-portal').evaluate(node => node.inert), true, 'Portal business controls are paused too');
   assert.equal(await page.evaluate(() => fetch('/api/auth/me').then(() => 'unexpected-cache').catch(() => 'network-failed')), 'network-failed');
   assert.equal(calls.filter(call => call.method !== 'GET').length, writesBefore);
   // Online reconnection probes health and refreshes reads only.
   await context.setOffline(false); await page.getByText(/Connection restored/).waitFor();
+  assert.equal(await page.locator('#pwa-test-portal').evaluate(node => node.inert), false);
+  await page.locator('#pwa-test-portal').evaluate(node => node.remove());
   assert.equal(calls.filter(call => call.method !== 'GET').length, writesBefore);
   await checkCache(page);
   // Offline cold/deep navigation renders a static, non-sensitive connection page.
@@ -158,8 +165,13 @@ try {
   assert.equal(await page.getByRole('status', { name: 'Zawana update' }).count(), 0);
   assert.ok((await cacheInventory(page)).some(entry => entry.name === oldCache));
   await page.reload(); await page.getByRole('status', { name: 'Zawana update' }).waitFor();
-  const navigation = page.waitForEvent('load');
-  await page.getByRole('button', { name: 'Update now', exact: true }).click(); await navigation;
+  const idle = await context.newPage(); await idle.goto(`${origin}/login`);
+  await idle.getByRole('heading', { name: 'Sign in to Zawana' }).waitFor();
+  const navigation = page.waitForEvent('load'), idleNavigation = idle.waitForEvent('load');
+  await page.getByRole('button', { name: 'Update now', exact: true }).click();
+  await Promise.all([navigation, idleNavigation]);
+  await workerReady(idle);
+
   await workerReady(page);
   await until(async () => !(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration('/')).waiting)), 'worker activation');
   await checkCache(page);
@@ -177,7 +189,7 @@ try {
   assert.equal(await standalone.getByRole('button', { name: 'Install Zawana', exact: true }).count(), 0);
   await standaloneContext.close();
   assert.deepEqual(errors, []);
-  writeFileSync(join(artifacts, 'result.json'), JSON.stringify({ ok: true, checks: ['manifest and icon dimensions', 'production worker scope', 'static-only Cache Storage', 'API network-only/no-store', 'native-prompt event lifecycle', 'iOS instruction rendering', 'same-account rotation preserves edits', 'cross-tab role switching and logout', 'offline business controls and no replay', 'reconnection', 'offline deep links', 'prompted updates and Later', 'dirty second tab blocks activation', 'dirty local form blocks update', 'safe update and cache cleanup', 'responsive install UI'], limitations: ['Physical Android/iOS/desktop OS installation and Safari service-worker behavior require device acceptance.'], artifacts }, null, 2));
+  writeFileSync(join(artifacts, 'result.json'), JSON.stringify({ ok: true, checks: ['manifest and icon dimensions', 'production worker scope', 'static-only Cache Storage', 'API network-only/no-store', 'native-prompt event lifecycle', 'iOS instruction rendering', 'same-account rotation preserves edits', 'cross-tab role switching and logout', 'offline business controls and no replay', 'reconnection', 'offline deep links', 'prompted updates and Later', 'dirty second tab blocks activation', 'dirty local form blocks update', 'coordinated reload of two idle tabs and cache cleanup', 'responsive install UI'], limitations: ['Physical Android/iOS/desktop OS installation and Safari service-worker behavior require device acceptance.'], artifacts }, null, 2));
   console.log(`PWA production checks passed. Artifacts: ${artifacts}`);
   await context.close();
 } catch (error) {

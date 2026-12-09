@@ -1,3 +1,4 @@
+import { blockUpdateForWork } from '../pwa/activity';
 import { INBOX_CHANGED, INBOX_REFRESH } from '../services/notificationInbox';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Booking, CartItem, Notification, ReviveBooking, ReviveBookingStatus } from "../types";
@@ -31,6 +32,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [reviveBookings, setReviveBookings] = useState<ReviveBooking[]>([]);
+  useEffect(() => {
+    if (cart.length) return blockUpdateForWork('Finish or clear your cart before updating Zawana.');
+  }, [cart.length]);
   const [loading, setLoading] = useState(false);
   const refreshOwner = useRef(userId);
   refreshOwner.current = userId;
