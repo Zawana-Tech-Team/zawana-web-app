@@ -56,8 +56,18 @@ async function coordinateUpdate() {
       windows.forEach(client => send(client, UPDATE_CANCEL));
       return false;
     }
-    // These tabs reload only after this worker reaches activated state.
-    windows.forEach(client => send(client, UPDATE_COMMIT));
+    // Acknowledge commitment before activation: message delivery and
+    // controllerchange can otherwise race across browser processes.
+    const commitments = await Promise.all(windows.map(client => new Promise<boolean>(resolve => {
+      const channel = new MessageChannel();
+      const timer = setTimeout(() => { channel.port1.close(); resolve(false); }, 3000);
+      channel.port1.onmessage = event => { clearTimeout(timer); channel.port1.close(); resolve(event.data?.ready === true); };
+      client.postMessage({ type: UPDATE_COMMIT }, [channel.port2]);
+    })));
+    if (!commitments.every(Boolean)) {
+      windows.forEach(client => send(client, UPDATE_CANCEL));
+      return false;
+    }
     await self.skipWaiting();
     return true;
   } finally { updating = false; }

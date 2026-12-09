@@ -32,7 +32,9 @@ export function PwaBoundary({ children }: { children: ReactNode }) {
         if (ready) { lockForUpdate(true); fallback = setTimeout(release, 15000); }
         event.ports[0]?.postMessage({ ready });
       } else if (event.data?.type === UPDATE_CANCEL) { committed = false; release(); }
-      else if (event.data?.type === UPDATE_COMMIT && isUpdateLocked()) committed = true;
+      else if (event.data?.type === UPDATE_COMMIT && isUpdateLocked()) {
+        committed = true; event.ports[0]?.postMessage({ ready: true });
+      }
     };
     const controllerChanged = () => { if (committed && isUpdateLocked()) location.reload(); };
     navigator.serviceWorker?.addEventListener('message', receive);
@@ -47,7 +49,7 @@ export function PwaBoundary({ children }: { children: ReactNode }) {
     setMessage('Checking other open tabs…');
     const ready = await new Promise<boolean>(resolve => {
       const channel = new MessageChannel();
-      const timer = setTimeout(() => { channel.port1.close(); resolve(false); }, 6000);
+      const timer = setTimeout(() => { channel.port1.close(); resolve(false); }, 9000);
       channel.port1.onmessage = event => { clearTimeout(timer); channel.port1.close(); resolve(event.data?.ready === true); };
       waiting.postMessage({ type: UPDATE_REQUEST }, [channel.port2]);
     });
