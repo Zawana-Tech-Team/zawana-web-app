@@ -92,6 +92,26 @@ jobs:
               }
             }
             console.log(JSON.stringify({check:'request_trace_summary',matches,reference,runtimeNode:app.node_version,cwd:app.pm_cwd,configDiffersFromInjected:Object.keys(config).filter(key=>app.env?.[key]!==undefined&&String(app.env[key])!==config[key])}));
+            console.log(JSON.stringify({check:'allowed_origins',origins:(env.CLIENT_URL||'http://localhost:5173').split(',').map(value=>{try{return new URL(value.trim()).origin}catch{return 'invalid'}}),production:env.NODE_ENV==='production',databaseProvider:env.DATABASE_URL?.split(':')[0]}));
+            const databaseScript=`
+              import { createRequire } from 'node:module';
+              const require=createRequire(process.cwd()+'/package.json');
+              const { PrismaClient }=require('@prisma/client');
+              const db=new PrismaClient();
+              try {
+                await db.$queryRawUnsafe('SELECT 1');
+                const users=await db.user.findMany({select:{id:true,role:true,active:true,firebaseUid:true}});
+                const identities=await db.authIdentity.findMany({where:{kind:'firebase'},select:{userId:true,value:true}});
+                const roles=[...new Set(users.map(user=>user.role))].map(role=>{
+                  const matching=users.filter(user=>user.role===role);
+                  return {role,total:matching.length,active:matching.filter(user=>user.active).length,canonicalUidPresent:matching.filter(user=>!!user.firebaseUid).length,conflictingCanonicalBindings:matching.filter(user=>user.firebaseUid&&identities.some(identity=>identity.value===user.firebaseUid&&identity.userId!==user.id)).length};
+                });
+                console.log(JSON.stringify({check:'database_identity_roles',ok:true,roles}));
+              } catch(error) {console.log(JSON.stringify({check:'database_identity_roles',ok:false,code:error.code||'UNKNOWN',errorClass:error.name}));process.exitCode=1}
+              finally {await db.$disconnect()}
+            `;
+            const databaseResult=spawnSync(app.exec_interpreter||process.execPath,['--input-type=module','-e',databaseScript],{cwd:app.pm_cwd,env,encoding:'utf8',timeout:20000});
+            console.log(databaseResult.stdout);if(databaseResult.error)console.log(JSON.stringify({check:'database_diagnostic_timeout',code:databaseResult.error.code}));
             console.log(JSON.stringify({check:'runtime_auth_fields',passwordKeyConfigured:!!env.FIREBASE_WEB_API_KEY,projectConfigured:!!(env.FIREBASE_PROJECT_ID||env.GOOGLE_CLOUD_PROJECT),serviceCredentialConfigured:!!(env.FIREBASE_CLIENT_EMAIL&&env.FIREBASE_PRIVATE_KEY),credentialFileConfigured:!!env.GOOGLE_APPLICATION_CREDENTIALS}));
             const result=spawnSync(app.exec_interpreter||process.execPath,['--import','tsx','scripts/auth-diagnostics.ts'],{cwd:app.pm_cwd,env,encoding:'utf8'});
             console.log(result.stdout);if(result.error)throw Error('Unable to execute authentication diagnostics');process.exitCode=result.status===0?0:1;
