@@ -1,3 +1,4 @@
+import { recordManualBadmintonVisit } from './services/badmintonManualCheckIn.js';
 import { assertCoachAvailable } from './services/coachAvailability.js';
 import { createCoachAvailabilityRouter } from './routes/coachAvailability.js';
 import { privateCourseDeadline } from './services/privateCoursePolicy.js';
@@ -27,10 +28,9 @@ import { notifyExpiredBadmintonPackages } from "./services/attendanceNotificatio
 import { createNotificationRouter } from "./routes/notifications.js";
 import { createPackageSecurity } from "./services/packageSecurity.js";
 import { createPrivateCourseFinanceRouter } from './routes/privateCourseFinance.js';
-import { packageCategory, checkInTransaction } from "./services/badmintonCategory.js";
+import { packageCategory } from "./services/badmintonCategory.js";
 import "dotenv/config";
-import { createBadmintonVisit } from "./services/badmintonAttendance.js";
-import { badmintonSaleFields, badmintonSaleTotals } from "./services/badmintonSale.js";
+import { badmintonSaleFields, badmintonSaleTotals, badmintonPaymentAudit, badmintonPaymentInput, assertBadmintonReceiptAvailable } from "./services/badmintonSale.js";
 import express, { type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 import "bcryptjs";
@@ -2182,6 +2182,7 @@ app.post(
         message: "Select a member account or enter walk-in customer details."
       })
       .parse(req.body);
+    const paymentAudit = badmintonPaymentAudit(b);
     let member = b.userId
       ? await prisma.user.findFirst({ where: { id: b.userId, role: "member", active: true } })
       : null;
@@ -2211,6 +2212,7 @@ app.post(
     const expiry = addDaysIso(start, pkg.validity),
       staff = req.user!;
     const enrollment = await prisma.$transaction(async tx => {
+      await assertBadmintonReceiptAvailable(tx, b);
       const row = await tx.badmintonEnrollment.create({
         data: {
           studentId: member?.id || `WALKIN-${crypto.randomUUID()}`,
@@ -2238,10 +2240,10 @@ app.post(
           customer: member?.name || b.walkIn!.name,
           business: "Badminton",
           item: `Package · ${pkg.title}`,
-          resourceType: "badminton_enrollment", resourceId: row.id, confirmationMode: b.paymentMethod === "Cash" ? "MANUAL" : "SIMULATED", confirmedById: staff.id, ...operationMetadata(res),
+          resourceType: "badminton_enrollment", resourceId: row.id, confirmedById: staff.id, ...operationMetadata(res),
           ...badmintonSaleTotals(pkg.price, b.discountPercent),
           paymentMethod: b.paymentMethod,
-          staff: staff.name,
+          ...paymentAudit,
           status: "paid"
         }
       });
@@ -2333,8 +2335,8 @@ app.post(
   auth,
   roles("admin", "badminton_fo"),
   asyncRoute(async (req: AuthRequest, res) => {
-    const body = z.object({ confirmed: z.literal(true), method: z.enum(['Cash', 'Manual (simulated)']).default('Manual (simulated)') }).parse(req.body);
-    res.json(await confirmManualPayment(prisma, req.user!, 'badminton_package', String(req.params.id), body.method));
+    const body = badmintonPaymentInput.parse(req.body);
+    res.json(await confirmManualPayment(prisma, req.user!, 'badminton_package', String(req.params.id), body.paymentMethod, body));
   })
 );
 app.get('/api/member/badminton-enrollments/:id/renewal',auth,roles('member'),asyncRoute(async(req:AuthRequest,res)=>{
@@ -2347,6 +2349,12 @@ app.post('/api/member/badminton-enrollments/:id/renew',auth,roles('member'),asyn
 app.post('/api/badminton/enrollments/:id/renew',auth,roles('admin','badminton_fo'),paymentOperation(prisma),asyncRoute(async(req:AuthRequest,res)=>{
  const input=z.object({packageId:z.string().min(1),...badmintonSaleFields}).parse(req.body),operation=operationMetadata(res);
  res.json(await renewBadmintonPackage(prisma,req.user!,String(req.params.id),{...input,requestKey:operation.requestKey,requestHash:operation.requestHash}));
+}));
+app.get('/api/badminton/enrollments/:id/payments', auth, roles('admin', 'badminton_fo'), asyncRoute(async (req, res) => {
+  const enrollment = await prisma.badmintonEnrollment.findUnique({ where: { id: String(req.params.id) } });
+  if (!enrollment) return res.status(404).json({ message: 'Package not found.' });
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(await prisma.transaction.findMany({ where: { OR: [{ resourceType: 'badminton_enrollment', resourceId: enrollment.id }, ...(enrollment.purchaseId ? [{ resourceType: 'badminton_package', resourceId: enrollment.purchaseId }] : [])] }, orderBy: { createdAt: 'desc' } }));
 }));
 app.get(
   "/api/badminton/enrollments/:id/check-ins",
@@ -2367,10 +2375,7 @@ app.post(
   auth,
   roles("admin", "badminton_fo"),
   asyncRoute(async (req, res) => {
-    const b = z
-      .object({ enrollmentId: z.string().min(1), note: z.string().optional() })
-      .parse(req.body);
-    const result = await checkInTransaction(prisma, tx => createBadmintonVisit(tx, b.enrollmentId, (req as AuthRequest).user!.id, b.note));
+    const result = await recordManualBadmintonVisit(prisma, (req as AuthRequest).user!.id, req.body);
     res.status(201).json(result);
   })
 );
@@ -3427,6 +3432,7 @@ app.post(
           entityId: created.id
         }
       });
+      await notifyBadmintonStaff(tx, `private-created:${created.id}`, 'New private course request', `${member?.name || 'Member'} · ${course.title} · ${b.date} · ${b.time}`, `?booking=${created.id}`, 'booking', created.id, 'private-bookings');
       return { booking: created, coachName: coach.name, courtName: court.name };
     });
     res.status(201).json({ booking: booking.booking });

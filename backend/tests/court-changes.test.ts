@@ -174,7 +174,7 @@ test('court changes and attendance corrections persist atomically in an isolated
       await db.$transaction(tx => correctBadmintonVisit(tx, visit.id, admin.id, 'late', 'Participant arrived late'));
       assert.equal((await db.badmintonEnrollment.findUniqueOrThrow({ where: { id: pkg.id } })).sessionsRemaining, 0);
       await db.badmintonEnrollment.update({ where: { id: pkg.id }, data: { expiryDate: '2020-01-01' } });
-      await assert.rejects(db.$transaction(tx => createBadmintonVisit(tx, pkg.id, fo.id)), (e: any) => e.code === 'ALREADY_CHECKED_IN');
+      await assert.rejects(db.$transaction(tx => createBadmintonVisit(tx, pkg.id, fo.id)), (e: any) => e.code === 'PACKAGE_EXPIRED');
       assert.equal(await db.badmintonCheckIn.count({ where: { enrollmentId: pkg.id } }), 1);
       await db.$transaction(tx => correctBadmintonVisit(tx, visit.id, admin.id, 'absent', 'Restore mistaken visit after expiry'));
       assert.equal((await db.badmintonEnrollment.findUniqueOrThrow({ where: { id: pkg.id } })).sessionsRemaining, 1);

@@ -394,7 +394,7 @@ test("badminton private courses: independent availability, concurrency, acceptan
       );
       assert.equal(
         await db.notification.count({ where: { entityId: bookingId } }),
-        2,
+        4,
       );
       assert.equal(
         (await request(`/member/private-courses/${bookingId}/pay`, "POST", { confirmed: true }))
@@ -499,7 +499,7 @@ test("badminton private courses: independent availability, concurrency, acceptan
     assert.ok(notifications.some(n => n.audience === "admin"));
     assert.ok(notifications.some(n => n.audience === "badminton_fo"));
     await request(availabilityPath());
-    assert.equal(await db.notification.count({ where: { entityId: id } }), 6);
+    assert.equal(await db.notification.count({ where: { entityId: id } }), 8);
   });
   await t.test("rejection and cancellation release resources", async () => {
     const requested = await request("/member/private-courses", "POST", input);
@@ -576,7 +576,7 @@ test("badminton private courses: independent availability, concurrency, acceptan
       assert.equal(secondActivation.status, 201);
       assert.notEqual(secondActivation.value.enrollment.id, enrollment.id);
       assert.equal((await db.badmintonEnrollment.findUniqueOrThrow({ where: { id: enrollment.id } })).sessionsRemaining, 10);
-      const renewed = await request(`/badminton/enrollments/${enrollment.id}/renew`, 'POST', { packageId: pkg.id, paymentMethod: 'Cash' }, qrSession.accessToken);
+      const renewed = await request(`/badminton/enrollments/${enrollment.id}/renew`, 'POST', { packageId: pkg.id, paymentMethod: 'Cash', employeeName: 'QA Employee' }, qrSession.accessToken);
       assert.equal(renewed.status, 200);
       assert.equal((await db.badmintonEnrollment.findUniqueOrThrow({ where: { id: enrollment.id } })).status, 'inactive');
       assert.equal(await db.badmintonEnrollment.count({ where: { userId: user.id, status: 'active', categoryCode: 'SOCIAL' } }), 2);

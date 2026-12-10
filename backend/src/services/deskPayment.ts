@@ -35,7 +35,7 @@ export async function recordDeskPayment(tx: Prisma.TransactionClient, booking: B
   if (await tx.transaction.findUnique({ where: { id } })) throw bookingFailure(409, 'This online receipt or cash collection has already been recorded.');
   const sale = await tx.transaction.create({ data: {
     resourceType: 'booking', resourceId: booking.id, confirmationMode: 'MANUAL', confirmedById: actor.id,
-    id, userId: booking.userId, date: today(), customer, business: 'Badminton',
+    id, externalReference: payment.method === 'ONLINE' ? payment.reference.toLowerCase() : null, userId: booking.userId, date: today(), customer, business: 'Badminton',
     item: `${booking.kind === 'private_course' ? 'Private course' : 'Court rental'} · ${booking.title} · ${booking.code}`,
     amount: booking.price, discount: 0, tax: 0, finalAmount: booking.price,
     paymentMethod: payment.method === 'CASH' ? 'Cash' : 'Online (staff verified)', staff: actor.name, status: 'paid',

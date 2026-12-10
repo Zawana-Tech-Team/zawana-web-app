@@ -15,7 +15,7 @@ type Receipt = {
   id: string; date: string; createdAt: string; business: string; customer: string; item: string;
   amount: number; discount: number; tax: number; finalAmount: number; status: string;
   paymentMethod: string; staff: string; confirmationMode?: string; confirmedById?: string;
-  resourceType?: string; resourceId?: string;
+  externalReference?: string | null; resourceType?: string; resourceId?: string;
 };
 type Result = { data: Receipt[]; pagination: { total: number; totalPages: number }; summary: { gross: number; discounts: number; refunds: number; net: number } };
 const emptyFilters = { business: '', q: '', status: '', paymentMethod: '', from: '', to: '', sort: 'newest' };
@@ -104,7 +104,7 @@ export function AdminFinance() {
       <dl className="management-facts">
         <div><dt>Service / item</dt><dd>{selected.item}</dd></div><div><dt>Business</dt><dd>{selected.business}</dd></div>
         <div><dt>Transaction date</dt><dd>{publicationDate(selected.date)}</dd></div><div><dt>Recorded at</dt><dd>{recordedAt(selected.createdAt)}<span>Yangon time</span></dd></div>
-        <div><dt>Payment method</dt><dd>{selected.paymentMethod}</dd></div><div><dt>Staff</dt><dd>{selected.staff || 'Not recorded'}</dd></div>
+        <div><dt>Online transaction reference</dt><dd>{selected.externalReference || 'Not recorded / cash'}</dd></div><div><dt>Payment method</dt><dd>{selected.paymentMethod}</dd></div><div><dt>Staff</dt><dd>{selected.staff || 'Not recorded'}</dd></div>
       </dl>
       {(selected.discount !== 0 || selected.tax !== 0) && <dl className="finance-breakdown"><div><dt>Subtotal</dt><dd>{money(selected.amount)}</dd></div>{selected.discount !== 0 && <div><dt>Discount</dt><dd>{money(selected.discount)}</dd></div>}{selected.tax !== 0 && <div><dt>Tax</dt><dd>{money(selected.tax)}</dd></div>}</dl>}
       {selected.confirmationMode && selected.confirmationMode !== 'LEGACY' && <p className="management-hint">{selected.confirmationMode === 'SIMULATED' ? 'Simulated confirmation · no external charge' : 'Manually confirmed'}</p>}

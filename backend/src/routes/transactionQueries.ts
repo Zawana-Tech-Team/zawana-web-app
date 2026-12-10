@@ -85,7 +85,7 @@ export function registerTransactionQueryRoutes(app: Pick<Express, "get">, prisma
           { customer: { contains: q } },
           { item: { contains: q } },
           { id: { contains: q } },
-          { staff: { contains: q } }
+          { staff: { contains: q } }, { externalReference: { contains: q.toLowerCase() } }
         ];
       if (!hasPage)
         return res.json(

@@ -274,3 +274,46 @@ jobs:
       - name: Test PostgreSQL category deductions, migration preservation and concurrency
         working-directory: backend
         run: pnpm exec tsx --test tests/badminton-category.test.ts
+
+  badminton-fo-stakeholders:
+    name: Badminton FO stakeholder journeys
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.30.3
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile --prod=false
+      - run: pnpm --dir backend install --frozen-lockfile --prod=false
+      - run: npm ci --prefix tooling/gym
+      - run: pnpm --dir backend run prisma:generate
+        env:
+          DATABASE_URL: file:./dev.db
+      - run: node tooling/gym/node_modules/playwright/cli.js install --with-deps chromium
+      - name: Push registration, expiry and worker recovery
+        run: node scripts/test-badminton-notifications-browser.mjs
+        env:
+          PUSH_RECOVERY_ONLY: '1'
+      - name: Package payment fields and persisted receipts
+        run: node scripts/test-badminton-browser.mjs
+      - name: Validity-based retention and multiple manual visits
+        run: node scripts/test-badminton-fo-check-in-browser.mjs
+        env:
+          COURT_DESK_ARTIFACTS: artifacts/fo-check-in
+      - name: Calendar recovery, private customer selection and rescheduling
+        run: node scripts/test-reviewed-rescheduling-browser.mjs
+        env:
+          COURT_DESK_ARTIFACTS: artifacts/fo-court-desk
+      - name: Notification inbox and unread behavior
+        run: node scripts/test-badminton-notifications-browser.mjs
+        env:
+          SKIP_PUSH_RECOVERY: '1'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: badminton-fo-stakeholders
+          path: artifacts/fo-*

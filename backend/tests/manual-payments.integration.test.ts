@@ -110,13 +110,16 @@ test('manual confirmations across services commit one linked receipt and never c
   await t.test('staff badminton sales and renewals keep discount rules and idempotent ledger links', async () => {
     const category = await db.badmintonPackageCategory.findUniqueOrThrow({ where: { code: 'FOUNDATION' } });
     const pkg = await db.badmintonPackage.create({ data: { title: 'Desk QA', description: '', sessions: 3, validity: 30, price: 60000, categoryId: category.id } });
-    const input = { userId: member.id, packageId: pkg.id, paymentMethod: 'Manual (simulated)', discountPercent: 10 };
+    const input = { userId: member.id, packageId: pkg.id, paymentMethod: 'Online Payment', employeeName: 'QA Employee', transactionId: 'PACKAGE-ONLINE-QA', discountPercent: 10 };
+    for (const invalid of [{paymentMethod:'Cash'},{paymentMethod:'Online Payment',employeeName:'QA Employee'},{paymentMethod:'Online Payment',transactionId:'ref-only'}]) await request('/badminton/enrollments',{userId:member.id,packageId:pkg.id,...invalid},admin.id,400,randomUUID());
     const key = randomUUID(); const first = await request('/badminton/enrollments', input, admin.id, 201, key);
     const retry = await request('/badminton/enrollments', input, admin.id, 201, key); assert.equal(retry.id, first.id);
     const sale = await db.transaction.findUniqueOrThrow({ where: { resourceType_resourceId: { resourceType: 'badminton_enrollment', resourceId: first.id } } });
-    assert.equal(sale.finalAmount, 54000); assert.equal(sale.confirmationMode, 'SIMULATED');
+    assert.equal(sale.finalAmount, 54000); assert.equal(sale.confirmationMode, 'MANUAL');assert.equal(sale.staff,'QA Employee');assert.equal(sale.confirmedById,admin.id);assert.equal(sale.externalReference,'package-online-qa');
+    const count=await db.badmintonEnrollment.count();await request('/badminton/enrollments',input,admin.id,409,randomUUID());assert.equal(await db.badmintonEnrollment.count(),count);
+    const history=await fetch(`${base}/badminton/enrollments/${first.id}/payments`,{headers:{Authorization:`Bearer ${tokens.get(admin.id)}`}});assert.equal(history.status,200);assert.equal((await history.json())[0].id,sale.id);
     await request('/badminton/enrollments', { ...input, discountPercent: 0 }, admin.id, 409, key);
-    const renewalKey = randomUUID(), renewalInput = { packageId: pkg.id, paymentMethod: 'Cash' };
+    const renewalKey = randomUUID(), renewalInput = { packageId: pkg.id, paymentMethod: 'Cash', employeeName: 'QA Employee' };
     const renewal = await request(`/badminton/enrollments/${first.id}/renew`, renewalInput, admin.id, 200, renewalKey);
     assert.equal((await request(`/badminton/enrollments/${first.id}/renew`, renewalInput, admin.id, 201, renewalKey)).id, renewal.id);
     assert.equal(await db.transaction.count({ where: { resourceType: 'badminton_enrollment', resourceId: renewal.id } }), 1);

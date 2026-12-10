@@ -55,6 +55,7 @@ export function CourtDesk({ notify, onHolidayChange }: { notify: (s: string) => 
   const [statusFilter, setStatusFilter] = useState<DeskStatus>('all');
   const [calendarDate, setCalendarDate] = useState('');
   const [calendarError, setCalendarError] = useState('');
+  const [calendarRefreshing, setCalendarRefreshing] = useState(false);
   const availabilityRequest = useRef(0);
   const now = useBookingClock();
 
@@ -80,7 +81,7 @@ export function CourtDesk({ notify, onHolidayChange }: { notify: (s: string) => 
 
   const refreshBlocks = useCallback(async () => {
     const request = ++availabilityRequest.current;
-    setCalendarError('');
+    setCalendarError(''); setCalendarRefreshing(true);
     try {
       const [availability, weekly, privateBookings, suspended, rentals] = await Promise.all([
         get<any>(`/bookings/availability?date=${date}`),
@@ -106,10 +107,9 @@ export function CourtDesk({ notify, onHolidayChange }: { notify: (s: string) => 
       setCalendarDate(date);
     } catch (error) {
       if (request !== availabilityRequest.current) return;
-      setCalendarDate('');
       const detail = error instanceof Error ? error.message : '';
-      setCalendarError(`Availability could not be loaded. ${detail ? `${detail} ` : ''}Refresh before making a reservation.`);
-    }
+      setCalendarError(`Availability could not be loaded. ${detail ? `${detail} ` : ''}The server will verify every reservation.`);
+    } finally { if (request === availabilityRequest.current) setCalendarRefreshing(false); }
   }, [date]);
 
   useEffect(() => {
@@ -158,7 +158,7 @@ export function CourtDesk({ notify, onHolidayChange }: { notify: (s: string) => 
     ...selections.map(selection => ({ key: `slot:${deskSelectionKey(selection)}`, court: selection.courtName, date: selection.date, time: selection.time, invalid: invalidSelections.includes(deskSelectionKey(selection)), remove: () => setSelections(rows => rows.filter(row => deskSelectionKey(row) !== deskSelectionKey(selection))) })),
     ...selectedRecords.map(selection => ({ key: `record:${selection.id}|${selection.date}`, court: o.managedCourts.find(court => court.id === selection.courtId)?.name || 'Court unavailable', customer: selection.title, date: selection.date, time: selection.time, ...(selection.kind === 'rental' || selection.kind === 'private' ? { bookingId: selection.id } : {}), remove: () => setSelectedRecords(rows => rows.filter(row => row.id !== selection.id || row.date !== selection.date)) })),
   ];
-  const calendarLoading = calendarDate !== date || !!calendarError;
+  const calendarLoading = calendarDate !== date;
   const selectionSignature = JSON.stringify(selections.map(({ courtId, date, time }) => ({ courtId, date, time })));
   useEffect(() => {
     let live = true;
@@ -229,6 +229,7 @@ export function CourtDesk({ notify, onHolidayChange }: { notify: (s: string) => 
     </div>
     <div className="desk-legend" aria-label="Timetable legend"><span data-kind="open">Available</span><span data-kind="booked">Court rental</span><span data-kind="weekly">Weekly class</span><span data-kind="pending">Pending booking</span><span data-kind="blocked">Blocked / unavailable</span></div>
     {!!suspendedClasses.length && <details className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4"><summary className="cursor-pointer text-sm font-semibold">Holiday / Overridden · {suspendedClasses.length} weekly classes</summary><ul className="mt-3 text-xs">{suspendedClasses.map(c => <li className="py-1" key={c.id}>{c.title} · {c.start}–{c.end} · Holiday / Overridden</li>)}</ul></details>}
+    {calendarRefreshing && <p role="status" className="mb-3 text-xs text-zawana-500">Refreshing availability…</p>}
     {calendarError && <div className="desk-load-error" role="alert">{calendarError}</div>}
     {visibleCourts.length > 0 && <CourtTimetable courts={visibleCourts} bookings={bookings} blocks={calendarDate === date ? [...blocks, ...courseBookings.flatMap(b => { const range = to24(b.time); return range ? [{ id: b.id, courtId: b.courtId, ...range, type: 'private', status: b.status, paymentStatus: b.paymentStatus, title: `${b.user?.name || 'Member'} · ${b.title}`, coach: b.coach, note: `Booking: ${b.status.replaceAll('_', ' ')} · Payment: ${b.paymentStatus}` }] : []; })] : []} slots={courtSlots} date={date}
       statusFilter={statusFilter} parseRange={rangeOf} slotStatus={status} loading={calendarLoading}
