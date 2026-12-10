@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 const origin = new URL(process.argv[2] || 'https://thezawana.com');
 assert.equal(origin.protocol, 'https:', 'A production PWA requires HTTPS.');
-async function read(path) {
-  const response = await fetch(new URL(path, origin), { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000) });
+async function read(path, headers = {}) {
+  const response = await fetch(new URL(path, origin), { cache: 'no-store', redirect: 'error', headers, signal: AbortSignal.timeout(15000) });
   assert.equal(response.status, 200, `${path} must resolve directly without authentication or SPA fallback.`);
   return response;
 }
@@ -23,6 +23,14 @@ assert.match(await worker.text(), /ZAWANA_UPDATE_REQUEST/);
 const health = await read('/api/health');
 assert.match(health.headers.get('content-type') || '', /application\/json/);
 assert.match(health.headers.get('cache-control') || '', /no-store/);
+const status = await health.json();
+assert.equal(status.ok, true); assert.equal(status.service, 'zawana-api', 'Health must be the public API JSON, not a SPA, redirect or captive portal.');
+const clientOrigins = process.env.PWA_CLIENT_ORIGINS?.split(',').map(value => value.trim()).filter(Boolean) || (origin.hostname.replace(/^www\./, '') === 'thezawana.com' ? ['https://thezawana.com','https://www.thezawana.com'] : [origin.origin]);
+for (const clientOrigin of clientOrigins) {
+  const response = await read('/api/health', { Origin: clientOrigin });
+  assert.equal(response.headers.get('access-control-allow-origin'), clientOrigin, `The exact client origin ${clientOrigin} must be explicitly trusted for browser authentication.`);
+}
+
 for (const icon of manifest.icons) { const response = await read(icon.src); assert.match(response.headers.get('content-type') || '', /image\/png/); }
 const shell = await (await read('/login')).text();
 const asset = shell.match(/src="(\/assets\/[^" ]+\.js)"/)?.[1];

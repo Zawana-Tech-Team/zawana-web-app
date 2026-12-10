@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { setCacheNameDetails } from 'workbox-core';
 import { precache, matchPrecache } from 'workbox-precaching';
-import { registerRoute } from 'workbox-routing';
+import { registerRoute, setCatchHandler } from 'workbox-routing';
 import { NetworkOnly } from 'workbox-strategies';
 import { UPDATE_PREPARE, UPDATE_CANCEL, UPDATE_COMMIT, UPDATE_REQUEST } from './pwa/protocol';
 import './pwa/push-handlers';
@@ -12,6 +12,19 @@ const manifest = self.__WB_MANIFEST;
 const approved = new Set(manifest.map(entry => new URL(typeof entry === 'string' ? entry : entry.url, self.location.origin).pathname));
 precache(manifest);
 const network = new NetworkOnly({ fetchOptions: { cache: 'no-store' } });
+// WebKit reports Response.error() as a page error even when fetch is caught.
+// An uncached, explicitly tagged transport error preserves failure semantics;
+// the API wrapper still treats mutation outcomes as unknown and never retries.
+setCatchHandler(async ({ request }) => {
+  const mutation = !['GET', 'HEAD'].includes(request.method);
+  return new Response(JSON.stringify({
+    code: mutation ? 'CONNECTION_UNCERTAIN' : 'CONNECTION_UNAVAILABLE',
+    message: mutation ? 'The action may have completed. Check its history before trying again; it will not be resent automatically.' : 'The network request did not receive a response.',
+  }), { status: 503, headers: {
+    'Content-Type': 'application/json', 'Cache-Control': 'no-store, max-age=0',
+    'X-Zawana-Transport-Error': '1',
+  } });
+});
 // Exact build-time allowlist only. Queries, authenticated requests, uploaded images,
 // API URLs and external providers can never match this cache route.
 registerRoute(({ request, url }) => url.origin === self.location.origin && !url.search &&

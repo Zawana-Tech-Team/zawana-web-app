@@ -1,11 +1,12 @@
 import { beginRequest, markUncertainRequest } from './pwa/activity';
-import { ConnectionError, connectionFailed, networkSnapshot } from './pwa/network';
+import { ConnectionError, connectionFailed, connectionSucceeded, checkConnection, networkSnapshot, requestEpoch } from './pwa/network';
 import { SESSION_EXPIRED_EVENT } from './services/sessionEvents';
 import { BOOKING_CHANGED, bookingMutation } from './services/bookingSync';
 import { verifyPackageAccount } from './services/packageReauthentication';
 import type { User } from "./types";
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
+import { API_BASE_URL } from './config/runtime';
+export { API_BASE_URL };
 
 let token =
   typeof localStorage === "undefined" ? "" : localStorage.getItem("zawana_access_token") || "";
@@ -38,19 +39,32 @@ async function refreshSession() {
 }
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-  if (!networkSnapshot() || !navigator.onLine) throw new ConnectionError('Connect to the internet before continuing. No action was sent.');
   const finish = beginRequest();
-  try { return await performApi<T>(path, options); }
+  try {
+    if (!['GET', 'HEAD'].includes((options.method || 'GET').toUpperCase()) && !networkSnapshot()) {
+      // Do not hold a financial/booking action until a future reconnection.
+      // Verify health separately; the user must explicitly submit again.
+      void checkConnection();
+      throw new ConnectionError('Zawana could not reach the server. Check the connection and try again. No action was sent.');
+    }
+    return await performApi<T>(path, options);
+  }
   finally { finish(); }
 }
 
 async function networkFetch(url: string, options: RequestInit) {
-  try { return await fetch(url, { ...options, cache: 'no-store' }); }
+  const startedAt = requestEpoch();
+  try {
+    const response = await fetch(url, { ...options, cache: 'no-store' });
+    if (response.headers.get('X-Zawana-Transport-Error') === '1') throw new TypeError('The worker could not obtain a network response.');
+    if (response.status < 500) connectionSucceeded(startedAt); else connectionFailed();
+    return response;
+  }
   catch (error) {
     if (!options.signal?.aborted) connectionFailed();
     if (!['GET', 'HEAD'].includes((options.method || 'GET').toUpperCase())) {
       markUncertainRequest();
-      throw new ConnectionError('Connection lost. This action may have completed. Check its history before trying again; it will not be resent automatically.');
+      throw new ConnectionError('Connection lost. This action may have completed. Check its history before trying again; it will not be resent automatically.', 'CONNECTION_UNCERTAIN');
     }
     if (!options.signal?.aborted) {
       throw new ConnectionError('The connection is unavailable. Reconnect to refresh your data.');
@@ -95,7 +109,7 @@ async function performApi<T>(path: string, options: RequestInit = {}): Promise<T
     if (!response.ok) return null;
     if (!['GET', 'HEAD'].includes(method.toUpperCase())) {
       markUncertainRequest();
-      throw new ConnectionError('The response was interrupted. Check history before trying again; this action will not be resent automatically.');
+      throw new ConnectionError('The response was interrupted. Check history before trying again; this action will not be resent automatically.', 'CONNECTION_UNCERTAIN');
     }
     throw new ConnectionError('The response could not be read. Refresh the data before continuing.');
   });

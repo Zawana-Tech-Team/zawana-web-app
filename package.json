@@ -22,7 +22,7 @@
     "test:stabilization": "node scripts/verify-stabilization.mjs",
     "pwa:icons": "node scripts/pwa/generate-icons.mjs",
     "test:pwa": "node scripts/pwa/test-production.mjs",
-    "test:pwa:unit": "node --experimental-strip-types --test scripts/pwa/policy.test.ts",
+    "test:pwa:unit": "node --experimental-strip-types --test scripts/pwa/policy.test.ts scripts/pwa/connectivity.test.ts",
     "test:coach-availability:browser": "node scripts/test-coach-availability-browser.mjs"
   },
   "dependencies": {

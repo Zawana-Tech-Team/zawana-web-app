@@ -12,7 +12,8 @@ import { createRegressionContext } from '../browser-context.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const require = createRequire(new URL('../../tooling/gym/package.json', import.meta.url));
-const { chromium } = require('playwright');
+const { chromium, webkit } = require('playwright');
+const browserType = process.env.PWA_BROWSER === 'webkit' ? webkit : chromium;
 const temp = mkdtempSync(join(tmpdir(), 'zawana-court-desk-pwa-'));
 const artifacts = process.env.PWA_ARTIFACTS || join(root, 'artifacts/pwa');
 mkdirSync(artifacts, { recursive: true });
@@ -21,12 +22,16 @@ const apiPort = await freePort();
 const fixture = join(temp, 'fixture.json');
 writeFileSync(join(temp, 'qa.db'), '');
 const env = { ...process.env, NODE_ENV: 'test', AUTH_MODE: 'database', JWT_SECRET: 'pwa-isolated-test-key-over-thirty-two-characters', DATABASE_URL: `file:${join(temp, 'qa.db')}`, PORT: String(apiPort), COURT_DESK_FIXTURE: fixture };
-let currentRelease = join(temp, 'v1'), apiLogs = '', backend, browser, pauseReads = false, interruptProfileReply = false;
+let currentRelease = join(temp, 'v1'), apiLogs = '', backend, browser, pauseReads = false, interruptProfileReply = false, backendUnavailable = false, healthDelay = 0, healthPortal = false, disconnectApi = false;
 const calls = [];
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname.startsWith('/api/')) {
     calls.push({ path: url.pathname, method: req.method });
+    if (disconnectApi) { res.destroy(); return; }
+    if (url.pathname === '/api/health' && healthDelay) await new Promise(done => setTimeout(done, healthDelay));
+    if (backendUnavailable) { res.writeHead(503, {'Content-Type':'application/json','Cache-Control':'no-store'}); res.end('{"message":"Backend temporarily unavailable."}'); return; }
+    if (url.pathname === '/api/health' && healthPortal) { res.writeHead(200, {'Content-Type':'text/html','Cache-Control':'no-store'}); res.end('<html>VPN sign in</html>'); return; }
     if (pauseReads && url.pathname === '/api/auth/me') await new Promise(done => setTimeout(done, 2200));
     const proxy = proxyRequest({ hostname: '127.0.0.1', port: apiPort, path: req.url, method: req.method, headers: req.headers }, response => {
       if (interruptProfileReply && req.method === 'PATCH' && url.pathname === '/api/profile') {
@@ -94,7 +99,7 @@ try {
   for (const icon of manifest.icons) { const image = await sharp(join(currentRelease, icon.src)).metadata(); assert.equal(`${image.width}x${image.height}`, icon.sizes); }
   assert.equal((await sharp(join(currentRelease, 'pwa/apple-touch-icon.png')).metadata()).width, 180);
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-  browser = await chromium.launch({ headless: true, ...(existsSync(chrome) ? { executablePath: chrome } : {}) });
+  browser = await browserType.launch({ headless: true, ...(process.env.PWA_BROWSER !== 'webkit' && existsSync(chrome) ? { executablePath: chrome } : {}) });
   const context = await createRegressionContext(browser, { viewport: { width: 1280, height: 900 }, serviceWorkers: 'allow' });
   const page = await context.newPage();
   const errors = []; page.on('pageerror', error => errors.push(error.message));
@@ -108,6 +113,53 @@ try {
   assert.match((await fetch(`${origin}/api/auth/me`)).headers.get('cache-control'), /no-store/);
   const me = await page.evaluate(async token => { const r = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } }); return { status: r.status, cache: r.headers.get('cache-control') }; }, data.token);
   assert.equal(me.status, 200); assert.match(me.cache, /no-store/);
+  // Public browsing remains available during backend downtime; no global banner or inert root.
+  const mobileContext = await createRegressionContext(browser,{viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'allow'});
+  await mobileContext.addInitScript(() => Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false}));
+  const mobile=await mobileContext.newPage();await mobile.goto(origin);await workerReady(mobile);
+  await mobile.getByRole('heading',{level:1}).waitFor();
+  assert.equal(await mobile.locator('.pwa-app').evaluate(node=>node.inert),false);
+  assert.equal(await mobile.getByRole('status',{name:'Connection status',exact:true}).count(),0);
+  await mobile.goto(`${origin}/login`);await mobile.getByRole('heading',{name:'Sign in to Zawana'}).waitFor();
+  if (process.env.PWA_BROWSER !== 'webkit') {
+    const throttled=await mobileContext.newCDPSession(mobile);
+    await throttled.send('Network.enable');
+    await throttled.send('Network.emulateNetworkConditions',{offline:false,latency:350,downloadThroughput:75000,uploadThroughput:30000});
+  }
+  healthDelay=2200;await mobile.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await mobile.waitForResponse(response=>response.url().endsWith('/api/health')&&response.status()===200);
+  healthDelay=0;
+  assert.equal(await mobile.getByRole('status',{name:'Connection status',exact:true}).count(),0,'A slow successful health check overrides a false mobile/VPN hint');
+  backendUnavailable=true;await mobile.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await mobile.getByRole('status',{name:'Connection status',exact:true}).getByText('Zawana server unavailable',{exact:true}).waitFor();
+  await mobile.screenshot({path:join(artifacts,'mobile-backend-unavailable.png')});
+  await mobile.goto(origin);await mobile.getByRole('heading',{level:1}).waitFor();
+  assert.equal(await mobile.locator('.pwa-status section').count(),0,'No global warning on the public homepage during backend downtime');
+  assert.equal(await mobile.locator('.pwa-app').evaluate(node=>node.inert),false);
+  await mobile.locator('.photography-primary').click();assert.equal(new URL(mobile.url()).hash,'#ecosystem');
+  await mobile.goto(`${origin}/login`);await mobile.getByRole('status',{name:'Connection status',exact:true}).getByText('Zawana server unavailable',{exact:true}).waitFor();
+  const loginBefore=calls.filter(call=>call.path==='/api/auth/login'&&call.method==='POST').length;
+  await mobile.getByLabel('Username',{exact:true}).fill('offline_user');
+  await mobile.getByLabel('Password',{exact:true}).fill('not-a-real-password');
+  await mobile.getByRole('button',{name:'Sign in',exact:true}).click();
+  await mobile.getByText(/No action was sent/).first().waitFor();
+  assert.equal(calls.filter(call=>call.path==='/api/auth/login'&&call.method==='POST').length,loginBefore);
+  backendUnavailable=false;
+  await mobile.getByRole('status',{name:'Connection status',exact:true}).waitFor({state:'hidden'});
+  assert.equal(calls.filter(call=>call.path==='/api/auth/login'&&call.method==='POST').length,loginBefore,'An action rejected during a health check is not held for later submission');
+  backendUnavailable=true;await mobile.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await mobile.getByRole('status',{name:'Connection status',exact:true}).getByText('Zawana server unavailable',{exact:true}).waitFor();
+  backendUnavailable=false;
+  const healthBefore=calls.filter(call=>call.path==='/api/health').length;
+  await mobile.getByRole('button',{name:'Check connection',exact:true}).click();
+  await mobile.getByRole('status',{name:'Connection status',exact:true}).waitFor({state:'hidden'});
+  assert.ok(calls.filter(call=>call.path==='/api/health').length>healthBefore,'Check connection actually probes the backend');
+  assert.equal(calls.filter(call=>call.path==='/api/auth/login'&&call.method==='POST').length,loginBefore,'Reconnect never replays a mutation');
+  healthPortal=true;await mobile.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await mobile.getByRole('status',{name:'Connection status',exact:true}).getByText('Zawana server unavailable',{exact:true}).waitFor();
+  healthPortal=false; // No browser event or click: the backoff timer must recover automatically.
+  await mobile.getByRole('status',{name:'Connection status',exact:true}).waitFor({state:'hidden'});
+  await mobileContext.close();
   // Authentication, same-account token rotation, role switching and cross-tab logout.
   await page.evaluate(token => localStorage.setItem('zawana_access_token', token), data.memberToken);
   await page.goto(`${origin}/profile`); await page.getByRole('heading', { name: 'Profile', exact: true }).waitFor();
@@ -125,12 +177,12 @@ try {
   const profileWritesBefore = calls.filter(call => call.path === '/api/profile' && call.method === 'PATCH').length;
   interruptProfileReply = true;
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-  await page.getByRole('alert', { name: 'Offline status' }).waitFor();
+  await page.getByText(/This action may have completed/).first().waitFor();
+  assert.equal(await page.locator('.pwa-app').evaluate(node => node.inert), false, 'One failed request never freezes the application');
   const writesAfterFailure = calls.filter(call => call.path === '/api/profile' && call.method === 'PATCH').length;
   assert.ok(writesAfterFailure > profileWritesBefore);
   interruptProfileReply = false;
-  await page.getByRole('button', { name: 'Check connection', exact: true }).click();
-  await page.getByText(/Connection restored/).waitFor();
+  await until(async () => calls.some(call => call.path === '/api/health'), 'anonymous health retry');
   assert.equal(calls.filter(call => call.path === '/api/profile' && call.method === 'PATCH').length, writesAfterFailure);
   await page.reload(); // Deliberate reconciliation/reset, never an automatic replay.
   await page.getByRole('heading', { name: 'Profile', exact: true }).waitFor();
@@ -147,24 +199,32 @@ try {
     const portal = document.createElement('div'); portal.id = 'pwa-test-portal'; portal.setAttribute('role', 'dialog');
     portal.innerHTML = '<button>Portal action</button>'; document.body.appendChild(portal);
   });
+  // Offline emulation can differ for worker-owned requests. Also disconnect
+  // the fixture API so this verifies real failed probes, not just a false hint.
+  disconnectApi=true;
   await context.setOffline(true);
-  await page.getByRole('alert', { name: 'Offline status' }).waitFor();
+  await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+  await page.getByRole('status', { name: 'Connection status', exact:true }).getByText('Device connection unavailable',{exact:true}).waitFor();
   const writesBefore = calls.filter(call => call.method !== 'GET').length;
-  assert.equal(await page.locator('.pwa-app').evaluate(node => node.inert), true);
-  assert.equal(await page.locator('#pwa-test-portal').evaluate(node => node.inert), true, 'Portal business controls are paused too');
-  assert.equal(await page.evaluate(() => fetch('/api/auth/me').then(() => 'unexpected-cache').catch(() => 'network-failed')), 'network-failed');
+  assert.equal(await page.locator('.pwa-app').evaluate(node => node.inert), false, 'Connectivity does not disable browsing');
+  assert.equal(await page.locator('#pwa-test-portal').evaluate(node => node.inert), false, 'Read-only dialogs remain usable');
+  assert.equal(await page.evaluate(() => fetch('/api/auth/me').then(response => response.status === 503 && response.headers.get('X-Zawana-Transport-Error') === '1' ? 'network-failed' : 'unexpected-cache').catch(() => 'network-failed')), 'network-failed');
   assert.equal(calls.filter(call => call.method !== 'GET').length, writesBefore);
   // Online reconnection probes health and refreshes reads only.
-  await context.setOffline(false); await page.getByText(/Connection restored/).waitFor();
+  disconnectApi=false; await context.setOffline(false); await page.getByRole('status', {name:'Connection status',exact:true}).waitFor({state:'hidden'});
   assert.equal(await page.locator('#pwa-test-portal').evaluate(node => node.inert), false);
   await page.locator('#pwa-test-portal').evaluate(node => node.remove());
   assert.equal(calls.filter(call => call.method !== 'GET').length, writesBefore);
   await checkCache(page);
   // Offline cold/deep navigation renders a static, non-sensitive connection page.
-  await context.setOffline(true); await page.goto(`${origin}/bookings?customer=secret`);
+  // Offline emulation can differ for worker-owned requests. Also disconnect
+  // the fixture API so this verifies real failed probes, not just a false hint.
+  disconnectApi=true;
+  await context.setOffline(true);
+  await page.evaluate(()=>window.dispatchEvent(new Event('offline'))); await page.goto(`${origin}/bookings?customer=secret`);
   await page.getByRole('heading', { name: 'Connect to continue.' }).waitFor();
   assert.equal(await page.locator('#root').count(), 0);
-  await context.setOffline(false); await page.goto(`${origin}/login`); await workerReady(page);
+  disconnectApi=false; await context.setOffline(false); await page.goto(`${origin}/login`); await workerReady(page);
   // Real second build: a waiting worker must not activate on its own.
   const oldCache = (await cacheInventory(page))[0].name;
   currentRelease = build('v2');
@@ -215,7 +275,7 @@ try {
   assert.equal(await standalone.getByRole('button', { name: 'Install Zawana', exact: true }).count(), 0);
   await standaloneContext.close();
   assert.deepEqual(errors, []);
-  writeFileSync(join(artifacts, 'result.json'), JSON.stringify({ ok: true, checks: ['manifest and icon dimensions', 'production worker scope', 'static-only Cache Storage', 'API network-only/no-store', 'native-prompt event lifecycle', 'iOS instruction rendering', 'same-account rotation preserves edits', 'cross-tab role switching and logout', 'offline portal/business controls and no replay after a committed response is lost', 'reconnection', 'offline deep links', 'prompted updates and Later', 'dirty second tab blocks activation', 'dirty local form blocks update', 'coordinated reload of two idle tabs and cache cleanup', 'responsive install UI'], limitations: ['Physical Android/iOS/desktop OS installation and Safari service-worker behavior require device acceptance.'], artifacts }, null, 2));
+  writeFileSync(join(artifacts, 'result.json'), JSON.stringify({ ok: true, browser: process.env.PWA_BROWSER || 'chromium', checks: ['manifest and icon dimensions', 'production worker scope', 'static-only Cache Storage', 'API network-only/no-store', 'native-prompt event lifecycle', 'iOS instruction rendering', 'same-account rotation preserves edits', 'cross-tab role switching and logout', 'non-intrusive connectivity, slow mobile/VPN false-offline hints, backend downtime, real Check connection and no replay after a committed response is lost', 'reconnection', 'offline deep links', 'prompted updates and Later', 'dirty second tab blocks activation', 'dirty local form blocks update', 'coordinated reload of two idle tabs and cache cleanup', 'responsive install UI'], limitations: ['Physical Android/iOS/desktop OS installation and Safari service-worker behavior require device acceptance.'], artifacts }, null, 2));
   console.log(`PWA production checks passed. Artifacts: ${artifacts}`);
   await context.close();
 } catch (error) {

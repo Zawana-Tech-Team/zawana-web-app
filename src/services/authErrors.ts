@@ -1,6 +1,8 @@
 const credentials='The email or password was not accepted. Check your details or reset your password.';
 const unavailable='Sign-in is temporarily unavailable. Please try again shortly.';
 const messages:Record<string,string>={
+ 'connection_unavailable':'Zawana could not reach the server. Check the connection and try again. No action was sent.',
+ 'connection_uncertain':'The connection was interrupted. Check your account or history before trying again.',
  'auth/invalid-credential':credentials,'auth/invalid-login-credentials':credentials,'auth/user-not-found':credentials,'auth/wrong-password':credentials,'auth/user-disabled':credentials,'invalid_credentials':credentials,
  'auth/email-already-in-use':'Unable to create this account. Try signing in or resetting your password.',
  'auth/too-many-requests':'Too many attempts. Please wait before trying again.','rate_limited':'Too many attempts. Please wait before trying again.',

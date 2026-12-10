@@ -1,13 +1,16 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { RefreshCw, WifiOff, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { connectionFailed, networkSnapshot, observeNetwork, subscribeNetwork, checkConnection } from '../../pwa/network';
+import { useLocation } from 'react-router-dom';
+import { connectivitySnapshot, networkSnapshot, observeNetwork, subscribeNetwork, checkConnection } from '../../pwa/network';
 import { isUpdateLocked, lockForUpdate, observeActivity, subscribeActivity, updateBlockedReason } from '../../pwa/activity';
 import { observeRegistration, subscribeWaiting, waitingSnapshot } from '../../pwa/registration';
 import { RECONNECTED, UPDATE_CANCEL, UPDATE_COMMIT, UPDATE_PREPARE, UPDATE_REQUEST } from '../../pwa/protocol';
 import './pwa.css';
 export function PwaBoundary({ children }: { children: ReactNode }) {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
+  const route = useLocation();
+  const state = useSyncExternalStore(subscribeNetwork, connectivitySnapshot);
   const online = useSyncExternalStore(subscribeNetwork, networkSnapshot);
   const waiting = useSyncExternalStore(subscribeWaiting, waitingSnapshot);
   const reason = useSyncExternalStore(subscribeActivity, updateBlockedReason);
@@ -15,10 +18,15 @@ export function PwaBoundary({ children }: { children: ReactNode }) {
   const [dismissed, setDismissed] = useState<ServiceWorker | null>(null);
   const [message, setMessage] = useState('');
   const [reconnected, setReconnected] = useState(false);
+  useEffect(() => {
+    if (!reconnected) return;
+    const timer = setTimeout(() => setReconnected(false), 4000);
+    return () => clearTimeout(timer);
+  }, [reconnected]);
   // DialogSurface and other business overlays render through portals outside
   // #root. Pause those controls too, while leaving the connection/update UI usable.
   useLayoutEffect(() => {
-    if (online && !frozen) return;
+    if (!frozen) return;
     const previous = new Map<HTMLElement, boolean>();
     const pausePortals = () => {
       for (const node of Array.from(document.body.children)) {
@@ -30,7 +38,7 @@ export function PwaBoundary({ children }: { children: ReactNode }) {
     pausePortals();
     const observer = new MutationObserver(pausePortals); observer.observe(document.body, { childList: true });
     return () => { observer.disconnect(); previous.forEach((inert, node) => { node.inert = inert; }); };
-  }, [online, frozen]);
+  }, [frozen]);
 
   useEffect(() => {
     const stopNetwork = observeNetwork(), stopActivity = observeActivity(), stopRegistration = observeRegistration();
@@ -74,11 +82,15 @@ export function PwaBoundary({ children }: { children: ReactNode }) {
   };
   return <>
     <div className="pwa-status" data-pwa-ui>
-      {!online && <section className="pwa-banner" role="alert" aria-label="Offline status"><WifiOff size={18} aria-hidden="true"/><div><strong>Check your internet connection. Zawana is offline or the server is unavailable.</strong><p>Business actions are paused. Nothing will be queued or sent automatically.</p></div><button type="button" onClick={() => void checkConnection()}>Check connection</button>{user && <button type="button" onClick={() => void logout()}>Sign out</button>}</section>}
-      {online && reconnected && <section className="pwa-banner" role="status"><RefreshCw size={18} aria-hidden="true"/><p>Connection restored. Booking, payment and notification data is refreshing. Review current details before continuing.</p><button type="button" aria-label="Dismiss connection notice" onClick={() => setReconnected(false)}><X size={16}/></button></section>}
+      {state !== 'online' && (user || route.pathname !== '/') && <section className="pwa-connectivity" role="status" aria-label="Connection status" data-state={state}>
+        {state === 'reconnecting' ? <RefreshCw size={15} aria-hidden="true"/> : <WifiOff size={15} aria-hidden="true"/>}
+        <span>{state === 'offline' ? 'Device connection unavailable' : state === 'backend-unavailable' ? 'Zawana server unavailable' : 'Checking connection…'}</span>
+        <button type="button" onClick={() => void checkConnection()}>Check connection</button>
+      </section>}
+      {online && reconnected && user && <section className="pwa-connectivity" role="status"><span>Connection restored. Data is refreshing.</span><button type="button" aria-label="Dismiss connection notice" onClick={() => setReconnected(false)}><X size={14}/></button></section>}
     </div>
-    <div inert={!online || frozen} aria-busy={frozen || undefined} className="pwa-app">{children}</div>
-    {waiting && dismissed !== waiting && <section className="pwa-update" data-pwa-ui aria-label="Zawana update" role="status"><div><strong>A new Zawana version is ready.</strong><p>{reason || 'Update and reload all idle Zawana tabs when you’re ready.'}</p>{message && <p>{message}</p>}</div><div className="pwa-actions"><button type="button" disabled={!!reason || !online || frozen} onClick={() => void update().catch(() => { connectionFailed(); setMessage('Unable to update. Your current version is still available.'); })}>Update now</button><button type="button" disabled={frozen} onClick={() => setDismissed(waiting)}>Later</button></div></section>}
+    <div inert={frozen} aria-busy={frozen || undefined} className="pwa-app">{children}</div>
+    {waiting && dismissed !== waiting && <section className="pwa-update" data-pwa-ui aria-label="Zawana update" role="status"><div><strong>A new Zawana version is ready.</strong><p>{reason || 'Update and reload all idle Zawana tabs when you’re ready.'}</p>{message && <p>{message}</p>}</div><div className="pwa-actions"><button type="button" disabled={!!reason || !online || frozen} onClick={() => void update().catch(() => { setMessage('Unable to update. Your current version is still available.'); })}>Update now</button><button type="button" disabled={frozen} onClick={() => setDismissed(waiting)}>Later</button></div></section>}
     {frozen && <div className="pwa-updating" data-pwa-ui role="status">Updating Zawana safely…</div>}
   </>;
 }
