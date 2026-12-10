@@ -14,6 +14,7 @@ export async function probeBackend(
       signal: controller.signal,
       headers: { Accept: "application/json" },
     });
+    if (response.headers.get('X-Zawana-Transport-Error') === '1') throw new TypeError('No network response.');
     if (
       !response.ok ||
       !response.headers.get("content-type")?.includes("application/json")

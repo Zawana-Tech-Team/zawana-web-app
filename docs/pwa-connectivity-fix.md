@@ -5,7 +5,7 @@ Status: implementation and automated regression coverage prepared for review. **
 ## Root cause and production evidence — 10 December 2026
 
 1. The deployed API JavaScript contains the combined `networkSnapshot()` / `navigator.onLine` gate. In the previous source, any non-aborted fetch rejection immediately set one shared boolean to false. `PwaBoundary` then made the entire application and portal controls inert. A transient request failure could therefore disable otherwise usable pages and unrelated operations.
-2. The retry probe returned early when `navigator.onLine` was false. This property is a device/browser hint, not proof that the Zawana backend is unreachable; a VPN/mobile false negative could prevent the very health request needed to recover.
+2. The retry probe returned early when `navigator.onLine` was false. This property is a device/browser hint, not proof that the Zawana backend is unreachable; a VPN/mobile false negative could prevent the very health request needed to recover. The old probe also required `AbortSignal.timeout` without a fallback: a runtime missing that method would enter the failure catch before making the request. The replacement uses AbortController and tests the missing-method case; affected users' exact browser versions were not available.
 3. Service-worker checks also trusted that hint, and the hourly update timestamp advanced before a successful update check. Worker-update errors incorrectly marked backend connectivity as failed. These were additional ways to keep an old/stuck client in the wrong state.
 4. In-flight successes could arrive after a disconnect and overwrite newer connection evidence. The replacement monitor now versions requests and rejects stale success signals.
 
@@ -44,7 +44,7 @@ Only safe coordinated PWA update preparation makes controls inert. Update errors
 
 ## Service worker and HTTP caching audit
 
-The worker now handles expected network failures through a rejected network response rather than an uncaught Workbox exception, as exposed by WebKit CI. The existing worker already uses an exact build-time static allowlist, network-only/no-store API fallthrough for all request methods, a non-sensitive offline document, and no background-sync/replay plugin. It does not cache health, authentication or transactional responses. Production tests inspect every Cache Storage entry and exercise API failures while controlled by the real worker.
+The worker now handles expected network failures through an uncached, explicitly tagged HTTP 503 transport-error response rather than an uncaught worker exception. The shared API converts that marker into its existing failed-fetch/unknown-mutation handling, and the health probe never counts it as a reachable backend. This addresses the worker errors exposed by WebKit CI. The existing worker already uses an exact build-time static allowlist, network-only/no-store API fallthrough for all request methods, a non-sensitive offline document, and no background-sync/replay plugin. It does not cache health, authentication or transactional responses. Production tests inspect every Cache Storage entry and exercise API failures while controlled by the real worker.
 
 Prompted updates, idle-tab commitment, dirty/uncertain-work protection and version-consensus static-cache cleanup are preserved. Old static chunks are retained while old live tabs need them; once every client confirms the new build, the existing cleanup removes older owned version caches. Do not unregister the worker or clear authentication/storage as a routine recovery step.
 
@@ -55,7 +55,7 @@ Prompted updates, idle-tab commitment, dirty/uncertain-work protection and versi
 - `src/config/api.ts`, `src/config/runtime.ts`, `src/api.ts`: one production-safe API base and contextual mutation guards; existing financial behavior preserved.
 - `src/components/pwa/PwaBoundary.tsx`, `pwa.css`: compact status, usable browsing and safe-update-only inert behavior.
 - `src/pwa/registration.ts`, `activity.ts`: update retry and removal of navigator-only update gating.
-- `src/zawana-notifications-sw.ts`: return a network error response from the Workbox catch handler so expected disconnects do not leak uncaught worker exceptions in WebKit; no cache/queue is added.
+- `src/zawana-notifications-sw.ts`: return a tagged no-store 503 transport error from the Workbox catch handler so expected disconnects do not leak uncaught worker exceptions in WebKit; no cache/queue is added.
 - `src/services/authErrors.ts`: distinct unavailable/unknown-outcome presentation.
 - `backend/src/server.ts`: explicit no-store header on the already-public health endpoint.
 - `scripts/pwa/connectivity.test.ts`, `package.json` (unit script), `test-production.mjs`: unit and production-worker regressions.
@@ -64,7 +64,7 @@ Prompted updates, idle-tab commitment, dirty/uncertain-work protection and versi
 
 ## Verification
 
-- Connectivity/update-policy unit tests: 15 passed, covering false offline hints, repeated failures, retry delays, HTTP-versus-device evidence, concurrency, stale responses, health payload validation, timeout and production API URL safety.
+- Connectivity/update-policy unit tests: 16 passed, covering false offline hints, repeated failures, retry delays, HTTP-versus-device evidence, concurrency, stale responses, health payload validation, timeout and production API URL safety.
 - Frontend production build with TypeScript, backend TypeScript/build and all eight existing lint domains passed locally.
 - Chromium two-release production PWA suite passed: real worker, slow mobile-style network, delayed health, false navigator hint, backend 503, HTML/VPN portal response, public-home usability during downtime, contextual mutation blocking, real retry, automatic recovery, committed-response loss without replay, auth/role/logout, dirty-tab update protection and cache cleanup.
 - WebKit engine verification runs in CI. This local macOS 13 host is unsupported by the installed Playwright WebKit package; installation was attempted and rejected by Playwright. CI results are recorded on the review PR.

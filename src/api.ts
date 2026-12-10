@@ -56,6 +56,7 @@ async function networkFetch(url: string, options: RequestInit) {
   const startedAt = requestEpoch();
   try {
     const response = await fetch(url, { ...options, cache: 'no-store' });
+    if (response.headers.get('X-Zawana-Transport-Error') === '1') throw new TypeError('The worker could not obtain a network response.');
     if (response.status < 500) connectionSucceeded(startedAt); else connectionFailed();
     return response;
   }

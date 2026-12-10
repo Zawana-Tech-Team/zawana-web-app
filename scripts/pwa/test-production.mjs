@@ -208,7 +208,7 @@ try {
   const writesBefore = calls.filter(call => call.method !== 'GET').length;
   assert.equal(await page.locator('.pwa-app').evaluate(node => node.inert), false, 'Connectivity does not disable browsing');
   assert.equal(await page.locator('#pwa-test-portal').evaluate(node => node.inert), false, 'Read-only dialogs remain usable');
-  assert.equal(await page.evaluate(() => fetch('/api/auth/me').then(() => 'unexpected-cache').catch(() => 'network-failed')), 'network-failed');
+  assert.equal(await page.evaluate(() => fetch('/api/auth/me').then(response => response.status === 503 && response.headers.get('X-Zawana-Transport-Error') === '1' ? 'network-failed' : 'unexpected-cache').catch(() => 'network-failed')), 'network-failed');
   assert.equal(calls.filter(call => call.method !== 'GET').length, writesBefore);
   // Online reconnection probes health and refreshes reads only.
   disconnectApi=false; await context.setOffline(false); await page.getByRole('status', {name:'Connection status',exact:true}).waitFor({state:'hidden'});

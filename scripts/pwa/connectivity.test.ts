@@ -53,7 +53,11 @@ test('health timeout uses AbortController rather than requiring AbortSignal.time
   const fetcher = ((_url, options) => new Promise((_resolve, reject) => {
     options?.signal?.addEventListener('abort', () => reject(new Error('timeout')), {once:true});
   })) as typeof fetch;
-  await assert.rejects(probeBackend('https://thezawana.com/api/health', fetcher, 15), /timeout/);
+  const previous = Object.getOwnPropertyDescriptor(AbortSignal, 'timeout');
+  Object.defineProperty(AbortSignal, 'timeout', { configurable: true, value: undefined });
+  try { await assert.rejects(probeBackend('https://thezawana.com/api/health', fetcher, 15), /timeout/); }
+  finally { if (previous) Object.defineProperty(AbortSignal, 'timeout', previous); }
+
 });
 test('public production origins reject loopback and mixed-content development targets, and default to same-origin API', () => {
   for (const configured of [undefined,'http://localhost:8000/api','http://127.0.0.1:8000/api','http://[::1]:8000/api','http://api.example.com/api']) assert.equal(resolveApiBase(configured,'https://thezawana.com',true),'/api');
@@ -78,4 +82,9 @@ test('a confirmed outage rejects old in-flight successes but accepts fresh succe
  const f=fixture();const stale=f.monitor.requestEpoch();await f.monitor.check();
  f.monitor.succeeded(stale);assert.equal(f.monitor.snapshot(),'backend-unavailable');
  f.monitor.succeeded(f.monitor.requestEpoch());assert.equal(f.monitor.snapshot(),'online');assert.equal(f.refreshes(),1);
+});
+
+test('a worker transport fallback cannot count as a reachable backend', async () => {
+ const fetcher=(async()=>new Response('{}',{status:503,headers:{'content-type':'application/json','X-Zawana-Transport-Error':'1'}})) as typeof fetch;
+ await assert.rejects(probeBackend('https://thezawana.com/api/health',fetcher),/No network response/);
 });
