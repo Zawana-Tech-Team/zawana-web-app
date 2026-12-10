@@ -67,6 +67,7 @@ import { asyncRoute } from "./utils/asyncRoute.js";
 import { isStoredImageUrl } from "./services/mediaStorage.js";
 import { firebaseConfiguration } from "./services/firebaseAdmin.js";
 import { contentInput } from "./services/contentPolicy.js";
+import { authFailure } from "./utils/authFailure.js";
 import { apiFailureDiagnostic, isBookingDatabaseConflict } from "./utils/apiDiagnostics.js";
 import { createPublicStoriesRoutes } from "./routes/publicStories.js";
 
@@ -3832,15 +3833,22 @@ app.use((_req, res) => res.status(404).json({ message: "Route not found" }));
 app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
   const requestId = res.locals.requestId || crypto.randomUUID();
   res.setHeader("X-Request-Id", requestId);
+  const authenticationRequest = req.path === "/api/auth" || req.path.startsWith("/api/auth/");
+  const safeAuthFailure = authenticationRequest && err?.name !== "ZodError" ? authFailure(err) : null;
   const diagnostic = apiFailureDiagnostic(err, {
     requestId, method: req.method,
-    route: typeof req.route?.path === "string" ? req.route.path : "/api",
+    route: res.locals.authRoute || (typeof req.route?.path === "string" ? req.route.path : "/api"),
     operation: res.locals.operation
   });
+  if (safeAuthFailure) diagnostic.status = safeAuthFailure.status;
   const writeLog = diagnostic.status >= 500 ? console.error : console.warn;
   writeLog(JSON.stringify(diagnostic));
+  if (safeAuthFailure) {
+    if (safeAuthFailure.status === 503 && safeAuthFailure.retryable) res.setHeader("Retry-After", "2");
+    return res.status(safeAuthFailure.status).json({ ...safeAuthFailure, requestId });
+  }
   if (err?.name === "ZodError" && req.path.startsWith("/api/auth"))
-    return res.status(400).json({ code: "INVALID_INPUT", message: "Check your authentication details and try again." });
+    return res.status(400).json({ code: "INVALID_INPUT", message: "Check your authentication details and try again.", requestId });
   if (err?.name === "ZodError")
     return res
       .status(400)

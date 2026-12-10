@@ -1,4 +1,4 @@
-import { Router, type Request, type Response } from "express";
+import { Router, type Request, type Response, type NextFunction } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { auth } from "../middleware/auth.js";
@@ -81,8 +81,10 @@ export function createAuthRouter(
   }
   router.use(
     asyncRoute(async (req, res, next) => {
-      originCheck(req);
       res.setHeader("Cache-Control", "no-store");
+      res.locals.operation = "auth_origin_check";
+      originCheck(req);
+      res.locals.operation = "auth_request";
       await hybrid.limited(
         "ip:" + req.path,
         req.ip || req.socket.remoteAddress || "unknown",
@@ -367,6 +369,12 @@ export function createAuthRouter(
       res.json(await hybrid.recovery(input.email));
     }),
   );
+  router.use((error: unknown, req: Request, res: Response, next: NextFunction) => {
+    // Route templates only: never log tokens, input values or query strings.
+    res.locals.authRoute = typeof req.route?.path === 'string'
+      ? `/api/auth${req.route.path}` : '/api/auth';
+    next(error);
+  });
   return router;
 }
 export default createAuthRouter();

@@ -21,6 +21,7 @@
     "lint:stabilization": "node tooling/gym/node_modules/eslint/bin/eslint.js --config eslint.stabilization.config.mjs .",
     "test:stabilization": "node scripts/verify-stabilization.mjs",
     "pwa:icons": "node scripts/pwa/generate-icons.mjs",
+    "test:auth:browser": "node scripts/test-auth-browser.mjs",
     "test:pwa": "node scripts/pwa/test-production.mjs",
     "test:pwa:unit": "node --experimental-strip-types --test scripts/pwa/policy.test.ts scripts/pwa/connectivity.test.ts",
     "test:coach-availability:browser": "node scripts/test-coach-availability-browser.mjs"

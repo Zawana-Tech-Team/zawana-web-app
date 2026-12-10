@@ -97,3 +97,15 @@ test("schema drift is categorized without logging the complete error", () => {
     "database_column_missing",
   );
 });
+
+
+test('auth diagnostics distinguish origin rejection, database outages and identity schema drift', () => {
+  assert.equal(apiFailureDiagnostic({statusCode:403,code:'FORBIDDEN_ORIGIN'},context).category,'authentication_origin_rejected');
+  assert.equal(apiFailureDiagnostic({code:'P1001'},context).category,'database_unavailable');
+  assert.equal(apiFailureDiagnostic({name:'PrismaClientInitializationError',errorCode:'P1001'},context).code,'P1001');
+  for(const modelName of ['User','AuthIdentity','AuthSession','AuthRefreshToken','AuthAbuseCounter','AuthSecurityEvent','PendingRegistration','AuthChallenge']){
+    const row=apiFailureDiagnostic({code:'P2022',meta:{modelName},message:'private schema details'},context);
+    assert.equal(row.model,modelName);assert.equal(row.category,'database_column_missing');
+    assert.doesNotMatch(JSON.stringify(row),/private schema details/);
+  }
+});

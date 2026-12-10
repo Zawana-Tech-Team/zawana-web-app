@@ -990,3 +990,58 @@ test('Google web sessions recover from infrastructure failure and remain atomic 
     await assert.rejects(secondInstance.authenticate(rotated.accessToken));
   } finally { await secondDb.$disconnect(); }
 });
+
+
+test('web sessions preserve all existing database roles, refresh, revocation and inactive checks', async t => {
+  for (const role of ['member','coach','admin','gym_fo','clinic_fo','badminton_fo','store_fo','cafe_fo','doctor','owner'] as const) await t.test(role, async t => {
+    const f = await fixture(t);
+    await f.db.user.update({where:{id:f.user.id},data:{role}});
+    const login = await f.service.webSession('account:password');
+    assert.equal(login.user.role, role);
+    assert.equal((await f.service.session.authenticate(login.accessToken)).user.role, role);
+    const refreshed = await f.service.session.refresh(login.refreshToken);
+    assert.equal(refreshed.user.role,role);
+    await f.db.user.update({where:{id:f.user.id},data:{active:false}});
+    await assert.rejects(f.service.session.authenticate(refreshed.accessToken), (error:any)=>error.code==='SESSION_REVOKED');
+    await assert.rejects(f.service.webSession('account:password'), (error:any)=>error.code==='ACCOUNT_UNAVAILABLE');
+  });
+});
+
+test('official production origins reach verified web authentication for every role while other origins and invalid proofs fail', async t => {
+  const {env} = await import('../src/config/env.js');
+  const {clientOrigins} = await import('../src/config/clientOrigins.js');
+  const {default: cors} = await import('cors');
+  const previous = [...env.clientUrls];
+  env.clientUrls.splice(0,env.clientUrls.length,...clientOrigins('https://thezawana.com',true));
+  t.after(()=>env.clientUrls.splice(0,env.clientUrls.length,...previous));
+  const f = await fixture(t);
+  const app=express(); app.use(express.json());
+  app.use(cors({origin:env.clientUrls,credentials:true}));
+  app.use('/api/auth',createAuthRouter(f.service,f.service.session,f.db));
+  app.use((error:any,_req:any,res:any,_next:any)=>res.status(error.statusCode||500).json({code:error.code}));
+  const server=app.listen(0);await new Promise<void>(resolve=>server.once('listening',resolve));
+  t.after(()=>new Promise<void>(resolve=>server.close(()=>resolve())));
+  const base=`http://127.0.0.1:${(server.address() as {port:number}).port}/api/auth/session`;
+  const send=(origin:string,proof='account:password')=>fetch(base,{method:'POST',headers:{Origin:origin,Authorization:`Bearer ${proof}`,'Content-Type':'application/json'},body:'{}'});
+  for(const role of ['member','coach','admin','gym_fo','clinic_fo','badminton_fo','store_fo','cafe_fo','doctor','owner'] as const){
+    await f.db.user.update({where:{id:f.user.id},data:{role}});
+    for(const origin of env.clientUrls){
+      const response=await send(origin);
+      assert.equal(response.status,200,`${role}: ${origin}`);
+      assert.equal(response.headers.get('access-control-allow-origin'),origin);
+      assert.equal(response.headers.get('cache-control'),'no-store');
+      const login=await response.json() as any;assert.equal(login.user.role,role);
+      assert.equal(login.refreshToken,undefined);assert.match(response.headers.get('set-cookie')||'',/HttpOnly/);
+      assert.equal((await f.service.session.authenticate(login.accessToken)).user.role,role);
+    }
+  }
+  const sessionsBefore=await f.db.authSession.count();
+  for(const origin of ['https://evil.example','https://thezawana.com.evil.example','http://www.thezawana.com','null']){
+    const response=await send(origin);assert.equal(response.status,403);
+    assert.equal(response.headers.get('access-control-allow-origin'),null);
+    assert.equal(response.headers.get('cache-control'),'no-store');
+    assert.equal((await response.json() as any).code,'FORBIDDEN_ORIGIN');
+  }
+  assert.equal((await send(env.clientUrls[1],'invalid-proof')).status,401);
+  assert.equal(await f.db.authSession.count(),sessionsBefore);
+});

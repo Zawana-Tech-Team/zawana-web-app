@@ -157,6 +157,12 @@ jobs:
         env:
           PWA_BROWSER: webkit
           PWA_ARTIFACTS: artifacts/pwa-webkit
+      - name: Desktop and mobile authentication across all web roles (Chromium)
+        run: node scripts/test-auth-browser.mjs
+      - name: Desktop and mobile authentication across all web roles (WebKit)
+        run: node scripts/test-auth-browser.mjs
+        env:
+          AUTH_BROWSER: webkit
       - name: Coach availability browser journey
         run: pnpm run test:coach-availability:browser
         env:
