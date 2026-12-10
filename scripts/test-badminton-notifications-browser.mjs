@@ -32,7 +32,8 @@ try {
     let failRead = true, failLoad = false, readCalls = 0;
     await context.route(`${origin}/api/**`, async route => {
       const path = new URL(route.request().url()).pathname; let body = [];
-      if (path === '/api/auth/me') body = { id: 'fo-1', name: 'QA Front Office', email: 'fo@example.test', role };
+      if (path === '/api/health') body = {ok:true,service:'zawana-api'};
+      else if (path === '/api/auth/me') body = { id: 'fo-1', name: 'QA Front Office', email: 'fo@example.test', role };
       else if(path === '/api/rescheduling/actions')body={generatedAt:new Date().toISOString(),items:[],counts:{total:0,court:0,private_course:0,requests:0,refunds:0,coachRequests:0}};
       else if(path === '/api/notifications/push/config')body={configured:false,publicKey:null};
       else if (path === '/api/notifications') {
@@ -122,4 +123,29 @@ try {
     console.log(`${mobile ? 'Mobile' : 'Desktop'} ${role} notifications: filters, persistent read history and failure/retry, pagination, bell synchronization, responsive preview, sound, keyboard focus, reload, loading error and empty state passed.`);
     await context.close();
   }
+  // Transport integration: permission granted, actual root notification worker,
+  // deterministic subscription (does not claim delivery through an external push service).
+  const key=createRequire(new URL('../backend/package.json',import.meta.url))('web-push').generateVAPIDKeys().publicKey;
+  const recovery=await createNoticeContext(browser,{permissions:['notifications'],viewport:{width:1440,height:1000}});
+  await recovery.addInitScript(publicKey=>{
+    localStorage.setItem('zawana_access_token','isolated-reconnect-session');localStorage.setItem('zawana_language','en');localStorage.setItem('zawana_browser_alerts:fo-reconnect','on');
+    const bytes=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),value=>value.charCodeAt(0));
+    PushManager.prototype.getSubscription=async()=>({options:{applicationServerKey:bytes.buffer},endpoint:'https://fcm.googleapis.com/fcm/send/isolated-recovery',toJSON:()=>({endpoint:'https://fcm.googleapis.com/fcm/send/isolated-recovery',keys:{auth:'isolated',p256dh:'isolated'}})});
+  },key);
+  let unavailable=true, subscriptions=0;
+  await recovery.route(`${origin}/api/**`,async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==='/api/health')return route.fulfill({json:{ok:true,service:'zawana-api'}});
+    if(path==='/api/auth/me')return route.fulfill({json:{id:'fo-reconnect',role:'badminton_fo',name:'Reconnect FO'}});
+    if(path==='/api/notifications/push/config')return route.fulfill(unavailable?{status:503,json:{message:'Temporary configuration lookup failure'}}:{json:{configured:true,publicKey:key}});
+    if(path==='/api/notifications/push/subscription'){subscriptions++;return route.fulfill({json:{enabled:true}});}
+    if(path==='/api/notifications')return route.fulfill({json:{data:[],pagination:{page:1,limit:100,total:0,totalPages:0},unreadCount:0}});
+    if(path==='/api/rescheduling/actions')return route.fulfill({json:{items:[],counts:{total:0}}});
+    return route.fulfill({json:[]});
+  });
+  const recovered=await recovery.newPage();await recovered.goto(`${origin}/badminton-fo/notifications`);await recovered.getByRole('button',{name:/^Notifications/}).click();await recovered.getByText(/Browser alerts are reconnecting/).waitFor();assert.equal(subscriptions,0);
+  unavailable=false;const registered=recovered.waitForResponse(response=>response.url().endsWith('/notifications/push/subscription')&&response.request().method()==='POST');await recovered.evaluate(()=>window.dispatchEvent(new Event('zawana-reconnected')));assert.equal((await registered).status(),200);
+  await recovered.waitForFunction(()=>localStorage.getItem('zawana_browser_alerts:fo-reconnect')==='on');assert.ok(subscriptions>=1);const registration=await recovered.evaluate(async()=>({scope:(await navigator.serviceWorker.getRegistration('/'))?.scope,workers:(await navigator.serviceWorker.getRegistrations()).length}));assert.equal(registration.scope,`${origin}/`);assert.equal(registration.workers,1);
+  await recovered.evaluate(()=>navigator.serviceWorker.dispatchEvent(new Event('controllerchange')));const refreshed=recovered.waitForResponse(response=>response.url().endsWith('/notifications/push/subscription')&&response.request().method()==='POST');await recovered.evaluate(()=>window.dispatchEvent(new Event('zawana-reconnected')));await refreshed;await recovery.close();console.log('Push registration recovers after initial configuration failure and worker changes with one root worker. External delivery remains a device acceptance check.');
+
 } finally { await browser?.close(); vite.kill(); }

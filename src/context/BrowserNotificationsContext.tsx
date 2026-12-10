@@ -1,3 +1,5 @@
+import { observeNotificationStream } from '../services/notificationStream';
+import { RECONNECTED } from '../pwa/protocol';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { get, getToken } from '../api';
 import { useAuth } from './AuthContext';
@@ -12,6 +14,7 @@ export function BrowserNotificationsProvider({children}:{children:ReactNode}){
  const [sound,setSound]=useState(()=>localStorage.getItem('zawana_notification_sound')==='on'),[owner,setOwner]=useState(''),[enabled,setEnabled]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const audio=useRef<AudioContext|null>(null),generation=useRef(0),lock=useRef(false),config=useRef<Config|null>(null);
  const supported=supportsBrowserPush();
+ useEffect(() => { if (userId) return observeNotificationStream(); }, [userId]);
  const unlock=useCallback(()=>{try{audio.current=audio.current||new AudioContext();if(audio.current.state==='suspended')void audio.current.resume().catch(()=>{});}catch{/* Browser autoplay rules remain authoritative. */}},[]);
  useEffect(()=>{const gesture=()=>unlock();window.addEventListener('pointerdown',gesture,{once:true});window.addEventListener('keydown',gesture,{once:true});return()=>{window.removeEventListener('pointerdown',gesture);window.removeEventListener('keydown',gesture);};},[unlock]);
  useEffect(()=>()=>{void audio.current?.close().catch(()=>{});audio.current=null;},[]);
@@ -21,19 +24,26 @@ export function BrowserNotificationsProvider({children}:{children:ReactNode}){
   // Clearing the account binding suppresses stale alerts on a shared browser.
   void bindPushAccount(null).catch(()=>{});
   if(!userId)return;
-  void get<Config>('/notifications/push/config').then(async value=>{
-   if(!alive||current!==generation.current)return;config.current=value;
-   if(localStorage.getItem(pushPreferenceKey(userId))==='on'&&Notification.permission==='granted'&&value.configured&&value.publicKey){
-    await registerBrowserPush(userId,value.publicKey,localStorage.getItem('zawana_notification_sound')==='on');
-    if(alive&&current===generation.current){setOwner(userId);setEnabled(true);}
-   }
-  }).catch(()=>{if(alive&&current===generation.current&&localStorage.getItem(pushPreferenceKey(userId))==='on')setMessage('Browser alerts could not reconnect. Enable them again to retry.');});
-  const reconnect=()=>{
-   if(document.hidden||lock.current||!userId||Notification.permission!=='granted'||localStorage.getItem(pushPreferenceKey(userId))!=='on'||!config.current?.publicKey)return;
-   void registerBrowserPush(userId,config.current.publicKey,localStorage.getItem('zawana_notification_sound')==='on').then(()=>{if(alive&&current===generation.current){setOwner(userId);setEnabled(true);setMessage('');}}).catch(()=>{if(alive&&current===generation.current)setMessage('Browser alerts could not reconnect. Enable them again to retry.');});
+  let syncing=false, retryTimer:ReturnType<typeof setTimeout>|undefined, failures=0;
+  const reconnect=async()=>{
+   if(!alive||document.hidden||syncing||lock.current)return;
+   syncing=true;
+   try{
+    const value=await get<Config>('/notifications/push/config');
+    if(!alive||current!==generation.current)return;config.current=value;
+    if(localStorage.getItem(pushPreferenceKey(userId))==='on'&&Notification.permission==='granted'&&value.configured&&value.publicKey){
+     await registerBrowserPush(userId,value.publicKey,localStorage.getItem('zawana_notification_sound')==='on');
+     if(alive&&current===generation.current){setOwner(userId);setEnabled(true);setMessage('');}
+    }
+    failures=0;
+    if(!value.configured&&localStorage.getItem(pushPreferenceKey(userId))==='on')setMessage('Browser alerts require server configuration. In-app notifications remain available.');
+   }catch{if(alive&&current===generation.current&&localStorage.getItem(pushPreferenceKey(userId))==='on')setMessage('Browser alerts are reconnecting. In-app notifications remain available.');failures++;}
+   finally{syncing=false;if(alive)retryTimer=setTimeout(()=>void reconnect(),Math.min(60000,5000*2**Math.min(failures,4)));}
   };
-  window.addEventListener('online',reconnect);document.addEventListener('visibilitychange',reconnect);
-  return()=>{alive=false;window.removeEventListener('online',reconnect);document.removeEventListener('visibilitychange',reconnect);};
+  const resume=()=>{clearTimeout(retryTimer);void reconnect();};
+  void reconnect();
+  window.addEventListener('online',resume);window.addEventListener(RECONNECTED,resume);document.addEventListener('visibilitychange',resume);navigator.serviceWorker.addEventListener('controllerchange',resume);
+  return()=>{alive=false;clearTimeout(retryTimer);window.removeEventListener('online',resume);window.removeEventListener(RECONNECTED,resume);document.removeEventListener('visibilitychange',resume);navigator.serviceWorker.removeEventListener('controllerchange',resume);};
  },[userId,supported]);
  useEffect(()=>{
   if(!supported)return;

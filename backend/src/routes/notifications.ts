@@ -1,3 +1,4 @@
+import { notificationStream } from '../services/notificationStream.js';
 import { deliverRefundNotifications } from '../services/bookingRefunds.js';
 import { Router } from 'express';
 import type { Prisma, PrismaClient } from '@prisma/client';
@@ -11,6 +12,7 @@ import { notificationLifecycle } from '../services/notificationLifecycle.js';
 export function createNotificationRouter(db: PrismaClient = prisma, authenticate = auth) {
   const router = Router();
   const scope = (req: AuthRequest) => ({ OR: [{ userId: req.user!.id }, { userId: null, audience: 'all' }, { userId: null, audience: req.user!.role }] });
+  router.get('/events', authenticate, notificationStream(db));
   router.get('/', authenticate, asyncRoute(async (req: AuthRequest, res) => {
     if(req.user!.role==='member')await deliverRefundNotifications(db,undefined,req.user!.id);
     const query=z.object({page:z.coerce.number().int().min(1).max(1000000).optional(),limit:z.coerce.number().int().min(1).max(100).default(100),q:z.string().max(120).default(''),category:z.enum(['Bookings','Payments','Packages','Attendance','Updates']).optional(),unread:z.enum(['0','1']).optional()}).parse(req.query);

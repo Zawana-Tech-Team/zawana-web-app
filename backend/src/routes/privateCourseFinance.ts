@@ -1,7 +1,7 @@
 import { refundDetails, completeRefund, refundInput } from '../services/bookingRefunds.js';
 import { paymentMethodMatches } from '../services/transactionPresentation.js';
 import { Router } from "express";
-import type { PrismaClient, Prisma } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { auth, roles } from "../middleware/auth.js";
 import type { AuthRequest } from "../types/auth.js";
@@ -44,22 +44,8 @@ export function createPrivateCourseFinanceRouter(db: PrismaClient, expire: () =>
     "/members",
     asyncRoute(async (req: AuthRequest, res) => {
       const q = z.string().min(2).max(100).parse(req.query.q);
-      res.json(
-        await db.user.findMany({
-          where: {
-            role: "member",
-            active: true,
-            deletedAt: null,
-            OR: [
-              { name: { contains: q } },
-              { email: { contains: q } },
-              { phone: { contains: q } },
-            ],
-          },
-          select: { id: true, name: true, email: true, phone: true },
-          take: 20,
-        }),
-      );
+      const term = `%${q.toLowerCase().replaceAll('!', '!!').replaceAll('%', '!%').replaceAll('_', '!_')}%`;
+      res.json(await db.$queryRaw(Prisma.sql`SELECT "id", "name", "email", "phone" FROM "User" WHERE "role" = 'member' AND "active" = true AND "deletedAt" IS NULL AND (LOWER("name") LIKE ${term} ESCAPE '!' OR LOWER("email") LIKE ${term} ESCAPE '!' OR "phone" LIKE ${term} ESCAPE '!') ORDER BY "name", "id" LIMIT 20`));
     }),
   );
   r.get(

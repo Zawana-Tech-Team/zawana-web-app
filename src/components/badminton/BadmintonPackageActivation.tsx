@@ -1,3 +1,5 @@
+import { PackagePaymentFields } from './PackagePaymentFields';
+import { useAuth } from '../../context/AuthContext';
 import { money, OpsModal } from "../operations/OperationsPrimitives";
 import { categoryLabel } from "../BadmintonCategoryField";
 import { bookingClock } from "../../utils/bookingTime";
@@ -13,6 +15,10 @@ export function findStudentEnrollment(enrollments: { studentId: string }[], id: 
 }
 
 export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (s: string) => void; activationOnly?: boolean }) {
+  const { user } = useAuth();
+  const [employeeName, setEmployeeName] = useState(user?.name || ''), [transactionId, setTransactionId] = useState('');
+  useEffect(() => { if (user?.name) setEmployeeName(user.name); }, [user?.id, user?.name]);
+  const actionLock = useRef(false), checkInKey = useRef('');
   const today = bookingClock().date;
   const [statusFilter, setStatusFilter] = useState('all');
   const [memberQuery, setMemberQuery] = useState('');
@@ -81,6 +87,8 @@ export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (
   const discountAmount = validDiscount ? Math.round((salePackage?.price || 0) * percent / 100) : 0;
   const finalAmount = (salePackage?.price || 0) - discountAmount;
 
+  const paymentReady = employeeName.trim().length >= 2 && (paymentMethod !== 'Online Payment' || transactionId.trim().length >= 3);
+  const paymentFields = <PackagePaymentFields employeeName={employeeName} transactionId={transactionId} online={paymentMethod === 'Online Payment'} disabled={busy} onEmployeeName={setEmployeeName} onTransactionId={setTransactionId}/>;
   const selectedStudent = memberAccounts.find((m: any) => m.id === purchaseStudentId);
 
   const current = selected;
@@ -94,6 +102,7 @@ export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (
 
 
   const buy = async () => {
+    if (actionLock.current || !paymentReady) return;
     setActionError('');
     if (!validDiscount) { setActionError('Enter a discount from 0 to 100%.'); return }
     const member = selectedStudent;
@@ -109,20 +118,20 @@ export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (
     if (!packageId) {
       setActionError('Please select an active badminton package.');
       return }
-    setBusy(true);
+    actionLock.current = true; setBusy(true);
     try {
       const created = await post<any>('/badminton/enrollments', {
         ...(customerType === 'member'
           ? { userId: member.id }
           : { walkIn: { name: walkIn.name.trim(), phone: walkIn.phone.trim() } }),
         packageId,
-        paymentMethod,
+        paymentMethod, employeeName: employeeName.trim(), transactionId: paymentMethod === 'Online Payment' ? transactionId.trim() : undefined,
         discountPercent: percent
       });
       notify(`${created.studentName} package activated.`);
       setPurchase(activationOnly);
       setDiscountPercent('0');
-      setPaymentMethod('Cash');
+      setPaymentMethod('Cash'); setTransactionId('');
       setMemberQuery('');
       setPurchaseStudentId('');
       setWalkIn({ name: '', phone: '' });
@@ -134,11 +143,12 @@ export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (
       setActionError(message);
       notify(message)
     } finally {
-      setBusy(false)
+      actionLock.current = false; setBusy(false)
     }
   };
 
   const doRenew = async () => {
+    if (actionLock.current || !paymentReady) return;
     setActionError('');
     if (!validDiscount) { setActionError('Enter a discount from 0 to 100%.'); return }
     if (!current) {
@@ -147,12 +157,12 @@ export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (
     if (!packageId) {
       setActionError('Please select an active badminton package.');
       return }
-    setBusy(true);
+    actionLock.current = true; setBusy(true);
     try {
       const updated = await post<any>(`/badminton/enrollments/${current.id}/renew`, {
         packageId,
         startDate: today,
-        paymentMethod,
+        paymentMethod, employeeName: employeeName.trim(), transactionId: paymentMethod === 'Online Payment' ? transactionId.trim() : undefined,
         discountPercent: percent
       });
       notify(`${current.studentName} package renewed.`);
@@ -164,15 +174,17 @@ export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (
       setActionError(message);
       notify(message)
     } finally {
-      setBusy(false)
+      actionLock.current = false; setBusy(false)
     }
   };
 
   const checkIn = async () => {
-    if (!current) return;
-    setBusy(true);
+    if (!current || actionLock.current) return;
+    checkInKey.current ||= crypto.randomUUID();
+    actionLock.current = true; setBusy(true);
     try {
-      const r = await post<any>('/badminton/check-ins', { enrollmentId: current.id });
+      const r = await post<any>('/badminton/check-ins', { enrollmentId: current.id, requestKey: checkInKey.current });
+      checkInKey.current = '';
       notify(
         r.warning
           ? `${current.studentName} checked in. Only ${r.enrollment.sessionsRemaining} sessions remain.`
@@ -183,7 +195,7 @@ export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (
     } catch (e: any) {
       notify(e.message || 'Check-in denied.')
     } finally {
-      setBusy(false)
+      actionLock.current = false; setBusy(false)
     }
   };
 
@@ -264,13 +276,14 @@ export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm font-bold">Payment method
               <Select className="mt-1 w-full rounded-xl border p-3" value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}>
-                <option value="Cash">Cash</option><option value="Manual (simulated)">Online Payment</option>
+                <option value="Cash">Cash</option><option value="Online Payment">Online Payment</option>
               </Select>
             </label>
             <label className="text-sm font-bold">Discount (%)
               <input type="number" min="0" max="100" step="0.01" className="mt-1 w-full rounded-xl border p-3" value={discountPercent} onChange={e => setDiscountPercent(e.target.value)} aria-invalid={!validDiscount} />
             </label>
           </div>
+          {paymentFields}
           {!validDiscount && <p role="alert" className="text-sm text-red-700">Enter a discount from 0 to 100%.</p>}
           <div className="space-y-2 rounded-xl border bg-zawana-950/[.02] p-3 text-sm">
             <div className="flex justify-between"><span>Package price</span><b>{money(salePackage?.price || 0)}</b></div>
@@ -301,7 +314,7 @@ export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (
           >Cancel</Button>}
           <Button
             disabled={
-              busy ||
+              busy || !paymentReady ||
               !packageId ||
               !validDiscount ||
               (purchase && customerType === 'member' && !selectedStudent) ||
@@ -374,13 +387,14 @@ export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (
       <Card className="overflow-hidden lg:sticky lg:top-6">
         <div className="border-b border-zawana-border p-5 sm:p-6"><p className="text-xs font-medium uppercase tracking-[.14em] text-zawana-500">Payment summary</p><h3 className="mt-3 text-lg font-semibold">{salePackage?.title || 'Select a package'}</h3><p className="mt-1 truncate text-xs text-zawana-500">{customerType === 'member' ? selectedStudent?.name || 'Select a customer to continue' : walkIn.name || 'Walk-in customer'}</p></div>
         <div className="space-y-6 p-5 sm:p-6">
-          <fieldset disabled={busy}><legend className="mb-2 text-xs font-medium text-zawana-500">Payment method</legend><div className="grid grid-cols-2 gap-2">{['Cash', 'Manual (simulated)'].map(method => <button key={method} type="button" aria-pressed={paymentMethod === method} onClick={() => setPaymentMethod(method)} className={`min-h-11 rounded-xl border text-sm font-medium transition focus-visible:ring-2 focus-visible:ring-zawana-gold ${paymentMethod === method ? 'border-zawana-950 bg-zawana-950 text-white' : 'border-zawana-border text-zawana-500 hover:border-zawana-500'}`}>{method === 'Cash' ? 'Cash' : 'Online Payment'}</button>)}</div></fieldset>
+          <fieldset disabled={busy}><legend className="mb-2 text-xs font-medium text-zawana-500">Payment method</legend><div className="grid grid-cols-2 gap-2">{['Cash', 'Online Payment'].map(method => <button key={method} type="button" aria-pressed={paymentMethod === method} onClick={() => setPaymentMethod(method)} className={`min-h-11 rounded-xl border text-sm font-medium transition focus-visible:ring-2 focus-visible:ring-zawana-gold ${paymentMethod === method ? 'border-zawana-950 bg-zawana-950 text-white' : 'border-zawana-border text-zawana-500 hover:border-zawana-500'}`}>{method === 'Cash' ? 'Cash' : 'Online Payment'}</button>)}</div></fieldset>
           <label className="block text-xs font-medium text-zawana-500">Discount (%)<div className="relative mt-2"><input disabled={busy} type="number" min="0" max="100" step="0.01" className="w-full rounded-xl border !pr-10 text-sm text-zawana-950" value={discountPercent} onChange={e => setDiscountPercent(e.target.value)} aria-invalid={!validDiscount} aria-describedby={!validDiscount ? 'activation-discount-error' : undefined} /><span aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-zawana-500">%</span></div></label>
+          {paymentFields}
           {!validDiscount && <p id="activation-discount-error" role="alert" className="text-xs text-red-700">Enter a discount from 0 to 100%.</p>}
           <dl className="space-y-3 text-sm"><div className="flex justify-between gap-3"><dt className="text-zawana-500">Package price</dt><dd>{money(salePackage?.price || 0)}</dd></div><div className="flex justify-between gap-3"><dt className="text-zawana-500">Discount{validDiscount && percent > 0 ? ` (${percent}%)` : ''}</dt><dd className={discountAmount > 0 ? 'text-zawana-blue-muted' : ''}>−{money(discountAmount)}</dd></div></dl>
           <div className="border-t border-zawana-border pt-5"><p className="text-xs text-zawana-500">Total due · {paymentMethod}</p><p aria-live="polite" className="mt-1 text-3xl font-semibold tracking-tight">{money(finalAmount)}</p></div>
           {actionError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{actionError}</p>}
-          <div><Button className="w-full" loading={busy} disabled={!packageId || !validDiscount || (customerType === 'member' ? !selectedStudent : walkIn.name.trim().length < 2 || walkIn.phone.trim().length < 5)} onClick={buy}>{busy ? 'Activating…' : 'Activate package'}{!busy && <ArrowRight size={16} aria-hidden="true" />}</Button><p className="mt-3 text-center text-xs leading-relaxed text-zawana-500">Activate after receiving payment.<br />Package access starts immediately.</p></div>
+          <div><Button className="w-full" loading={busy} disabled={busy || !paymentReady || !packageId || !validDiscount || (customerType === 'member' ? !selectedStudent : walkIn.name.trim().length < 2 || walkIn.phone.trim().length < 5)} onClick={buy}>{busy ? 'Activating…' : 'Activate package'}{!busy && <ArrowRight size={16} aria-hidden="true" />}</Button><p className="mt-3 text-center text-xs leading-relaxed text-zawana-500">Activate after receiving payment.<br />Package access starts immediately.</p></div>
         </div>
       </Card>
     </div>
@@ -431,7 +445,7 @@ export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (
               setWalkIn({ name: '', phone: '' });
               setCustomerType('member');
               setPackageId(packages.find((p: any) => p.status === 'active' && p.category?.active && p.category?.code)?.id || '');
-              setPaymentMethod('Cash');
+              setPaymentMethod('Cash'); setTransactionId('');
               setDiscountPercent('0');
               setMemberQuery('')
             }}
@@ -523,7 +537,7 @@ export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (
                         setActionError('');
                         setRenew(true);
                         setDiscountPercent('0');
-                        setPaymentMethod('Cash');
+                        setPaymentMethod('Cash'); setTransactionId('');
                         setPackageId(current.packageId)
                       }}
                     >

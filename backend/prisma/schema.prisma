@@ -129,6 +129,7 @@ enum TransactionBusiness {
 }
 
 model User {
+  deskCustomerContact DeskCustomerContact?
   browserPushSubscriptions BrowserPushSubscription[]
   nativePushDevices NativePushDevice[]
   processedBookingRefunds BookingRefund[] @relation("RefundEmployee")
@@ -518,6 +519,7 @@ model CafeOrderItem {
 }
 
 model Transaction {
+  externalReference String? @unique
   originalBookingRefunds BookingRefund[] @relation("RefundOriginalPayment")
   bookingRefundLedger BookingRefund? @relation("RefundLedger")
   resourceType String?
@@ -720,13 +722,15 @@ model BadmintonCheckIn {
   memberId String?
   categoryCode String?
   attendanceKey String? @unique
+  requestKey String? @unique
+  requestHash String?
   source String @default("STAFF")
   actorId String?
   qrId String?
   qr BadmintonEntryQr? @relation(fields: [qrId], references: [id], onDelete: Restrict)
   qrVisit BadmintonQrVisit?
   @@index([memberId, categoryCode, date])
-  // One guard per enrollment/day; extra historical visits retain a null guard.
+  // Historical daily guards retained for compatibility; new visits use operation-level replay keys.
   dailyKey String? @unique
   status String @default("present")
   packageSnapshot String?
@@ -1003,7 +1007,7 @@ model BadmintonQrVisit {
   userId String
   date String
   checkInId String @unique
-  @@unique([userId, categoryCode, date])
+  @@index([userId, categoryCode, date])
 }
 
 model AttendanceModification {
@@ -1371,4 +1375,11 @@ model CoachAvailabilityBlock {
 model CoachAvailabilityRevision {
   id Int @id
   revision Int @default(1)
+}
+
+// Contact deduplication only; this is not an authenticated/verified phone identity.
+model DeskCustomerContact {
+  phone String @id
+  userId String? @unique
+  user User? @relation(fields: [userId], references: [id], onDelete: Restrict)
 }

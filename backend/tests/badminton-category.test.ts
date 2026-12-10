@@ -1,3 +1,4 @@
+import { recordManualBadmintonVisit } from '../src/services/badmintonManualCheckIn.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -12,7 +13,6 @@ import { createQrCheckInRouter } from '../src/routes/qrCheckIn.js';
 import { createAttendanceRouter } from '../src/routes/attendance.js';
 import { createAuthMiddleware, roles } from '../src/middleware/auth.js';
 import { createSessionService } from '../src/services/authSession.js';
-import { createBadmintonVisit } from '../src/services/badmintonAttendance.js';
 import { checkInTransaction, classifyLegacyPackage, type CategoryCode } from '../src/services/badmintonCategory.js';
 import { today } from '../src/services/courtPolicy.js';
 import { asyncRoute } from '../src/utils/asyncRoute.js';
@@ -44,7 +44,7 @@ for (const provider of ['sqlite', 'postgresql'] as const) test(`category check-i
   const app = express(); app.use(express.json());
   app.use('/check-in', createQrCheckInRouter(db, auth));
   app.use('/attendance', createAttendanceRouter(db, auth));
-  app.post('/manual', auth, roles('admin', 'badminton_fo'), asyncRoute(async (req: any, res: any) => res.status(201).json(await checkInTransaction(db, tx => createBadmintonVisit(tx, req.body.enrollmentId, req.user.id)))));
+  app.post('/manual', auth, roles('admin', 'badminton_fo'), asyncRoute(async (req: any, res: any) => res.status(201).json(await recordManualBadmintonVisit(db, req.user.id, req.body))));
   app.use(errorHandler);
   const server = app.listen(0, '127.0.0.1'); await new Promise<void>(resolve => server.once('listening', resolve));
   const base = `http://127.0.0.1:${(server.address() as any).port}`;
@@ -54,6 +54,7 @@ for (const provider of ['sqlite', 'postgresql'] as const) test(`category check-i
     tokens.set(u.id, (await sessions.issue(db, u, 'database_password', [])).accessToken); return u;
   };
   const request = async (u: { id: string }, path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST') => {
+    if (path === '/manual' && body) body = { requestKey: randomUUID(), ...(body as object) };
     const res = await fetch(base + path, { method, headers: { Authorization: `Bearer ${tokens.get(u.id)}`, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
     return { status: res.status, data: await res.json() };
   };
@@ -198,15 +199,25 @@ for (const provider of ['sqlite', 'postgresql'] as const) test(`category check-i
       }
       assert.equal((await request(u, '/check-in/scan', { token: qr.token })).status, 201);
     });
-    await run('separate category eligibility, renewal ordering, and QR/manual daily guard remain unchanged', async () => {
+    await run('distinct visits on one day preserve category eligibility and earliest entitlement ordering', async () => {
       const u = await member(), early = await enroll(u, 'SOCIAL', { expiryDate: '2097-01-01' }), later = await enroll(u, 'SOCIAL'), foundation = await enroll(u, 'FOUNDATION');
       const social = await issue(), f = await issue('FOUNDATION', 2);
       assert.equal((await request(u, '/check-in/preview', { token: social.token })).data.enrollment.id, early.id);
       const results = await Promise.all([request(u, '/check-in/scan', { token: social.token }), request(fo, '/manual', { enrollmentId: later.id })]);
-      assert.equal(results.filter(r => r.status === 201).length, 1); assert.equal(await balance(early.id), 9); assert.equal(await balance(later.id), 10);
+      assert.equal(results.filter(r => r.status === 201).length, 2); assert.equal(await balance(early.id), 8); assert.equal(await balance(later.id), 10);
       assert.equal((await request(u, '/check-in/scan', { token: f.token })).status, 201); assert.equal(await balance(foundation.id), 9);
       const replacement = await issue('SOCIAL', 1, true);
-      assert.equal((await request(u, '/check-in/scan', { token: replacement.token })).data.code, 'ALREADY_CHECKED_IN');
+      assert.equal((await request(u, '/check-in/scan', { token: replacement.token })).status, 201); assert.equal(await balance(early.id), 7);
+      assert.equal((await request(u, '/check-in/scan', { token: replacement.token })).data.code, 'QR_ALREADY_REDEEMED');
+    });
+    await run('manual retry keys debit once; distinct visits debit again and changed payloads fail', async () => {
+      const u=await member(), e=await enroll(u,'SOCIAL'), requestKey=randomUUID();
+      const [a,b]=await Promise.all([request(fo,'/manual',{enrollmentId:e.id,requestKey}),request(fo,'/manual',{enrollmentId:e.id,requestKey})]);
+      assert.equal(a.status,201);assert.equal(b.status,201);assert.equal(a.data.checkInId,b.data.checkInId);assert.equal(await balance(e.id),9);
+      assert.equal((await request(fo,'/manual',{enrollmentId:e.id,requestKey,note:'Changed operation'})).data.code,'CHECK_IN_KEY_CONFLICT');
+      assert.equal((await request(fo,'/manual',{enrollmentId:e.id})).status,201);assert.equal(await balance(e.id),8);
+      await db.badmintonEnrollment.update({where:{id:e.id},data:{sessionsRemaining:0,status:'inactive'}});
+      assert.equal((await request(fo,'/manual',{enrollmentId:e.id})).data.code,'NO_SESSIONS');assert.equal(await balance(e.id),0);
     });
     await run('legacy classification and immutable category snapshots retain balances', async () => {
       const u = await member(), e = await enroll(u, 'SOCIAL');

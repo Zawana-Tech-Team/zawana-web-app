@@ -37,7 +37,7 @@ test('package renewal carries eligible sessions exactly once and restarts validi
    const source=await make(),q=await quoteBadmintonRenewal(db,member,source.id),before=await db.transaction.count();
    await assert.rejects(quoteBadmintonRenewal(db,other,source.id),/not found/);await assert.rejects(quoteBadmintonRenewal(db,{...member,role:'coach'},source.id),/cannot renew/);
    const otherPackage=await db.badmintonPackage.create({data:{title:'Foundation',description:'',price:100,sessions:2,validity:30,categoryId:foundation.id}});
-   await assert.rejects(renewBadmintonPackage(db,staff,source.id,{...options(q.revision),packageId:otherPackage.id}),/same package category/);
+   await assert.rejects(renewBadmintonPackage(db,staff,source.id,{...options(q.revision),paymentMethod:'Cash',employeeName:staff.name,packageId:otherPackage.id}),/same package category/);
    await db.badmintonEnrollment.update({where:{id:source.id},data:{sessionsRemaining:6}});await assert.rejects(renewBadmintonPackage(db,member,source.id,options(q.revision)),/changed/);
    assert.equal(await db.transaction.count(),before);assert.equal(await db.badmintonEnrollment.count({where:{renewalOfId:source.id}}),0);
   });
@@ -49,7 +49,7 @@ test('package renewal carries eligible sessions exactly once and restarts validi
    await db.badmintonEnrollment.updateMany({data:{status:'inactive'}});const source=await make();
    const visit=await checkInTransaction(db,tx=>createBadmintonVisit(tx,source.id,staff.id));const q=await quoteBadmintonRenewal(db,member,source.id);assert.equal(q.carriedSessions,6);const renewed=await renewBadmintonPackage(db,member,source.id,options(q.revision));assert.equal(renewed.sessionsRemaining,16);
    await assert.rejects(db.$transaction(tx=>correctBadmintonVisit(tx,visit.checkInId,staff.id,'excused','Review old cycle')),/renewed/);
-   assert.equal((await db.badmintonEnrollment.findUniqueOrThrow({where:{id:renewed.id}})).sessionsRemaining,16);await assert.rejects(checkInTransaction(db,tx=>createBadmintonVisit(tx,renewed.id,staff.id)),/already checked in/);
+   assert.equal((await db.badmintonEnrollment.findUniqueOrThrow({where:{id:renewed.id}})).sessionsRemaining,16);await checkInTransaction(db,tx=>createBadmintonVisit(tx,renewed.id,staff.id));assert.equal((await db.badmintonEnrollment.findUniqueOrThrow({where:{id:renewed.id}})).sessionsRemaining,15);
   });
   await t.test('lifecycle stores active/inactive without deleting balances or history',async()=>{
    const expired=await make(),empty=await make();await db.badmintonEnrollment.update({where:{id:expired.id},data:{status:'expired'}});await db.badmintonEnrollment.update({where:{id:empty.id},data:{sessionsRemaining:0}});await deactivateBadmintonEnrollments(db);

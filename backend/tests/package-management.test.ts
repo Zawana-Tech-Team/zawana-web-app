@@ -128,8 +128,8 @@ test('phases 6–8: categories, targeted holidays, member privacy and package in
  await db.courtDateOverride.create({data:{date:today(),type:'open',weeklyOnly:true,holidayActive:true,categoryCodes:['FOUNDATION']}});
  await assert.rejects(db.$transaction(tx=>selectCategoryEnrollment(tx,member.id,'FOUNDATION')),/holiday/);
  const attempts=await Promise.allSettled([1,2].map(()=>checkInTransaction(db,async tx=>{const selected=await selectCategoryEnrollment(tx,member.id,'SOCIAL',true);return createBadmintonVisit(tx,selected.id,fo.id);})));
- assert.equal(attempts.filter(a=>a.status==='fulfilled').length,1);
- assert.equal((await db.badmintonEnrollment.findUniqueOrThrow({where:{id:f.id}})).sessionsRemaining,8);assert.equal((await db.badmintonEnrollment.findUniqueOrThrow({where:{id:s.id}})).sessionsRemaining,7);
+ assert.equal(attempts.filter(a=>a.status==='fulfilled').length,2);
+ assert.equal((await db.badmintonEnrollment.findUniqueOrThrow({where:{id:f.id}})).sessionsRemaining,8);assert.equal((await db.badmintonEnrollment.findUniqueOrThrow({where:{id:s.id}})).sessionsRemaining,6);
  });
  }finally{await new Promise<void>(resolve=>server?server.close(()=>resolve()):resolve());await db.$disconnect();rmSync(dir,{recursive:true,force:true});}
 });
