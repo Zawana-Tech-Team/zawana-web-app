@@ -60,14 +60,14 @@ Prompted updates, idle-tab commitment, dirty/uncertain-work protection and versi
 - `backend/src/server.ts`: explicit no-store header on the already-public health endpoint.
 - `scripts/pwa/connectivity.test.ts`, `package.json` (unit script), `test-production.mjs`: unit and production-worker regressions.
 - `scripts/pwa/verify-deployment.mjs`: validates health JSON identity as well as HTTP status/cache policy.
-- `.github/workflows/ci.yml`: WebKit production-PWA coverage and artifacts in addition to Chromium.
+- `.github/workflows/ci.yml`: WebKit production-PWA coverage and artifacts in addition to Chromium; the browser job is pinned to supported Ubuntu 24.04 after an ubuntu-latest run failed to install its font dependencies.
 
 ## Verification
 
 - Connectivity/update-policy unit tests: 16 passed, covering false offline hints, repeated failures, retry delays, HTTP-versus-device evidence, concurrency, stale responses, health payload validation, timeout and production API URL safety.
 - Frontend production build with TypeScript, backend TypeScript/build and all eight existing lint domains passed locally.
 - Chromium two-release production PWA suite passed: real worker, slow mobile-style network, delayed health, false navigator hint, backend 503, HTML/VPN portal response, public-home usability during downtime, contextual mutation blocking, real retry, automatic recovery, committed-response loss without replay, auth/role/logout, dirty-tab update protection and cache cleanup.
-- WebKit engine verification runs in CI. This local macOS 13 host is unsupported by the installed Playwright WebKit package; installation was attempted and rejected by Playwright. CI results are recorded on the review PR.
+- WebKit engine verification runs in CI. This local macOS 13 host is unsupported by the installed Playwright WebKit package; installation was attempted and rejected by Playwright. CI results are recorded on the review PR. [Playwright system requirements](https://playwright.dev/docs/intro#system-requirements) list Ubuntu 24.04 as supported; physical Safari remains a separate acceptance target.
 - Physical Android Chrome, iOS Safari, installed OS PWAs and actual VPN carriers remain device acceptance checks. Browser viewport/network/standalone emulation is not a physical-device certification.
 - Live public health passed; live PWA deployment verification **currently fails missing HTML cache headers**, as recorded above.
 
