@@ -70,7 +70,7 @@ try {
       });
     }
     const sectionColors = await page.evaluate(() => ({ hero: getComputedStyle(document.querySelector('.photography-hero')).backgroundColor, accent: getComputedStyle(document.querySelector('.photography-hero h1 em')).color }));
-    assert.deepEqual(sectionColors, { hero: 'rgb(6, 13, 27)', accent: 'rgb(255, 214, 0)' });
+    assert.deepEqual(sectionColors, { hero: 'rgb(6, 13, 27)', accent: 'rgb(196, 175, 73)' });
     const serviceImage = page.locator('.campaign-service-panel__image img');
     await serviceImage.scrollIntoViewIfNeeded();
     await serviceImage.evaluate(image => image.decode());

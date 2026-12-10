@@ -9,7 +9,7 @@
   --color-zawana-blue-border: #E2E8F0;
   --color-zawana-blue-tint: #F1F5F9;
   --color-zawana-blue-soft: #F7F8FA;
-  --color-zawana-yellow: #FFD600;
+  --color-zawana-yellow: #C4AF49;
   --color-zawana-950: #060D1B;
   --color-zawana-900: #FAFAFA;
   --color-zawana-800: #F3F4F6;
@@ -20,7 +20,7 @@
   --color-zawana-100: #F7F8FA;
   --color-zawana-50: #FFFFFF;
   --color-zawana-accent: #334155;
-  --color-zawana-gold: #FFD600;
+  --color-zawana-gold: #C4AF49;
   --color-zawana-secondary: #101827;
   --color-zawana-muted: #64748B;
   --color-zawana-purple: var(--color-zawana-secondary);
@@ -29,7 +29,10 @@
   --color-zawana-surface: #FFFFFF;
   --color-zawana-surface-muted: #FAFAFA;
   --color-zawana-border: #E5E7EB;
-  --color-zawana-gold-soft: #FFF9D6;
+  --color-zawana-gold-soft: #F8F3E6;
+  --color-court-green: #17634F;
+  --color-court-green-soft: #EDF5F0;
+  --color-court-green-border: #BBD6C9;
   --color-zawana-success: #17634F;
   --color-zawana-warning: #F59E0B;
   --color-zawana-error: #DC2626;
@@ -52,7 +55,7 @@
   --radius-dialog: 12px;
   --border-subtle: 1px solid var(--color-zawana-border);
   --brand-rgb: 6 13 27;
-  --signature-rgb: 255 214 0;
+  --signature-rgb: 196 175 73;
   --editorial-gutter: clamp(20px, 5vw, 88px);
   --editorial-section: clamp(72px, 9vw, 144px);
   --shadow-card: 0 1px 3px rgb(6 13 27 / 5%);
@@ -159,7 +162,7 @@ button:disabled {
   margin: auto;
   padding: clamp(24px, 5vw, 36px);
   overflow-y: auto;
-  border: 1px solid #FFD600;
+  border: 1px solid var(--color-zawana-gold);
   border-radius: 20px;
   background: #FFFFFF;
   color: #060D1B;
@@ -195,12 +198,12 @@ button:disabled {
 }
 
 .website-testing-notice button:focus-visible {
-  outline: 3px solid #FFD600;
+  outline: 3px solid var(--color-zawana-gold);
   outline-offset: 3px;
 }
 
 ::selection {
-  background: #FFF9D6;
+  background: var(--color-zawana-gold-soft);
   color: #060D1B;
 }
 
@@ -216,7 +219,7 @@ input, select, textarea {
 }
 
 input:focus, select:focus, textarea:focus {
-  border-color: #FFD600;
+  border-color: var(--color-zawana-gold);
   background: #ffffff;
   box-shadow: 0 0 0 3px rgba(196,175,73,.2);
 }
@@ -311,7 +314,7 @@ input:disabled, select:disabled, textarea:disabled {
 .gold-rule {
   width: 52px;
   height: 4px;
-  background: #FFD600;
+  background: var(--color-zawana-gold);
   border-radius: 999px;
 }
 

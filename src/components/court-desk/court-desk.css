@@ -302,3 +302,8 @@
 .court-timetable__heading[data-preferred-unavailable=true]>:is(span,small){color:var(--color-zawana-blue-subtle)}
 .court-timetable__slot[data-state=preferred-unavailable]{background:var(--color-zawana-blue-soft);color:var(--color-zawana-blue-light);cursor:not-allowed}
 .court-timetable__slot[data-state=preferred-unavailable]>span{font-size:0}
+
+/* Floor identity is distinct from booking/payment status. */
+.court-timetable__heading[data-floor='2nd floor'] { border-top: 3px solid var(--color-court-green); }
+.court-timetable__heading[data-floor='2nd floor'] > span { color: var(--color-court-green); }
+.court-timetable__heading[data-floor='2nd floor'][aria-pressed='true'] { background: var(--color-court-green-soft); color: var(--color-court-green); border-color: var(--color-court-green-border); }

@@ -1176,3 +1176,39 @@
 .photography-home .closing-content {
   padding-block: 0;
 }
+
+.photography-home > .public-header { min-height: 112px; }
+.court-line-graphic { pointer-events: none; color: var(--color-zawana-gold); }
+.court-line-graphic svg { display: block; width: 100%; height: 100%; }
+.hero-court-signature {
+  position: absolute;
+  width: clamp(160px, 23vw, 350px);
+  height: 76%;
+  top: 12%;
+  right: 5%;
+  opacity: .36;
+  transform: rotate(12deg);
+}
+.photography-hero-copy { z-index: 1; }
+.photography-hero-image img { animation: editorial-photo-arrive 1.8s cubic-bezier(.22,1,.36,1) both; }
+.photography-home .closing-section { position: relative; overflow: hidden; isolation: isolate; }
+.closing-court-signature { position: absolute; width: 330px; height: 520px; right: 7%; top: 12%; opacity: .24; transform: rotate(-24deg); z-index: -1; }
+.photography-home .editorial-section-line::before { content: ''; width: 32px; height: 3px; background: var(--color-zawana-gold); flex-shrink: 0; }
+@keyframes editorial-photo-arrive { from { transform: scale(1.055); } to { transform: scale(1); } }
+@media (max-width: 767px) {
+  .zawana-public .public-header .public-brand .public-brand__logo--official { width: 66px; height: 66px; }
+  .photography-home > .public-header { min-height: 86px; padding-block: 10px; }
+  .hero-court-signature { width: 170px; height: 340px; top: 12%; right: -45px; opacity: .18; }
+  .closing-court-signature { width: 230px; right: -100px; top: 20%; opacity: .16; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .photography-hero-image img { animation: none; }
+}
+.photography-home .campaign-service-panel__image { animation: editorial-panel-arrive .65s cubic-bezier(.22,1,.36,1) both; }
+@keyframes editorial-panel-arrive { from { clip-path: inset(0 8% 0 0); opacity: .85; } to { clip-path: inset(0); opacity: 1; } }
+.photography-primary svg,.editorial-link svg { transition: transform 220ms ease; }
+.photography-primary:hover svg,.editorial-link:hover svg { transform: translate(3px,-2px); }
+@media (prefers-reduced-motion: reduce) {
+  .photography-home .campaign-service-panel__image { animation: none; }
+  .photography-primary svg,.editorial-link svg { transition: none; transform: none; }
+}

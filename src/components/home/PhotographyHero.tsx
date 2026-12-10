@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUpRight } from "lucide-react";
 import OptimizedImage from "../OptimizedImage";
 import { EditorialReveal } from "../EditorialReveal";
 import { LocalizedTree } from "../../context/LanguageContext";
+import { CourtLineGraphic } from './CourtLineGraphic';
 export function PhotographyHero() {
   return (
     <LocalizedTree>
@@ -20,6 +21,7 @@ export function PhotographyHero() {
           />
           <figcaption>THE ZAWANA / YANGON, MYANMAR</figcaption>
         </figure>
+        <CourtLineGraphic className="hero-court-signature" />
         <div className="photography-hero-copy">
           <div className="photography-hero-overline">
             <span>THE ART OF PERFORMANCE</span>

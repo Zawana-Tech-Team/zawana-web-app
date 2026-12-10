@@ -1523,3 +1523,23 @@
   .public-header--premium .public-header__book { display: inline-flex !important; }
 }
 @media(max-width:1100px){.public-header[data-authenticated=true] .public-dashboard{display:inline-flex;font-size:11px;min-height:44px;padding:10px 12px;gap:8px;white-space:nowrap}.public-header[data-authenticated=true] .public-header__book{display:none}.public-header[data-authenticated=true] .public-header__actions{gap:10px}}
+
+/* The guideline's digital artwork is displayed intact, with its orange wordmark. */
+.zawana-public .public-brand .public-brand__logo--official {
+  width: 88px;
+  height: 88px;
+  background: white;
+}
+.zawana-public .public-brand .public-brand__logo--official img,
+.photography-home :is(.public-header, .public-footer) .public-brand .public-brand__logo--official img {
+  position: static;
+  inset: auto;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  filter: none;
+  transform: none;
+}
+
+@media (max-width: 767px) { .zawana-public .public-header .public-brand .public-brand__logo--official { width: 66px; height: 66px; } }

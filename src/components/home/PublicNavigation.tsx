@@ -20,12 +20,12 @@ const MotionLink = motion.create(Link);
 export function PublicBrand({ onClick, lightSurface = false }: { onClick?: () => void; lightSurface?: boolean }) {
   return (
     <Link to="/" className="public-brand" aria-label="ZAWANA home" onClick={onClick}>
-      <div className={`public-brand__logo${lightSurface ? ' public-brand__logo--dark' : ''}`}>
+      <div className={`public-brand__logo public-brand__logo--official${lightSurface ? ' public-brand__logo--dark' : ''}`}>
       <img
-        src={lightSurface ? '/brand/zawana-logo-transparent.png' : '/logo.png'}
+        src="/brand/zawana-logo-square.png"
         alt="The Zawana crowned-lion logo and official wordmark"
-        width={lightSurface ? 1254 : 2000}
-        height={lightSurface ? 1254 : 2000}
+        width={720}
+        height={720}
       />
       </div>
       <span>

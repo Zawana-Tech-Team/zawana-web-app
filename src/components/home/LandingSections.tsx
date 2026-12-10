@@ -14,6 +14,7 @@ import {
   StaggerContainer
 } from './Motion';
 import { PublicBrand } from './PublicNavigation';
+import { CourtLineGraphic } from './CourtLineGraphic';
 
 
 export function SectionLabel({ number, children }: { number: string; children: string }) {
@@ -374,6 +375,7 @@ export function ClosingSection() {
   return (
     <LocalizedTree>
       <section className="closing-section" aria-labelledby="closing-heading">
+        <CourtLineGraphic className="closing-court-signature" />
         <div className="public-container closing-content">
           <SectionLabel number="06">Your next chapter</SectionLabel>
           <h2 id="closing-heading" className="public-heading">
