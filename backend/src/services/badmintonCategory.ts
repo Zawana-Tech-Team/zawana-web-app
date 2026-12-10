@@ -1,3 +1,4 @@
+import { usableBadmintonPackage } from '../domain/badmintonCustomerStatus.js';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { today } from './courtPolicy.js';
@@ -28,7 +29,7 @@ async function resolveCategoryEnrollment(tx: Prisma.TransactionClient, memberId:
     throw changeError('CATEGORY_REVIEW_REQUIRED', 'An existing package or attendance record needs category review at the front desk. No session was deducted.');
   const candidates = await tx.badmintonEnrollment.findMany({ where: { AND: [scope, { categoryCode }] }, orderBy: [{ expiryDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }] });
   const valid = candidates.filter(e => e.status === 'active' && e.startDate <= date && e.expiryDate >= date);
-  const enrollment = valid.find(e => e.sessionsRemaining > 0);
+  const enrollment = candidates.find(e => usableBadmintonPackage(e, date));
   if (enrollment) return enrollment;
   if (valid.length||candidates.some(e=>e.status==='inactive'&&e.startDate<=date&&e.expiryDate>=date&&e.sessionsRemaining<=0)) throw changeError('NO_SESSIONS', `Your ${categoryCode.toLowerCase()} packages have no sessions remaining.`);
   if (candidates.length) throw changeError('PACKAGE_EXPIRED', `No ${categoryCode.toLowerCase()} package is currently active, started and unexpired.`);

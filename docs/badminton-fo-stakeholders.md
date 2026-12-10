@@ -2,13 +2,15 @@
 
 Branch: `feature/badminton-fo-stakeholder`. Depends on the reviewed connectivity branch `fix/pwa-connectivity` (PR #22). No merge, production deployment, production data mutation or destructive database reset is authorized/performed by this change.
 
+Latest Manual Check-In rules and verification: [usable-package status and category filtering](manual-check-in-status.md). These replace the earlier zero-session validity-only rule.
+
 ## Scope and acceptance
 
 | Requirement | Implementation and verification |
 | --- | --- |
 | Package payments | Cash and Online Payment only for staff package sales, renewal and settlement. Required employee name; online requires a transaction reference. Authenticated employee ID is independently recorded. Cash ignores online references. Frontend confirmation guards and transactional ledger uniqueness prevent duplicate submission. Historical values remain readable. |
 | FO notifications | Missing FO/admin private-course request events added transactionally with durable dedupe keys. Browser push re-registration recovers after config failures, reconnection and worker replacement. Authenticated foreground SSE refreshes inbox/badges without requiring notification permission; polling remains a fallback. External production push and physical devices still require acceptance. |
-| Manual customer management | Only Active and Inactive count buttons, default Active. Classification uses current package validity in Yangon; zero sessions and attendance gaps do not make a valid package inactive. Expired-only customers show last expiration, days expired, separate actual last attendance, phone contact and inline renewal. Search, category, expiration order/duration, pagination and periodic/event refresh are provided. |
+| Manual customer management | Only Active and Inactive count buttons, default Active. Classification requires an activated, started, unexpired package with remaining sessions in Yangon. Customers without any usable package are Inactive; attendance/login gaps never determine status. Category filtering follows global classification and updates both unique-customer counts before pagination. Inactive entries show reasons, actual cessation/attendance dates, contact and eligible activation/renewal actions. Search, category, expiration order/duration, pagination and periodic/event refresh are provided. |
 | Multiple daily visits | Removed service-level daily rejection and obsolete QR visit daily unique index. A shared category QR remains usable by multiple customers, **once per member per QR**. New QR permits another visit that day. Manual operations require distinct UUIDs per confirmed visit; repeating the same operation returns its existing attendance. All debits and QR redemption remain atomic. |
 | Court interaction | Removed preferred-time availability from every slot's enabled state. A booked preferred time no longer disables other times in that court. Known same-date calendar data stays interactive during refetch/recoverable refetch errors; initial/new-date data must load first. Existing server availability/conflict checks remain authoritative. Local dialogs retain pending guards and selection/date/floor/scroll. |
 | Hybrid private-course customer | The timetable-selected date/court/start time is carried through automatically: choose coach → package → member → payment, without another time selector. Availability is revalidated for the package duration. One searchable combobox accepts existing members or Add New Customer with phone. Member lookup is case-insensitive, bounded and parameterized. New customer/contact, booking, payment and notifications commit together. Normalized phone contact keys serialize new-customer creation; matching accounts are reused only when identity agrees. Existing account data is never overwritten. |
@@ -65,9 +67,9 @@ Employee name, authenticated employee ID, method, reference, amount, timestamp a
 
 ## Verification
 
-- Backend suite: 343 checks; 339 passed, 4 environment-specific skips in the local SQLite run. Follow-up targeted roster/finance/stream suite: 19 passed after the bounded search and current-renewal refinement.
+- Backend suite: 347 checks; 343 passed, 4 environment-specific skips in the local SQLite run. Follow-up targeted roster/finance/stream suite: 19 passed after the bounded search and current-renewal refinement.
 - TypeScript/frontend production build and backend build passed. SQLite and PostgreSQL Prisma schemas validate. All eight existing lint domains passed; no gates removed.
-- Real-API Chromium FO journeys cover cash activation/discount/renewal, required payment fields/method switching, persisted receipts, active/inactive counts, search/category/pagination, manual confirmation failure/retry/double click, zero-balance retention and responsive widths 320/390/768/1440.
+- Real-API Chromium FO journeys cover cash activation/discount/renewal, required payment fields/method switching, persisted receipts, active/inactive counts, search/category/pagination, manual confirmation failure/retry/double click, zero-balance Inactive transitions and responsive widths 320/390/768/1440.
 - Real-API court journey covers rentals/multi-time/court bookings, private requests, weekly scopes, requests, paid surcharge, member proposals, coach decisions, failed/successful removal and automatic availability recovery. A selected occupied time explicitly leaves another time in the same court clickable. Hybrid existing-member booking and atomic new-customer creation are tested at API level; browser journey adds in-place customer creation.
 - Notification server tests cover audience isolation, deduplication, parallel dispatch claims, invalid/expired subscriptions, retry, read state, account transfer and revocation. Browser inbox tests use fixture transport to verify role/mobile views, badge/read synchronization and failure recovery. Browser registration recovery uses a real HTTP fixture, deterministic permission/subscription states and a real root notification worker; Linux headless denied native permission despite automation grants, so this fixture explicitly models permission rather than certifying an OS prompt. It does not prove delivery through Google/Apple.
 - Existing production PWA two-release suite is rerun to verify no sensitive caching or update-safety regression. CI includes Chromium/WebKit PWA tests, PostgreSQL concurrency/migration suites and a dedicated FO browser job. Final exact-SHA results are recorded on the review PR.
@@ -102,6 +104,7 @@ See the review PR for exact patches. Main groups:
 - `backend/prisma/postgresql/schema.prisma`
 - `backend/prisma/schema.prisma`
 - `backend/scripts/push-diagnostics.ts`
+- `backend/src/domain/badmintonCustomerStatus.ts`
 - `backend/src/routes/badmintonCheckInRoster.ts`
 - `backend/src/routes/courtDesk.ts`
 - `backend/src/routes/notifications.ts`
@@ -132,6 +135,7 @@ See the review PR for exact patches. Main groups:
 - `backend/tests/private-course-finance.test.ts`
 - `backend/tests/private-course.test.ts`
 - `docs/badminton-fo-stakeholders.md`
+- `docs/manual-check-in-status.md`
 - `scripts/test-attendance-browser.mjs`
 - `scripts/test-attendance-cleanup-browser.mjs`
 - `scripts/test-badminton-browser.mjs`
@@ -140,13 +144,16 @@ See the review PR for exact patches. Main groups:
 - `scripts/test-member-attendance-browser.mjs`
 - `scripts/test-membership-renewals-browser.mjs`
 - `scripts/test-reviewed-rescheduling-browser.mjs`
+- `src/api.ts`
 - `src/components/AdminFinance.tsx`
 - `src/components/badminton/BadmintonCheckInWorkspace.tsx`
 - `src/components/badminton/BadmintonPackageActivation.tsx`
 - `src/components/badminton/BadmintonPackageRenewal.tsx`
+- `src/components/badminton/BadmintonPurchaseActivation.tsx`
 - `src/components/badminton/BadmintonTransactions.tsx`
 - `src/components/badminton/PackagePaymentFields.tsx`
 - `src/components/badminton/PackagePaymentHistory.tsx`
+- `src/components/badminton/badminton-check-in.css`
 - `src/components/court-desk/CourtDesk.tsx`
 - `src/components/court-desk/CourtTimetable.tsx`
 - `src/components/court-desk/DeskCustomerCombobox.tsx`
@@ -154,5 +161,6 @@ See the review PR for exact patches. Main groups:
 - `src/components/notification/NotificationOptIn.tsx`
 - `src/context/BrowserNotificationsContext.tsx`
 - `src/pages/PaymentHistory.tsx`
+- `src/services/badmintonRosterSync.ts`
 - `src/services/browserPush.ts`
 - `src/services/notificationStream.ts`

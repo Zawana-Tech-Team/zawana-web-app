@@ -1,3 +1,4 @@
+import { BADMINTON_ROSTER_CHANGED, badmintonRosterMutation } from './services/badmintonRosterSync';
 import { beginRequest, markUncertainRequest } from './pwa/activity';
 import { ConnectionError, connectionFailed, connectionSucceeded, checkConnection, networkSnapshot, requestEpoch } from './pwa/network';
 import { SESSION_EXPIRED_EVENT } from './services/sessionEvents';
@@ -129,9 +130,10 @@ async function performApi<T>(path: string, options: RequestInit = {}): Promise<T
   if (typeof window !== 'undefined' && ['POST', 'PATCH', 'PUT', 'DELETE'].includes(method) && !path.startsWith('/notifications')) {
     window.dispatchEvent(new Event('zawana-notifications-refresh'));
   }
-  if (typeof window !== 'undefined' && method !== 'GET' && /^\/(?:holidays|rescheduling|payments|staff\/court-desk|store\/orders|cafe\/orders|gym\/enrollments|badminton\/enrollments|member\/(?:badminton-packages|badminton-enrollments|private-courses))/.test(path)) window.dispatchEvent(new Event('zawana-payments-refresh'));
+  if (typeof window !== 'undefined' && method !== 'GET' && /^\/(?:holidays|rescheduling|payments|staff\/court-desk|store\/orders|cafe\/orders|gym\/enrollments|badminton\/(?:enrollments|package-purchases)|member\/(?:badminton-packages|badminton-enrollments|private-courses))/.test(path)) window.dispatchEvent(new Event('zawana-payments-refresh'));
   if (typeof window !== 'undefined' && method !== 'GET' && /^\/(?:bookings|court-booking|courts|court-blocks)/.test(path)) window.dispatchEvent(new Event('zawana-payments-refresh'));
   if (typeof window !== 'undefined' && bookingMutation(path, method)) window.dispatchEvent(new Event(BOOKING_CHANGED));
+  if (typeof window !== 'undefined' && badmintonRosterMutation(path, method)) window.dispatchEvent(new Event(BADMINTON_ROSTER_CHANGED));
   if (paymentRetrySlot) sessionStorage.removeItem(paymentRetrySlot);
   return data as T;
 }
