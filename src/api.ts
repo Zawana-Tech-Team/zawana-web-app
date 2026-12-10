@@ -41,7 +41,10 @@ async function refreshSession() {
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const finish = beginRequest();
   try {
-    if (!['GET', 'HEAD'].includes((options.method || 'GET').toUpperCase()) && !networkSnapshot() && !(await checkConnection())) {
+    if (!['GET', 'HEAD'].includes((options.method || 'GET').toUpperCase()) && !networkSnapshot()) {
+      // Do not hold a financial/booking action until a future reconnection.
+      // Verify health separately; the user must explicitly submit again.
+      void checkConnection();
       throw new ConnectionError('Zawana could not reach the server. Check the connection and try again. No action was sent.');
     }
     return await performApi<T>(path, options);

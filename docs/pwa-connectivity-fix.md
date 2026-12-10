@@ -38,13 +38,13 @@ The API base has one shared resolver. Public production pages fall back to same-
 
 Connectivity no longer makes the application or dialogs inert. The public anonymous homepage has no global offline banner. Other relevant pages show a small, polite status indicator and a functional Check connection button. Normal forms and browsing remain usable; operation-specific errors explain failures.
 
-When backend connectivity is uncertain/unavailable, the shared API confirms health before sending a new mutation. If confirmation fails, it returns a contextual **No action was sent** error. Reads can prove recovery. A mutation whose response is lost remains an **unknown outcome**: existing idempotency keys and update locks are retained, and the user must inspect history before retrying. No booking, payment, refund or other mutation is queued or automatically resent. Existing authentication-only 401 handling and all server-side authorization/financial validation remain in place.
+When backend connectivity is uncertain/unavailable, the shared API immediately rejects a new mutation with a contextual **No action was sent** error and starts a separate health-only check. It does not hold the action until reconnection: the user must explicitly submit again after connectivity is confirmed. Reads can prove recovery. A mutation whose response is lost remains an **unknown outcome**: existing idempotency keys and update locks are retained, and the user must inspect history before retrying. No booking, payment, refund or other mutation is queued or automatically resent. Existing authentication-only 401 handling and all server-side authorization/financial validation remain in place.
 
 Only safe coordinated PWA update preparation makes controls inert. Update errors no longer change backend connectivity state. Update checks retry on recovery and only advance their hourly timestamp after success; updateViaCache remains `none`.
 
 ## Service worker and HTTP caching audit
 
-The existing worker already uses an exact build-time static allowlist, network-only/no-store API fallthrough for all request methods, a non-sensitive offline document, and no background-sync/replay plugin. It does not cache health, authentication or transactional responses. Production tests inspect every Cache Storage entry and exercise API failures while controlled by the real worker.
+The worker now handles expected network failures through a rejected network response rather than an uncaught Workbox exception, as exposed by WebKit CI. The existing worker already uses an exact build-time static allowlist, network-only/no-store API fallthrough for all request methods, a non-sensitive offline document, and no background-sync/replay plugin. It does not cache health, authentication or transactional responses. Production tests inspect every Cache Storage entry and exercise API failures while controlled by the real worker.
 
 Prompted updates, idle-tab commitment, dirty/uncertain-work protection and version-consensus static-cache cleanup are preserved. Old static chunks are retained while old live tabs need them; once every client confirms the new build, the existing cleanup removes older owned version caches. Do not unregister the worker or clear authentication/storage as a routine recovery step.
 
@@ -55,6 +55,7 @@ Prompted updates, idle-tab commitment, dirty/uncertain-work protection and versi
 - `src/config/api.ts`, `src/config/runtime.ts`, `src/api.ts`: one production-safe API base and contextual mutation guards; existing financial behavior preserved.
 - `src/components/pwa/PwaBoundary.tsx`, `pwa.css`: compact status, usable browsing and safe-update-only inert behavior.
 - `src/pwa/registration.ts`, `activity.ts`: update retry and removal of navigator-only update gating.
+- `src/zawana-notifications-sw.ts`: return a network error response from the Workbox catch handler so expected disconnects do not leak uncaught worker exceptions in WebKit; no cache/queue is added.
 - `src/services/authErrors.ts`: distinct unavailable/unknown-outcome presentation.
 - `backend/src/server.ts`: explicit no-store header on the already-public health endpoint.
 - `scripts/pwa/connectivity.test.ts`, `package.json` (unit script), `test-production.mjs`: unit and production-worker regressions.

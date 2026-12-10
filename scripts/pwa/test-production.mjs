@@ -22,12 +22,13 @@ const apiPort = await freePort();
 const fixture = join(temp, 'fixture.json');
 writeFileSync(join(temp, 'qa.db'), '');
 const env = { ...process.env, NODE_ENV: 'test', AUTH_MODE: 'database', JWT_SECRET: 'pwa-isolated-test-key-over-thirty-two-characters', DATABASE_URL: `file:${join(temp, 'qa.db')}`, PORT: String(apiPort), COURT_DESK_FIXTURE: fixture };
-let currentRelease = join(temp, 'v1'), apiLogs = '', backend, browser, pauseReads = false, interruptProfileReply = false, backendUnavailable = false, healthDelay = 0, healthPortal = false;
+let currentRelease = join(temp, 'v1'), apiLogs = '', backend, browser, pauseReads = false, interruptProfileReply = false, backendUnavailable = false, healthDelay = 0, healthPortal = false, disconnectApi = false;
 const calls = [];
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname.startsWith('/api/')) {
     calls.push({ path: url.pathname, method: req.method });
+    if (disconnectApi) { res.destroy(); return; }
     if (url.pathname === '/api/health' && healthDelay) await new Promise(done => setTimeout(done, healthDelay));
     if (backendUnavailable) { res.writeHead(503, {'Content-Type':'application/json','Cache-Control':'no-store'}); res.end('{"message":"Backend temporarily unavailable."}'); return; }
     if (url.pathname === '/api/health' && healthPortal) { res.writeHead(200, {'Content-Type':'text/html','Cache-Control':'no-store'}); res.end('<html>VPN sign in</html>'); return; }
@@ -144,6 +145,11 @@ try {
   await mobile.getByText(/No action was sent/).first().waitFor();
   assert.equal(calls.filter(call=>call.path==='/api/auth/login'&&call.method==='POST').length,loginBefore);
   backendUnavailable=false;
+  await mobile.getByRole('status',{name:'Connection status',exact:true}).waitFor({state:'hidden'});
+  assert.equal(calls.filter(call=>call.path==='/api/auth/login'&&call.method==='POST').length,loginBefore,'An action rejected during a health check is not held for later submission');
+  backendUnavailable=true;await mobile.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await mobile.getByRole('status',{name:'Connection status',exact:true}).getByText('Zawana server unavailable',{exact:true}).waitFor();
+  backendUnavailable=false;
   const healthBefore=calls.filter(call=>call.path==='/api/health').length;
   await mobile.getByRole('button',{name:'Check connection',exact:true}).click();
   await mobile.getByRole('status',{name:'Connection status',exact:true}).waitFor({state:'hidden'});
@@ -193,7 +199,11 @@ try {
     const portal = document.createElement('div'); portal.id = 'pwa-test-portal'; portal.setAttribute('role', 'dialog');
     portal.innerHTML = '<button>Portal action</button>'; document.body.appendChild(portal);
   });
+  // Offline emulation can differ for worker-owned requests. Also disconnect
+  // the fixture API so this verifies real failed probes, not just a false hint.
+  disconnectApi=true;
   await context.setOffline(true);
+  await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
   await page.getByRole('status', { name: 'Connection status', exact:true }).getByText('Device connection unavailable',{exact:true}).waitFor();
   const writesBefore = calls.filter(call => call.method !== 'GET').length;
   assert.equal(await page.locator('.pwa-app').evaluate(node => node.inert), false, 'Connectivity does not disable browsing');
@@ -201,16 +211,20 @@ try {
   assert.equal(await page.evaluate(() => fetch('/api/auth/me').then(() => 'unexpected-cache').catch(() => 'network-failed')), 'network-failed');
   assert.equal(calls.filter(call => call.method !== 'GET').length, writesBefore);
   // Online reconnection probes health and refreshes reads only.
-  await context.setOffline(false); await page.getByRole('status', {name:'Connection status',exact:true}).waitFor({state:'hidden'});
+  disconnectApi=false; await context.setOffline(false); await page.getByRole('status', {name:'Connection status',exact:true}).waitFor({state:'hidden'});
   assert.equal(await page.locator('#pwa-test-portal').evaluate(node => node.inert), false);
   await page.locator('#pwa-test-portal').evaluate(node => node.remove());
   assert.equal(calls.filter(call => call.method !== 'GET').length, writesBefore);
   await checkCache(page);
   // Offline cold/deep navigation renders a static, non-sensitive connection page.
-  await context.setOffline(true); await page.goto(`${origin}/bookings?customer=secret`);
+  // Offline emulation can differ for worker-owned requests. Also disconnect
+  // the fixture API so this verifies real failed probes, not just a false hint.
+  disconnectApi=true;
+  await context.setOffline(true);
+  await page.evaluate(()=>window.dispatchEvent(new Event('offline'))); await page.goto(`${origin}/bookings?customer=secret`);
   await page.getByRole('heading', { name: 'Connect to continue.' }).waitFor();
   assert.equal(await page.locator('#root').count(), 0);
-  await context.setOffline(false); await page.goto(`${origin}/login`); await workerReady(page);
+  disconnectApi=false; await context.setOffline(false); await page.goto(`${origin}/login`); await workerReady(page);
   // Real second build: a waiting worker must not activate on its own.
   const oldCache = (await cacheInventory(page))[0].name;
   currentRelease = build('v2');
