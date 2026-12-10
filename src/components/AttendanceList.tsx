@@ -3,14 +3,14 @@ import { ArrowUpRight, CalendarDays, ListFilter, RefreshCw } from 'lucide-react'
 import { AttendanceStatus } from './AttendanceStatus';
 import type { AttendanceRow } from './AttendanceDetail';
 
-type Props={records:AttendanceRow[];loading:boolean;error:string;filtered:boolean;onView:(record:AttendanceRow)=>void};
-const dateLabel=(date:string)=>new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB',{timeZone:'Asia/Yangon',day:'numeric',month:'short',year:'numeric'});
+type Props={records:AttendanceRow[];total?:number;loading:boolean;error:string;filtered:boolean;onView:(record:AttendanceRow)=>void};
+const dateLabel=(date:string)=>new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB',{timeZone:'Asia/Yangon',weekday:'short',day:'numeric',month:'short',year:'numeric'});
 const sessionTitle=(record:AttendanceRow)=>record.package?.name||record.title;
 const sessionNote=(record:AttendanceRow)=>categoryLabel(record.categoryCode);
 
-export function AttendanceList({records,loading,error,filtered,onView}:Props){
+export function AttendanceList({records,total=records.length,loading,error,filtered,onView}:Props){
  return <section className="attendance-list-panel" aria-label="Filtered attendance list" aria-busy={loading}>
-  <header className="attendance-list-heading"><div><h2>Attendance list<span>{loading?'—':records.length}</span></h2>{filtered&&<p className="attendance-list-period">Filtered results</p>}</div></header>
+  <header className="attendance-list-heading"><div><h2>Attendance list<span>{loading?'—':total}</span></h2>{filtered&&<p className="attendance-list-period">Filtered results</p>}</div></header>
   {loading?<div className="attendance-list-loading" role="status"><span className="sr-only">Loading attendance records…</span>{[0,1,2].map(row=><div className="attendance-list-skeleton" key={row} aria-hidden="true"><i/><div><span/><span/></div><span/></div>)}</div>
    :error?<div className="attendance-list-empty"><RefreshCw size={25} aria-hidden="true"/><h3>Unable to load attendance</h3><p>Use Retry above to refresh the records.</p></div>
    :!records.length?<div className="attendance-list-empty"><ListFilter size={27} strokeWidth={1.25} aria-hidden="true"/><h3>{filtered?'No matching records':'No attendance yet'}</h3><p>{filtered?'Try another name, status or date range.':'Recorded package check-ins will appear here.'}</p></div>

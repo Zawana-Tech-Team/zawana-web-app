@@ -1,3 +1,4 @@
+import './public-navigation.css';
 import { useAuth } from '../../context/AuthContext';
 import { homeByRole } from '../../services/roleHome';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
@@ -121,7 +122,7 @@ export function PublicNavigation() {
   return (
     <LocalizedTree>
       <header className="public-header public-header--premium" data-authenticated={!!user||undefined}>
-        <PublicBrand lightSurface={location.pathname === '/'} />
+        <PublicBrand lightSurface />
         <nav className="public-desktop-nav" aria-label="Main navigation">
           {links.map(([href, label]) => (
             href.startsWith('#') ? (

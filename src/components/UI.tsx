@@ -7,11 +7,11 @@ import { AlertCircle, ArrowUpRight, CheckCircle2, ChevronLeft, ChevronRight, Inf
 import { Link } from 'react-router-dom';
 import { LocalizedTree, useLanguage } from '../context/LanguageContext';
 
-export function Logo({ compact = false, variant = 'default' }: { compact?: boolean; variant?: 'default' | 'brand' }) {
+export function Logo({ compact = false, variant = 'default' }: { compact?: boolean; variant?: 'default' | 'brand' | 'white' }) {
   return (
     <div className="zawana-app-logo flex items-center gap-3" data-compact={compact} data-variant={variant}>
       <img
-        src="/brand/zawana-logo-square.png"
+        src={variant === 'white' ? '/logo.png' : '/brand/zawana-logo-square.png'}
         alt="The Zawana crowned-lion logo and official wordmark"
         className={`${compact ? 'h-11 w-11' : 'h-[72px] w-[72px]'} shrink-0 object-contain`}
         width={compact ? 44 : 72}

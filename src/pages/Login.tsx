@@ -74,7 +74,7 @@ export function Login() {
   const google=()=>run(async()=>finish(await googleLogin()));
   const verifyMfa=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();void run(async()=>finish(await completeMfa(code)));};
 
-  return <AuthShell title="Welcome back.">
+  return <AuthShell title="Welcome back." logoVariant="white">
     <div aria-busy={busy || undefined}>
     <Card className="overflow-hidden shadow-[0_24px_70px_rgba(29,27,71,.08)]">
       <div className="border-b border-zawana-950/8 p-5 sm:p-7">

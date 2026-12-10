@@ -94,9 +94,18 @@ try {
   assert.equal((await request(`/achievements/${draft.id}`)).status, 200);
   console.log('PASS Admin creates a draft with uploaded cover image and publishes a full article');
 
+  const navigationStyle = page => page.locator('.public-header').evaluate(header => {
+    const image=header.querySelector('.public-brand img');
+    return {background:getComputedStyle(header).backgroundColor,color:getComputedStyle(header).color,height:header.getBoundingClientRect().height,logo:image.getAttribute('src'),logoWidth:image.getBoundingClientRect().width};
+  });
   const reader = await newPage();
+  await reader.goto(ui);await reader.locator('.public-header .public-brand img').evaluate(image=>image.decode());
+  const desktopNavigation=await navigationStyle(reader);
+  assert.equal(await reader.locator('meta[property="og:image"]').getAttribute('content'),'https://thezawana.com/brand/zawana-logo-square.png');
+  assert.equal(await reader.locator('link[rel="icon"]').getAttribute('href'),'/brand/zawana-logo-square.png');
   await reader.goto(`${ui}/achievements`);
   await reader.getByRole('heading', { name: 'Training together. Achieving together.', exact: true }).waitFor();
+  assert.deepEqual(await navigationStyle(reader),desktopNavigation,'Achievements navigation matches homepage');
   await reader.screenshot({ path: join(artifacts, 'achievements-desktop.png'), fullPage: true });
   await reader.getByRole('button', { name: 'Tournaments', exact: true }).click();
   await reader.getByRole('heading', { name: data.live.title, exact: true }).waitFor();
@@ -116,18 +125,23 @@ try {
   await reader.getByRole('heading', { name: 'No coaches found.', exact: true }).waitFor();
   await reader.getByRole('button', { name: 'Clear search', exact: true }).click();
   await reader.getByRole('heading', { name: 'Aye Badminton', exact: true }).waitFor();
+  assert.deepEqual(await navigationStyle(reader),desktopNavigation,'Coach navigation matches homepage');
   await reader.screenshot({ path: join(artifacts, 'coaches-desktop.png'), fullPage: true });
   console.log('PASS Anonymous journal browsing, filters, search, full article, image loading, reload and coach directory');
 
   const mobile = await newPage(null, { width: 390, height: 844 });
+  await mobile.goto(ui);await mobile.locator('.public-header .public-brand img').evaluate(image=>image.decode());
+  const mobileNavigation=await navigationStyle(mobile);
   await mobile.goto(`${ui}/achievements`);
   await mobile.getByRole('heading', { name: draft.title, exact: true }).waitFor();
+  assert.deepEqual(await navigationStyle(mobile),mobileNavigation,'Mobile journal navigation matches homepage');
   await mobile.screenshot({ path: join(artifacts, 'achievements-mobile.png'), fullPage: true });
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await mobile.getByRole('button', { name: 'Open menu', exact: true }).click();
   await mobile.getByRole('navigation', { name: 'Mobile navigation', exact: true }).getByRole('link', { name: /Coaches/ }).click();
   await mobile.getByRole('heading', { name: 'Aye Badminton', exact: true }).waitFor();
   await mobile.getByRole('dialog').waitFor({ state: 'hidden' });
+  assert.deepEqual(await navigationStyle(mobile),mobileNavigation,'Mobile coach navigation matches homepage');
   await mobile.screenshot({ path: join(artifacts, 'coaches-mobile.png'), fullPage: true });
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await mobile.getByRole('button', { name: 'Open menu', exact: true }).click();
