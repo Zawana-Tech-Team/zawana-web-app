@@ -1,0 +1,82 @@
+# PWA connectivity: diagnosis, implementation and acceptance
+
+Status: implementation and automated regression coverage prepared for review. **Production is not yet considered resolved.** The approved release, live cache-header configuration and physical-device acceptance below remain necessary. No production configuration or customer records were changed during investigation.
+
+## Root cause and production evidence — 10 December 2026
+
+1. The deployed API JavaScript contains the combined `networkSnapshot()` / `navigator.onLine` gate. In the previous source, any non-aborted fetch rejection immediately set one shared boolean to false. `PwaBoundary` then made the entire application and portal controls inert. A transient request failure could therefore disable otherwise usable pages and unrelated operations.
+2. The retry probe returned early when `navigator.onLine` was false. This property is a device/browser hint, not proof that the Zawana backend is unreachable; a VPN/mobile false negative could prevent the very health request needed to recover.
+3. Service-worker checks also trusted that hint, and the hourly update timestamp advanced before a successful update check. Worker-update errors incorrectly marked backend connectivity as failed. These were additional ways to keep an old/stuck client in the wrong state.
+4. In-flight successes could arrive after a disconnect and overwrite newer connection evidence. The replacement monitor now versions requests and rejects stale success signals.
+
+Direct anonymous HTTPS observations from this environment:
+
+| Resource | Observation |
+| --- | --- |
+| `https://thezawana.com/api/health` | HTTP 200; JSON `{ok:true,service:"zawana-api",...}`; `Cache-Control: private, no-store, max-age=0`; no credentials sent. |
+| Deployed API JavaScript | Effective API origin is `https://thezawana.com`; no localhost target was found in the inspected deployed API chunk. The legacy online guard was present. |
+| `/` and `/login` | HTML lacked the expected cache-control header. The deployment verifier fails this live acceptance check. |
+| `/manifest.webmanifest` | HTTP 200 but `application/octet-stream`, without the intended revalidation header. |
+| `/zawana-notifications-sw.js` | JavaScript returned, but the expected cache-control and Service-Worker-Allowed headers were absent. Root scope still follows the script's default scope. |
+
+The missing headers are a deployment/configuration gap that can prolong stale clients; they do not by themselves prove the cause of each affected phone's warning. No user-specific VPN trace or physical device was available. Endpoint availability was verified at the time of investigation, not guaranteed for every region or time.
+
+## Connectivity model
+
+- `online`: current successful API/health evidence, or optimistic startup while a quiet initial probe runs.
+- `reconnecting`: backend health is being confirmed after a failure, browser event or manual retry. One failed application request never declares a global outage.
+- `backend-unavailable`: three unsuccessful health attempts with browser-online evidence or an actual HTTP response that is not a healthy API response. HTTP 503, HTML/captive-portal replies and unexpected JSON cannot be mistaken for a healthy backend.
+- `offline`: repeated failed probes corroborate the browser's offline hint. The hint never prevents a probe; a successful check restores `online` even if the hint remains false.
+
+Health attempts use an 8-second AbortController timeout, covering the response body without requiring `AbortSignal.timeout` support. Three attempts are separated by 500ms and 1000ms. Visible-tab automatic checks then back off through 5/10/20/40/60 seconds. Online, focus and visibility events retry promptly; concurrent checks share one flight. Generation checks prevent responses started before a disconnect or confirmed outage from overwriting newer evidence.
+
+Health fetches are anonymous, `no-store`, JSON-validated and reject redirects. Health requests are the only requests retried by this monitor. Successful reconnection dispatches the existing read-revalidation event, preserving authentication, role checks and unsaved profile fields. Isolated failed requests that recover immediately do not start an endless global refresh loop.
+
+The API base has one shared resolver. Public production pages fall back to same-origin `/api` when configuration points to loopback, invalid URLs or mixed HTTP content. Local development/production fixtures can still use explicit local API ports. A missing production environment variable no longer defaults a public phone to localhost.
+
+## UI and business safety
+
+Connectivity no longer makes the application or dialogs inert. The public anonymous homepage has no global offline banner. Other relevant pages show a small, polite status indicator and a functional Check connection button. Normal forms and browsing remain usable; operation-specific errors explain failures.
+
+When backend connectivity is uncertain/unavailable, the shared API confirms health before sending a new mutation. If confirmation fails, it returns a contextual **No action was sent** error. Reads can prove recovery. A mutation whose response is lost remains an **unknown outcome**: existing idempotency keys and update locks are retained, and the user must inspect history before retrying. No booking, payment, refund or other mutation is queued or automatically resent. Existing authentication-only 401 handling and all server-side authorization/financial validation remain in place.
+
+Only safe coordinated PWA update preparation makes controls inert. Update errors no longer change backend connectivity state. Update checks retry on recovery and only advance their hourly timestamp after success; updateViaCache remains `none`.
+
+## Service worker and HTTP caching audit
+
+The existing worker already uses an exact build-time static allowlist, network-only/no-store API fallthrough for all request methods, a non-sensitive offline document, and no background-sync/replay plugin. It does not cache health, authentication or transactional responses. Production tests inspect every Cache Storage entry and exercise API failures while controlled by the real worker.
+
+Prompted updates, idle-tab commitment, dirty/uncertain-work protection and version-consensus static-cache cleanup are preserved. Old static chunks are retained while old live tabs need them; once every client confirms the new build, the existing cleanup removes older owned version caches. Do not unregister the worker or clear authentication/storage as a routine recovery step.
+
+## Modified-file map
+
+- `src/pwa/connectivityMonitor.ts`: testable state machine, repeated checks, races and generations.
+- `src/pwa/healthProbe.ts`, `src/pwa/network.ts`: bounded anonymous health checks, single flight and event/backoff observation.
+- `src/config/api.ts`, `src/config/runtime.ts`, `src/api.ts`: one production-safe API base and contextual mutation guards; existing financial behavior preserved.
+- `src/components/pwa/PwaBoundary.tsx`, `pwa.css`: compact status, usable browsing and safe-update-only inert behavior.
+- `src/pwa/registration.ts`, `activity.ts`: update retry and removal of navigator-only update gating.
+- `src/services/authErrors.ts`: distinct unavailable/unknown-outcome presentation.
+- `backend/src/server.ts`: explicit no-store header on the already-public health endpoint.
+- `scripts/pwa/connectivity.test.ts`, `package.json` (unit script), `test-production.mjs`: unit and production-worker regressions.
+- `scripts/pwa/verify-deployment.mjs`: validates health JSON identity as well as HTTP status/cache policy.
+- `.github/workflows/ci.yml`: WebKit production-PWA coverage and artifacts in addition to Chromium.
+
+## Verification
+
+- Connectivity/update-policy unit tests: 15 passed, covering false offline hints, repeated failures, retry delays, HTTP-versus-device evidence, concurrency, stale responses, health payload validation, timeout and production API URL safety.
+- Frontend production build with TypeScript, backend TypeScript/build and all eight existing lint domains passed locally.
+- Chromium two-release production PWA suite passed: real worker, slow mobile-style network, delayed health, false navigator hint, backend 503, HTML/VPN portal response, public-home usability during downtime, contextual mutation blocking, real retry, automatic recovery, committed-response loss without replay, auth/role/logout, dirty-tab update protection and cache cleanup.
+- WebKit engine verification runs in CI. This local macOS 13 host is unsupported by the installed Playwright WebKit package; installation was attempted and rejected by Playwright. CI results are recorded on the review PR.
+- Physical Android Chrome, iOS Safari, installed OS PWAs and actual VPN carriers remain device acceptance checks. Browser viewport/network/standalone emulation is not a physical-device certification.
+- Live public health passed; live PWA deployment verification **currently fails missing HTML cache headers**, as recorded above.
+
+## Required production release and rollback
+
+1. Review the `fix/pwa-connectivity` PR and back up/release through the existing exact-SHA pipeline after approval. The earlier coach/brand work is already on main; this connectivity fix adds no database migration.
+2. Merge the existing `deploy/nginx/pwa-static.conf` policies into the active HTTPS server block without replacing its root or `/api`/`uploads` proxy locations. Include its SPA/HTML no-store policy, worker no-store/scope headers, manifest MIME/revalidation and immutable hashed assets. Preserve/repeat inherited HSTS/CSP headers as the file instructs. Review `nginx -T`, validate with `nginx -t`, then reload only the approved configuration. A repository template alone does not configure the running server.
+3. Run `node scripts/pwa/verify-deployment.mjs https://thezawana.com` and require every check to pass. Confirm the deployed API resolver targets the intended HTTPS/same-origin API and that anonymous health returns JSON without redirects/authentication.
+4. On staging and then approved production test devices, exercise slow Wi-Fi/mobile data, VPN on/off, airplane mode, background/resume, temporary backend downtime and false navigator hints. Public Home must remain usable; a new mutation must not be sent while confirmation fails. Check connection and passive recovery must restore operations without duplicate transactions.
+5. Test old installed clients and multiple tabs with active bookings/payments/refunds/attendance and unsaved forms. Finish/reconcile active work, then use the normal safe update prompt. A client stuck on the old implementation may need all Zawana tabs/PWA windows closed and reopened after the new HTML/header release. Do not force a reload while an operation outcome is unknown.
+6. Inspect Cache Storage on representative devices: approved static assets only, no API/auth/customer records. Confirm login/logout and role isolation after reconnect.
+
+To roll back this connectivity change, revert its commit and publish a fresh build through the existing pipeline, preserving the normal coordinated update protocol and database records. Preserve the corrected safe cache headers. Use the existing PWA rollback-worker procedure only for a confirmed worker problem and after reviewing active client/workflow impact. Do not clear all site data or replay interrupted financial actions.

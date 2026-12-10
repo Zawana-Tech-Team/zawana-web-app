@@ -23,6 +23,8 @@ assert.match(await worker.text(), /ZAWANA_UPDATE_REQUEST/);
 const health = await read('/api/health');
 assert.match(health.headers.get('content-type') || '', /application\/json/);
 assert.match(health.headers.get('cache-control') || '', /no-store/);
+const status = await health.json();
+assert.equal(status.ok, true); assert.equal(status.service, 'zawana-api', 'Health must be the public API JSON, not a SPA, redirect or captive portal.');
 for (const icon of manifest.icons) { const response = await read(icon.src); assert.match(response.headers.get('content-type') || '', /image\/png/); }
 const shell = await (await read('/login')).text();
 const asset = shell.match(/src="(\/assets\/[^" ]+\.js)"/)?.[1];

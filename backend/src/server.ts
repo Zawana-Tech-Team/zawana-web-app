@@ -926,7 +926,7 @@ async function holidayRate(date: string) {
 registerReadinessRoute(app, prisma);
 
 app.get("/api/health", (_req, res) =>
-  res.json({ ok: true, service: "zawana-api", time: new Date().toISOString() })
+  res.set("Cache-Control", "no-store, max-age=0").json({ ok: true, service: "zawana-api", time: new Date().toISOString() })
 );
 
 // Authentication routes live in the auth domain router.

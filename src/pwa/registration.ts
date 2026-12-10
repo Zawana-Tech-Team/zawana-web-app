@@ -1,4 +1,4 @@
-import { WORKER_PATH } from './protocol';
+import { RECONNECTED, WORKER_PATH } from './protocol';
 let flight: Promise<ServiceWorkerRegistration> | undefined;
 let waiting: ServiceWorker | null = null;
 const listeners = new Set<() => void>();
@@ -21,12 +21,17 @@ export function getServiceWorkerRegistration() {
 }
 export function observeRegistration() {
   if (!import.meta.env.PROD || !window.isSecureContext || !('serviceWorker' in navigator)) return () => {};
-  let lastCheck = 0, disposed = false;
-  const check = () => {
-    if (document.hidden || !navigator.onLine || Date.now() - lastCheck < 60 * 60 * 1000) return;
-    lastCheck = Date.now();
-    void getServiceWorkerRegistration().then(registration => { if (!disposed) return registration.update(); }).catch(() => { /* Normal web usage remains available if installation fails. */ });
+  let lastCheck = 0, disposed = false, checking = false;
+  const check = (force = false) => {
+    if (document.hidden || checking || !force && Date.now() - lastCheck < 60 * 60 * 1000) return;
+    checking = true;
+    void getServiceWorkerRegistration().then(registration => { if (!disposed) return registration.update(); })
+      .then(() => { lastCheck = Date.now(); })
+      .catch(() => { /* Retain this client and retry after reconnection; no global offline state. */ })
+      .finally(() => { checking = false; });
   };
-  check(); document.addEventListener('visibilitychange', check); window.addEventListener('online', check);
-  return () => { disposed = true; document.removeEventListener('visibilitychange', check); window.removeEventListener('online', check); };
+  const visible = () => check();
+  const reconnect = () => check(true);
+  check(); document.addEventListener('visibilitychange', visible); window.addEventListener('online', reconnect); window.addEventListener(RECONNECTED, reconnect);
+  return () => { disposed = true; document.removeEventListener('visibilitychange', visible); window.removeEventListener('online', reconnect); window.removeEventListener(RECONNECTED, reconnect); };
 }

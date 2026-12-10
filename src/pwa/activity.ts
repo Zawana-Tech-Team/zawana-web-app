@@ -7,7 +7,6 @@ const changed = () => listeners.forEach(listener => listener());
 export const subscribeActivity = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 export function updateBlockedReason() {
   if (typeof document === 'undefined') return 'Updates are available in the browser.';
-  if (!navigator.onLine) return 'Reconnect before updating.';
   if (requests) return 'Wait for current requests to finish.';
   if (uncertain) return 'A request lost its connection. Check its history before manually reloading this tab.';
   if (persistentWork.size) return persistentWork.values().next().value!;

@@ -149,6 +149,13 @@ jobs:
       - run: pnpm run test:pwa:unit
       - run: pnpm run build
       - run: pnpm run test:pwa
+      - name: Install WebKit for Safari connectivity regression
+        run: node tooling/gym/node_modules/playwright/cli.js install --with-deps webkit
+      - name: WebKit production PWA connectivity and update safety
+        run: pnpm run test:pwa
+        env:
+          PWA_BROWSER: webkit
+          PWA_ARTIFACTS: artifacts/pwa-webkit
       - name: Coach availability browser journey
         run: pnpm run test:coach-availability:browser
         env:
@@ -171,6 +178,7 @@ jobs:
           name: pwa-production
           path: |
             artifacts/pwa
+            artifacts/pwa-webkit
             artifacts/coach-availability
             artifacts/photography
             artifacts/public-content
