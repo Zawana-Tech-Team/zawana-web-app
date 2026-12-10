@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
+import { createServer as createHttpServer, request as httpRequest } from 'node:http';
 const require = createRequire(new URL('../tooling/gym/package.json', import.meta.url));
 const { chromium } = require('playwright');
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -14,7 +15,16 @@ const previewDir = join(tmpdir(), 'zawana-badminton-fo-preview'); mkdirSync(prev
 const server = createServer(); await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const port = server.address().port; await new Promise(resolve => server.close(resolve));
 const origin = `http://127.0.0.1:${port}`;
-const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: root, env: { ...process.env, VITE_AUTH_MODE: 'database', VITE_API_URL: `${origin}/api` }, stdio: 'ignore' });
+const viteSocket=createServer();await new Promise(resolve=>viteSocket.listen(0,'127.0.0.1',resolve));const vitePort=viteSocket.address().port;await new Promise(resolve=>viteSocket.close(resolve));
+let recoveryApi;
+// The worker-controlled recovery journey uses a real HTTP fixture. Browser routing
+// does not reliably observe requests once a service worker controls a page.
+const fixtureServer=createHttpServer((req,res)=>{
+  if(recoveryApi&&req.url.startsWith('/api/'))return recoveryApi(req,res);
+  const upstream=httpRequest(`http://127.0.0.1:${vitePort}${req.url}`,{method:req.method,headers:{...req.headers,host:`127.0.0.1:${vitePort}`}},response=>{res.writeHead(response.statusCode,response.headers);response.pipe(res);});upstream.on('error',()=>{if(!res.headersSent)res.writeHead(503);res.end();});req.pipe(upstream);
+});
+await new Promise(resolve=>fixtureServer.listen(port,'127.0.0.1',resolve));
+const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(vitePort), '--strictPort'], { cwd: root, env: { ...process.env, VITE_AUTH_MODE: 'database', VITE_API_URL: `${origin}/api` }, stdio: 'ignore' });
 let browser;
 try {
   for (let i = 0; i < 150; i++) { if (await fetch(origin).then(r => r.ok).catch(() => false)) break; await new Promise(resolve => setTimeout(resolve, 100)); }
@@ -123,6 +133,7 @@ try {
     console.log(`${mobile ? 'Mobile' : 'Desktop'} ${role} notifications: filters, persistent read history and failure/retry, pagination, bell synchronization, responsive preview, sound, keyboard focus, reload, loading error and empty state passed.`);
     await context.close();
   }
+  if (!process.env.SKIP_PUSH_RECOVERY) {
   // Transport integration: permission granted, actual root notification worker,
   // deterministic subscription (does not claim delivery through an external push service).
   const key=createRequire(new URL('../backend/package.json',import.meta.url))('web-push').generateVAPIDKeys().publicKey;
@@ -136,19 +147,22 @@ try {
     AbortSignal.timeout=undefined;const register=navigator.serviceWorker.register.bind(navigator.serviceWorker);navigator.serviceWorker.register=async(...args)=>{try{return await register(...args);}catch(error){window.__workerFailure=error.message;throw error;}};
   },key);
   let unavailable=true, subscriptions=0;const requests=[];recovery.on('requestfailed',request=>requests.push({url:request.url(),error:request.failure()?.errorText}));
-  await recovery.route(`${origin}/api/**`,async route=>{
-    const path=new URL(route.request().url()).pathname;
-    if(path==='/api/health')return route.fulfill({json:{ok:true,service:'zawana-api'}});
-    if(path==='/api/auth/me')return route.fulfill({json:{id:'fo-reconnect',role:'badminton_fo',name:'Reconnect FO'}});
-    if(path==='/api/notifications/push/config')return route.fulfill(unavailable?{status:503,json:{message:'Temporary configuration lookup failure'}}:{json:{configured:true,publicKey:key}});
-    if(path==='/api/notifications/push/subscription'){subscriptions++;return route.fulfill({json:{enabled:true}});}
-    if(path==='/api/notifications')return route.fulfill({json:{data:[],pagination:{page:1,limit:100,total:0,totalPages:0},unreadCount:0}});
-    if(path==='/api/rescheduling/actions')return route.fulfill({json:{items:[],counts:{total:0}}});
-    return route.fulfill({json:[]});
-  });
+  recoveryApi=(req,res)=>{
+    const path=new URL(req.url,origin).pathname;req.resume();
+    const reply=(body,status=200)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(body));};
+    if(path==='/api/health')return reply({ok:true,service:'zawana-api'});
+    if(path==='/api/auth/me')return reply({id:'fo-reconnect',role:'badminton_fo',name:'Reconnect FO'});
+    if(path==='/api/notifications/push/config')return unavailable?reply({message:'Temporary configuration lookup failure'},503):reply({configured:true,publicKey:key});
+    if(path==='/api/notifications/push/subscription'){subscriptions++;return reply({enabled:true});}
+    if(path==='/api/notifications')return reply({data:[],pagination:{page:1,limit:100,total:0,totalPages:0},unreadCount:0});
+    if(path==='/api/rescheduling/actions')return reply({items:[],counts:{total:0}});
+    return reply([]);
+  };
   const recovered=await recovery.newPage();await recovered.goto(`${origin}/badminton-fo/notifications`);await recovered.getByRole('button',{name:/^Notifications/}).click();await recovered.getByText(/Browser alerts are reconnecting/).first().waitFor();assert.equal(subscriptions,0);
   unavailable=false;const registered=recovered.waitForResponse(response=>response.url().endsWith('/notifications/push/subscription')&&response.request().method()==='POST');await recovered.evaluate(()=>window.dispatchEvent(new Event('zawana-reconnected')));let registrationResponse;try{registrationResponse=await registered;}catch(error){const details=await recovered.evaluate(async()=>({permission:Notification.permission,visible:!document.hidden,workerFailure:window.__workerFailure,workers:(await navigator.serviceWorker.getRegistrations()).map(worker=>({scope:worker.scope,active:worker.active?.state,installing:worker.installing?.state})),replacements:window.__pushReplacements}));throw new Error(JSON.stringify({message:error.message,details,requests,subscriptions}));}assert.equal(registrationResponse.status(),200);
   await recovered.waitForFunction(()=>localStorage.getItem('zawana_browser_alerts:fo-reconnect')==='on');assert.ok(subscriptions>=1);const registration=await recovered.evaluate(async()=>({scope:(await navigator.serviceWorker.getRegistration('/'))?.scope,workers:(await navigator.serviceWorker.getRegistrations()).length}));assert.equal(registration.scope,`${origin}/`);assert.equal(registration.workers,1);
   await recovered.evaluate(()=>navigator.serviceWorker.dispatchEvent(new Event('controllerchange')));const refreshed=recovered.waitForResponse(response=>response.url().endsWith('/notifications/push/subscription')&&response.request().method()==='POST');await recovered.evaluate(()=>window.dispatchEvent(new Event('zawana-reconnected')));await refreshed;assert.equal(await recovered.evaluate(()=>window.__pushReplacements),1);await recovered.getByRole('button',{name:'Disable browser alerts',exact:true}).click();await recovered.getByRole('region',{name:'Notifications',exact:true}).getByRole('button',{name:'Enable browser alerts',exact:true}).waitFor();await recovery.close();console.log('Push registration recovers after initial configuration failure and worker changes with one root worker. External delivery remains a device acceptance check.');
 
-} finally { await browser?.close(); vite.kill(); }
+  }
+
+} finally { await browser?.close(); vite.kill();fixtureServer.closeAllConnections();await new Promise(resolve=>fixtureServer.close(resolve)); }

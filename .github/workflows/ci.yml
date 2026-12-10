@@ -294,6 +294,10 @@ jobs:
         env:
           DATABASE_URL: file:./dev.db
       - run: node tooling/gym/node_modules/playwright/cli.js install --with-deps chromium
+      - name: Push registration, expiry and worker recovery
+        run: node scripts/test-badminton-notifications-browser.mjs
+        env:
+          PUSH_RECOVERY_ONLY: '1'
       - name: Package payment fields and persisted receipts
         run: node scripts/test-badminton-browser.mjs
       - name: Validity-based retention and multiple manual visits
@@ -306,6 +310,8 @@ jobs:
           COURT_DESK_ARTIFACTS: artifacts/fo-court-desk
       - name: Notification inbox and unread behavior
         run: node scripts/test-badminton-notifications-browser.mjs
+        env:
+          SKIP_PUSH_RECOVERY: '1'
       - uses: actions/upload-artifact@v7
         if: always()
         with:
