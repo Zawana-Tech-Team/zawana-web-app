@@ -37,7 +37,7 @@ export function CourtTimetable({ courts, bookings, blocks, slots, date, statusFi
     <div className="court-timetable__scroll" tabIndex={0} role="region" aria-label={`Court timetable for ${date}`}>
       <div className="court-timetable__grid">
         <div className="court-timetable__corner">Time</div>
-        {courts.map(court => <button type="button" key={court.id} className="court-timetable__heading" disabled={loading||!!selectedTime&&slotStatus(court,selectedTime)!=='open'} data-preferred-unavailable={!!selectedTime&&slotStatus(court,selectedTime)!=='open'||undefined} aria-pressed={selectedCourtIds.includes(court.id)} onClick={() => onSelectCourt(court)} aria-label={`${court.name} ${court.type} court`}>
+        {courts.map(court => <button type="button" key={court.id} className="court-timetable__heading" data-floor={courtFloor(court)} disabled={loading||!!selectedTime&&slotStatus(court,selectedTime)!=='open'} data-preferred-unavailable={!!selectedTime&&slotStatus(court,selectedTime)!=='open'||undefined} aria-pressed={selectedCourtIds.includes(court.id)} onClick={() => onSelectCourt(court)} aria-label={`${court.name} ${court.type} court`}>
           <span>{courtFloor(court)}</span><strong>{court.name}</strong><small>{selectedTime&&slotStatus(court,selectedTime)!=="open"?"Unavailable at preferred time":`${court.type} · ${court.surface} · ${court.status}`}</small>
         </button>)}
         <div className="court-timetable__times">

@@ -1,7 +1,7 @@
 .court-desk {
   --desk-line: var(--color-zawana-border, #e1e2eb);
-  --desk-ink: #161442;
-  --desk-muted: #53526b;
+  --desk-ink: var(--color-zawana-blue);
+  --desk-muted: var(--color-zawana-blue-subtle);
   --desk-rental: #eef1f8;
   --desk-weekly: var(--color-zawana-blue-soft);
   --desk-pending: #fff6dc;
@@ -27,7 +27,7 @@
 .desk-legend [data-kind='weekly']::before { background: var(--desk-weekly); border-color: var(--color-zawana-blue-light); }
 .desk-legend [data-kind='pending']::before { background: var(--desk-pending); border-color: #d5bd74; }
 .desk-legend [data-kind='blocked']::before { background: var(--color-zawana-blue-soft); border-color: var(--color-zawana-blue-border); }
-.court-timetable { overflow: hidden; border: 1px solid var(--desk-line); border-radius: 10px; background: white; box-shadow: 0 2px 8px rgb(22 20 66 / 2%); }
+.court-timetable { overflow: hidden; border: 1px solid var(--desk-line); border-radius: 10px; background: white; box-shadow: 0 2px 8px rgb(var(--brand-rgb) / 2%); }
 .desk-timetable-caption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 11px 14px; color: var(--desk-muted); font-size: 11px; border-block: 1px solid var(--color-zawana-blue-soft); background: var(--color-zawana-blue-soft); }
 .desk-timetable-caption:first-child { border-top: 0; }
 .desk-timetable-caption:last-child { border-bottom: 0; }
@@ -38,7 +38,7 @@
 .court-timetable__grid { grid-template-columns: 84px repeat(var(--desk-court-count), minmax(176px, 1fr)); min-width: calc(84px + var(--desk-court-count) * 176px); }
 .court-timetable__times, .court-timetable__column { height: var(--desk-day-height); }
 .desk-event-time-compact { display: none; }
-.court-timetable__corner, .court-timetable__heading { position: sticky; top: 0; z-index: 3; height: 88px; padding: 13px 16px; border-right: 1px solid var(--desk-line); border-bottom: 1px solid var(--desk-line); background: #f5f5fa; text-align: left; }
+.court-timetable__corner, .court-timetable__heading { position: sticky; top: 0; z-index: 3; height: 88px; padding: 13px 16px; border-right: 1px solid var(--desk-line); border-bottom: 1px solid var(--desk-line); background: var(--color-zawana-blue-soft); text-align: left; }
 .court-timetable__corner { left: 0; z-index: 4; display: flex; align-items: center; color: var(--desk-muted); font-size: 11px; font-weight: 500; }
 .court-timetable__heading { width: 100%; color: var(--desk-ink); }
 .court-timetable__heading > span { display: block; color: var(--desk-muted); font-size: 10px; letter-spacing: .03em; }
@@ -75,26 +75,26 @@
 .desk-reservation-dialog__layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; }
 .desk-reservation-dialog .desk-selection { display: flex; flex-wrap: wrap; gap: 10px 24px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid #e1e2eb; }
 .desk-selection > span { display: flex; flex-direction: column; gap: 5px; }
-.desk-selection small { font-size: 10px; color: #53526b; text-transform: uppercase; letter-spacing: .07em; }
-.desk-selection strong { font-size: 13px; font-weight: 600; color: #161442; }
+.desk-selection small { font-size: 10px; color: var(--color-zawana-blue-subtle); text-transform: uppercase; letter-spacing: .07em; }
+.desk-selection strong { font-size: 13px; font-weight: 600; color: var(--color-zawana-blue); }
 .desk-reservation-dialog label { display: block; font-size: 12px; line-height: 1.5; }
 .desk-reservation-dialog input, .desk-reservation-dialog select { min-height: 44px; border-radius: 8px; }
 .desk-reservation-dialog .desk-inspected-block { margin-bottom: 20px; border-left: 3px solid var(--color-zawana-blue-subtle); padding: 12px 16px; background: var(--color-zawana-blue-soft); font-size: 12px; color: var(--color-zawana-blue-muted); }
 .desk-inspected-block p { margin-top: 5px; }
 .desk-reservation-dialog .zawana-button { min-height: 44px; box-shadow: none; }
 .desk-time-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.desk-time-slot { min-width: 0; min-height: 50px; padding: 7px 8px; border: 1px solid var(--color-zawana-blue-border); border-radius: 6px; background: white; color: #161442; text-align: left; }
+.desk-time-slot { min-width: 0; min-height: 50px; padding: 7px 8px; border: 1px solid var(--color-zawana-blue-border); border-radius: 6px; background: white; color: var(--color-zawana-blue); text-align: left; }
 .desk-time-slot:not(:disabled):hover { border-color: var(--color-zawana-blue-light); background: var(--color-zawana-blue-tint); }
-.desk-time-slot:disabled { border-color: transparent; background: var(--color-zawana-blue-soft); color: #53526b; cursor: default; }
+.desk-time-slot:disabled { border-color: transparent; background: var(--color-zawana-blue-soft); color: var(--color-zawana-blue-subtle); cursor: default; }
 .desk-time-slot--selected { border-color: #b3a04b; background: #f4efd8; }
 .desk-time-slot__time { display: flex; align-items: center; justify-content: space-between; gap: 3px; font-size: 10px; font-weight: 600; line-height: 1.35; }
 .desk-time-slot__time svg { flex-shrink: 0; }
-.desk-time-slot__status { display: block; margin-top: 3px; color: #53526b; font-size: 10px; line-height: 1.35; overflow-wrap: anywhere; }
+.desk-time-slot__status { display: block; margin-top: 3px; color: var(--color-zawana-blue-subtle); font-size: 10px; line-height: 1.35; overflow-wrap: anywhere; }
 .desk-time-slot:focus-visible { outline: 2px solid #a08c30; outline-offset: 2px; }
 .desk-reservation-form { min-width: 0; padding-left: 20px; border-left: 1px solid #e1e2eb; }
 .desk-recurrence { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding: 10px; border-radius: 6px; background: var(--color-zawana-blue-soft); color: var(--color-zawana-blue-muted); font-size: 12px; }
 .desk-reservation-dialog__footer { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 14px 20px; border-top: 1px solid #e1e2eb; background: var(--color-zawana-blue-soft); }
-.desk-reservation-dialog__footer p { color: #53526b; font-size: 11px; }
+.desk-reservation-dialog__footer p { color: var(--color-zawana-blue-subtle); font-size: 11px; }
 .desk-reservation-dialog__footer strong { display: block; margin-top: 4px; font-size: 20px; font-weight: 600; letter-spacing: -.025em; }
 .desk-reservation-dialog__footer .zawana-button { min-width: 190px; }
 @media (max-width: 767px) {
@@ -169,7 +169,7 @@
 .desk-context-menu button { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 12px; border-radius: 8px; text-align: left; font-size: 13px; }
 .desk-context-menu button:hover, .desk-context-menu button:focus-visible { background: var(--color-zawana-blue-tint); }
 .desk-context-menu button:disabled { opacity: .5; }
-.desk-context-menu small { font-size: 11px; color: #53526b; }
+.desk-context-menu small { font-size: 11px; color: var(--color-zawana-blue-subtle); }
 
 .desk-booking-summary { flex: 1 1 100%; min-width: 0; display: grid; gap: 5px; overflow-wrap: anywhere; }
 .desk-booking-summary__phone { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; font-weight: 600; }
@@ -182,8 +182,8 @@
 /* Court Desk foundations: shared by portaled dialogs and the calendar workspace. */
 .court-desk, .desk-dialog, .desk-panel, .desk-history {
   --desk-line: var(--color-zawana-border, #e1e2eb);
-  --desk-ink: var(--color-zawana-950, #161442);
-  --desk-muted: var(--color-zawana-500, #53526b);
+  --desk-ink: var(--color-zawana-950, var(--color-zawana-blue));
+  --desk-muted: var(--color-zawana-500, var(--color-zawana-blue-subtle));
   --desk-surface: var(--color-zawana-blue-soft);
   color: var(--desk-ink);
 }
@@ -239,7 +239,7 @@
 .desk-context-menu button { min-height: 40px; padding: 10px 12px; font-size: 12px; font-weight: 500; }
 .desk-context-menu small { line-height: 1.5; font-size: 10px; font-weight: 400; }
 .desk-history > .desk-history-filters { padding: 14px; border: 1px solid var(--desk-line); border-radius: var(--ui-radius, 14px); background: white; }
-.court-timetable__event { box-shadow: 0 1px 2px rgb(22 20 66 / 3%); }
+.court-timetable__event { box-shadow: 0 1px 2px rgb(var(--brand-rgb) / 3%); }
 .court-timetable__event[aria-pressed='true'] { outline-width: 2px; }
 .court-timetable__slot[aria-pressed='true'] { background: color-mix(in srgb, var(--color-zawana-gold) 15%, white); }
 @media (max-width: 639px) {
@@ -302,3 +302,8 @@
 .court-timetable__heading[data-preferred-unavailable=true]>:is(span,small){color:var(--color-zawana-blue-subtle)}
 .court-timetable__slot[data-state=preferred-unavailable]{background:var(--color-zawana-blue-soft);color:var(--color-zawana-blue-light);cursor:not-allowed}
 .court-timetable__slot[data-state=preferred-unavailable]>span{font-size:0}
+
+/* Floor identity is distinct from booking/payment status. */
+.court-timetable__heading[data-floor='2nd floor'] { border-top: 3px solid var(--color-court-green); }
+.court-timetable__heading[data-floor='2nd floor'] > span { color: var(--color-court-green); }
+.court-timetable__heading[data-floor='2nd floor'][aria-pressed='true'] { background: var(--color-court-green-soft); color: var(--color-court-green); border-color: var(--color-court-green-border); }

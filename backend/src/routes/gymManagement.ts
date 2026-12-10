@@ -1,3 +1,4 @@
+import { closingMinute } from "../services/courtPolicy.js";
 import { confirmManualPayment } from "../services/manualPayments.js";
 import { Router } from "express";
 import type { PrismaClient } from "@prisma/client";
@@ -109,7 +110,7 @@ export function createGymManagementRoutes(db: PrismaClient) {
     const enrollment = b.enrollmentId ? await db.gymEnrollment.findUnique({ where: { id: b.enrollmentId }, include: { members: true } }) : null;
     const calendar = await readGymSchedule(db, b.coachId, enrollment?.members.map(m => m.userId) || [], b.date, b.excludeId);
     const slots = [], now = businessNow();
-    for (let start = 360; start + b.durationMinutes <= 1260; start += 30) {
+    for (let start = 360; start + b.durationMinutes <= closingMinute; start += 30) {
       const time = `${String(Math.floor(start / 60)).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}`;
       let available = b.date > today() || (b.date === today() && start > now.hour * 60 + now.minute), reason = available ? "" : "Time has passed";
       if (available) {

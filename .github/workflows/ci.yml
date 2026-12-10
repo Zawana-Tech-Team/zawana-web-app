@@ -149,11 +149,32 @@ jobs:
       - run: pnpm run test:pwa:unit
       - run: pnpm run build
       - run: pnpm run test:pwa
+      - name: Coach availability browser journey
+        run: pnpm run test:coach-availability:browser
+        env:
+          PRIVATE_QA_ARTIFACT_DIR: artifacts/coach-availability
+      - name: Photography homepage and responsive behavior
+        run: pnpm run test:cinematic:browser
+        env:
+          RESPONSIVE_QA_ARTIFACT_DIR: artifacts/photography
+      - name: Public navigation and link metadata
+        run: pnpm run test:content:browser
+        env:
+          CONTENT_QA_ARTIFACT_DIR: artifacts/public-content
+      - name: Attendance records filters, paging and permissions
+        run: node scripts/test-attendance-cleanup-browser.mjs
+        env:
+          ATTENDANCE_QA_ARTIFACT_DIR: artifacts/attendance-records
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: pwa-production
-          path: artifacts/pwa
+          path: |
+            artifacts/pwa
+            artifacts/coach-availability
+            artifacts/photography
+            artifacts/public-content
+            artifacts/attendance-records
 
   postgres-courts:
     runs-on: ubuntu-latest

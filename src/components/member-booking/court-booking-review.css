@@ -14,5 +14,5 @@
 .court-review-session button:hover{background:#fbf1ef;color:#9c4949}.court-review-session button:disabled{opacity:.4}.court-review-session button:focus-visible{outline:2px solid #b09a46;outline-offset:2px}
 .court-review-total{display:flex;flex-direction:column;gap:5px}.court-review-total>span{color:var(--color-zawana-blue-subtle);font-size:11px}.court-review-total>strong{font-size:25px;letter-spacing:-.04em;line-height:1.2;font-weight:650}
 .court-review-payment-note{font-size:11px;color:var(--color-zawana-blue-subtle);line-height:1.7;padding-top:12px;border-top:1px solid var(--color-zawana-blue-border)}
-.court-booking-review .desk-reservation-dialog__footer{background:#f5f5fa}
+.court-booking-review .desk-reservation-dialog__footer{background:var(--color-zawana-blue-soft)}
 @media(max-width:480px){.court-review-session{grid-template-columns:minmax(0,1fr) 44px;column-gap:8px;row-gap:2px}.court-review-session button{grid-column:2;grid-row:1/3}.court-review-price{grid-column:1;font-size:12px}.court-review-court h4{font-size:17px}.court-review-court h4>span{font-size:13px}.court-review-time{font-size:13px}.court-review-total>strong{font-size:24px}.court-booking-review .desk-dialog__actions{width:100%}.court-booking-review .desk-dialog__actions button{flex:1;min-height:44px}}

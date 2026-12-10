@@ -1,3 +1,4 @@
+import { closingMinute } from "./courtPolicy.js";
 import { blockOccurs } from './blockSchedule.js';
 import { recordCourtRentalPayment } from "./courtRentalPayment.js";
 import { createHash } from "node:crypto";
@@ -142,10 +143,10 @@ export async function createCourtBooking(
         !r ||
         r.end - r.start !== 60 ||
         r.start < 360 ||
-        r.end > 1260 ||
+        r.end > closingMinute ||
         r.start % 60 !== 0
       )
-        reason = "Choose one-hour slots between 6:00 AM and 9:00 PM.";
+        reason = "Choose one-hour slots between 6:00 AM and 10:00 PM.";
       else if (
         item.date === today() &&
         r.start <= businessNow().hour * 60 + businessNow().minute

@@ -1,3 +1,4 @@
+import './public-navigation.css';
 import { useAuth } from '../../context/AuthContext';
 import { homeByRole } from '../../services/roleHome';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
@@ -17,15 +18,15 @@ const links = [
 
 const MotionLink = motion.create(Link);
 
-export function PublicBrand({ onClick }: { onClick?: () => void }) {
+export function PublicBrand({ onClick, lightSurface = false }: { onClick?: () => void; lightSurface?: boolean }) {
   return (
     <Link to="/" className="public-brand" aria-label="ZAWANA home" onClick={onClick}>
-      <div className="public-brand__logo">
+      <div className={`public-brand__logo public-brand__logo--official${lightSurface ? ' public-brand__logo--dark' : ''}`}>
       <img
-        src="/logo.png"
+        src="/brand/zawana-logo-square.png"
         alt="The Zawana crowned-lion logo and official wordmark"
-        width={2000}
-        height={2000}
+        width={720}
+        height={720}
       />
       </div>
       <span>
@@ -121,7 +122,7 @@ export function PublicNavigation() {
   return (
     <LocalizedTree>
       <header className="public-header public-header--premium" data-authenticated={!!user||undefined}>
-        <PublicBrand />
+        <PublicBrand lightSurface />
         <nav className="public-desktop-nav" aria-label="Main navigation">
           {links.map(([href, label]) => (
             href.startsWith('#') ? (

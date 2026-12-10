@@ -13,7 +13,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-export function AuthShell({ title, children }: { title: string; children: ReactNode }) {
+export function AuthShell({ title, children, logoVariant = 'default' }: { title: string; children: ReactNode; logoVariant?: 'default' | 'white' }) {
   return (
     <LocalizedTree>
       <div className="zawana-auth grid min-h-screen bg-white lg:grid-cols-[1.05fr_.95fr]">
@@ -21,7 +21,7 @@ export function AuthShell({ title, children }: { title: string; children: ReactN
           className="auth-editorial hidden min-h-screen flex-col bg-zawana-page p-7 lg:flex xl:p-10"
           aria-label="Zawana sports arena"
         >
-          <div className="auth-editorial__brand"><Logo /></div>
+          <div className="auth-editorial__brand"><Logo variant={logoVariant} /></div>
           <figure className="auth-editorial__photo relative mt-8 min-h-[560px] flex-1 overflow-hidden rounded-[28px] bg-zawana-950">
             <img
               src="/facilities/responsive/court-1920.webp"
@@ -48,8 +48,8 @@ export function AuthShell({ title, children }: { title: string; children: ReactN
 
         <section className="auth-form-panel flex min-h-screen items-center justify-center px-5 py-8 sm:px-8 md:py-10">
           <div className="w-full max-w-md">
-            <div className="mb-8 flex items-center justify-between gap-3 lg:hidden">
-              <Logo variant="brand" />
+            <div className={`auth-mobile-brand mb-8 flex items-center justify-between gap-3 lg:hidden ${logoVariant === 'white' ? 'auth-mobile-brand--white' : ''}`}>
+              <Logo variant={logoVariant === 'white' ? 'white' : 'brand'} />
               <span className="text-xs font-medium text-zawana-500">Member access</span>
             </div>
             <div className="mb-4 flex justify-end">

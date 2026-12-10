@@ -1,3 +1,4 @@
+import { CLOSING_MINUTE, OPERATING_SLOT_COUNT } from "../utils/operatingHours";
 import '../components/member-booking/court-booking-review.css';
 import { useBookingRevision } from '../hooks/useBookingRevision';
 import { SegmentedControl } from '../components/Interactions';
@@ -52,7 +53,7 @@ const key = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const parseDate = (value: string) => new Date(`${value}T00:00:00`);
 const todayKey = () => bookingClock().date;
-const times = Array.from({ length: 15 }, (_, i) => {
+const times = Array.from({ length: OPERATING_SLOT_COUNT }, (_, i) => {
   const hour = 6 + i,
     fmt = (n: number) => `${n % 12 || 12}:00 ${n >= 12 ? "PM" : "AM"}`;
   return `${fmt(hour)} — ${fmt(hour + 1)}`;
@@ -249,7 +250,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
   const isRescheduling = !!reschedule;
   const originalSpan=reschedule?span(reschedule.detail.booking.time):null;
   const duration=originalSpan?originalSpan.end-originalSpan.start:60;
-  const sessionTimes=useMemo(() => times.map(time=>{const start=span(time)!.start;const label=(n:number)=>`${Math.floor(n/60)%12||12}:${String(n%60).padStart(2,'0')} ${n>=720?'PM':'AM'}`;return {start,time:`${label(start)} — ${label(start+duration)}`};}).filter(s=>s.start+duration<=1260).map(s=>s.time), [duration]);
+  const sessionTimes=useMemo(() => times.map(time=>{const start=span(time)!.start;const label=(n:number)=>`${Math.floor(n/60)%12||12}:${String(n%60).padStart(2,'0')} ${n>=720?'PM':'AM'}`;return {start,time:`${label(start)} — ${label(start+duration)}`};}).filter(s=>s.start+duration<=CLOSING_MINUTE).map(s=>s.time), [duration]);
   const { locale } = useLanguage();
   const dateFormatter = useMemo(
     () =>
@@ -850,7 +851,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
                     {[
                       {
                         label: "2nd floor",
-                        color: "blue",
+                        color: "green",
                         courts: courts.filter((c: any) => {
                           return courtFloor(c) === "2nd floor";
                         }),
@@ -875,14 +876,15 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
                         <section
                           key={floor.label}
                           aria-label={floor.label}
+                          data-court-floor={floor.label}
                           className="space-y-3"
                         >
                           <div className="flex items-center gap-2 px-1">
                             <MapPin
                               size={14}
                               className={
-                                floor.color === "blue"
-                                  ? "text-zawana-blue-muted"
+                                floor.color === "green"
+                                  ? "text-court-green"
                                   : floor.color === "red"
                                     ? "text-rose-600"
                                     : "text-zawana-500"
@@ -920,7 +922,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
                                 return (
                                   <Card
                                     key={court.id}
-                                    className={`overflow-hidden p-0 ${expanded ? "sm:col-span-2" : ""} ${unavailable ? "court-choice--unavailable" : floor.color === "blue" ? "!border-zawana-blue-border/70" : floor.color === "red" ? "!border-rose-200/70" : ""}`}
+                                    className={`overflow-hidden p-0 ${expanded ? "sm:col-span-2" : ""} ${unavailable ? "court-choice--unavailable" : floor.color === "green" ? "!border-court-green-border" : floor.color === "red" ? "!border-rose-200/70" : ""}`}
                                   >
                                     <button
                                       type="button"
@@ -935,7 +937,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
                                     >
                                       <span
                                         aria-hidden="true"
-                                        className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-lg font-semibold ${floor.color === "blue" ? "bg-zawana-blue-tint text-zawana-blue" : floor.color === "red" ? "bg-rose-100 text-rose-800" : "bg-zawana-950/5 text-zawana-950"}`}
+                                        className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-lg font-semibold ${floor.color === "green" ? "bg-court-green-soft text-court-green" : floor.color === "red" ? "bg-rose-100 text-rose-800" : "bg-zawana-950/5 text-zawana-950"}`}
                                       >
                                         {court.name.match(/(\d+)\D*$/)?.[1] || (
                                           <MapPin size={20} />
@@ -1033,7 +1035,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
                                                           price,
                                                         )
                                                       }
-                                                      className={`min-w-0 rounded-xl border p-3 text-left transition focus-visible:ring-2 focus-visible:ring-zawana-gold ${isSelected ? "border-zawana-950 bg-zawana-950 text-white" : !enabled ? "border-transparent bg-zawana-950/[.035] text-zawana-400" : "border-zawana-border hover:border-zawana-500"}`}
+                                                      className={`min-w-0 rounded-xl border p-3 text-left transition focus-visible:ring-2 focus-visible:ring-zawana-gold ${isSelected ? floor.color === "green" ? "border-court-green bg-court-green text-white" : "border-zawana-950 bg-zawana-950 text-white" : !enabled ? "border-transparent bg-zawana-950/[.035] text-zawana-400" : "border-zawana-border hover:border-zawana-500"}`}
                                                     >
                                                       <span className="flex items-center justify-between gap-1 text-xs font-semibold">
                                                         {time.split(" — ")[0]}
@@ -1042,7 +1044,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
                                                         )}
                                                       </span>
                                                       <span
-                                                        className={`mt-1 block text-[10px] ${isSelected ? "text-white/70" : state === "Available" ? "text-zawana-blue-muted" : "text-zawana-500"}`}
+                                                        className={`mt-1 block text-[10px] ${isSelected ? "text-white/70" : state === "Available" ? "text-court-green" : "text-zawana-500"}`}
                                                       >
                                                         {isSelected
                                                           ? "Selected"

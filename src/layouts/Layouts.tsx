@@ -169,7 +169,7 @@ export function AppLayout({
             <div
               className={`flex h-12 items-center ${collapsed ? 'justify-center' : 'justify-between px-1'}`}
             >
-              <Logo compact={collapsed} />
+              <Logo compact={collapsed} variant={role === 'member' ? 'white' : 'default'} />
               <button
                 type="button"
                 onClick={() => setCollapsed(value => !value)}
@@ -262,7 +262,7 @@ export function AppLayout({
             className="workspace-sidebar relative z-10 flex h-full w-[min(320px,88vw)] flex-col bg-white p-4 shadow-2xl"
           >
             <div className="flex h-12 items-center justify-between px-1">
-              <Logo />
+              <Logo variant={role === 'member' ? 'white' : 'default'} />
               <button
                 type="button"
                 aria-label={t('Close menu')}

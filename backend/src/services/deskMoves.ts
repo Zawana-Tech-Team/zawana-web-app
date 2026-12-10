@@ -1,3 +1,5 @@
+import { closingMinute } from "./courtPolicy.js";
+import { assertCoachAvailable } from './coachAvailability.js';
 import { rentalDestinationPrice } from './rentalPricing.js';
 import { paidRentalAmount } from './rentalPaymentBalance.js';
 import { createHash } from 'node:crypto';
@@ -19,11 +21,12 @@ export const digest = (value: unknown) => createHash('sha256').update(JSON.strin
 const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 export function validateDestination(target: { date: string; time: string }, minutes = 60) {
   const r = range(target.time);
-  if (!isDateKey(target.date) || !r || r.end - r.start !== minutes || r.start < 360 || r.end > 1260 || r.start % 60 || scheduleInstant(target.date, target.time) <= new Date()) throw fail(400, `Choose a future ${minutes}-minute session between 6 AM and 9 PM.`);
+  if (!isDateKey(target.date) || !r || r.end - r.start !== minutes || r.start < 360 || r.end > closingMinute || r.start % 60 || scheduleInstant(target.date, target.time) <= new Date()) throw fail(400, `Choose a future ${minutes}-minute session between 6 AM and 10 PM.`);
   return r;
 }
 export async function assertDestination(tx: Tx, target: { date: string; time: string; courtId: string }, ignore: string[] = [], coachId?: string) {
   if(coachId && !await tx.coach.findFirst({where:{id:coachId,status:'active',department:'Badminton',user:{is:{role:'coach',active:true}}}})) throw fail(409,'The assigned coach is unavailable. The original booking is unchanged.');
+  if (coachId) { const span = range(target.time); if (!span) throw fail(400, 'Invalid session time.'); await assertCoachAvailable(tx, coachId, target.date, span.start, span.end, ignore); }
   const [court, override, blocks, bookings] = await Promise.all([
     tx.court.findUnique({ where: { id: target.courtId } }), tx.courtDateOverride.findUnique({ where: { date: target.date } }),
     tx.courtBlock.findMany({ where: { courtId: target.courtId, active: true } }),

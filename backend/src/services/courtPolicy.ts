@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 export const timeZone = process.env.BUSINESS_TIME_ZONE || "Asia/Yangon";
 export const openingMinute = 360;
-export const closingMinute = 1260;
+export const closingMinute = 1320;
 export function today(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,

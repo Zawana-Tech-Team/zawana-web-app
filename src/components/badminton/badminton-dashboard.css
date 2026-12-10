@@ -1,4 +1,4 @@
-.badminton-dashboard{--desk-home-line:var(--color-zawana-border,var(--color-zawana-blue-border));--desk-home-muted:var(--color-zawana-blue-subtle);--desk-home-ink:var(--color-zawana-950,#161442);max-width:1280px;color:var(--desk-home-ink)}
+.badminton-dashboard{--desk-home-line:var(--color-zawana-border,var(--color-zawana-blue-border));--desk-home-muted:var(--color-zawana-blue-subtle);--desk-home-ink:var(--color-zawana-950,var(--color-zawana-blue));max-width:1280px;color:var(--desk-home-ink)}
 .badminton-dashboard-date{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px}
 .badminton-dashboard-date>p{display:flex;align-items:center;gap:8px;color:var(--desk-home-muted);font-size:12px}
 .badminton-dashboard-date .zawana-button{font-size:12px;min-height:44px}

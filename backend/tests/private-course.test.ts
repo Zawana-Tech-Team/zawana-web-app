@@ -248,6 +248,39 @@ test("badminton private courses: independent availability, concurrency, acceptan
     assert.equal(selected.userId, undefined);
     assert.equal(result.value.bookings, undefined);
   });
+  await t.test("coach availability HTTP authorization, blocking, revision sync and removal", async () => {
+    const path = '/coach/availability/blocks';
+    const body = { slots: [{ date: keyDate, startMinute: 510, endMinute: 555 }], kind: 'BLOCKED', reason: 'Rest' };
+    assert.equal((await request(path, 'POST', body)).status, 403);
+    const initialRevision = (await request('/coach/availability/revision')).value.revision;
+    const created = await request(path, 'POST', body, coachSession.accessToken);
+    assert.equal(created.status, 201, JSON.stringify(created.value));
+    const block = created.value[0];
+    assert.equal((await request(availabilityPath())).value.slots.find((s: any) => s.startMinute === 480).available, false);
+    assert.equal((await request('/member/private-courses', 'POST', input)).status, 409);
+    const coachSlotsPath = `/coach/availability/slots?${new URLSearchParams({coachId:coachProfile.id,date:keyDate,durationMinutes:'90'})}`;
+    const coachSlots = await request(coachSlotsPath);
+    assert.equal(coachSlots.status,200);
+    assert.equal(coachSlots.value.slots.find((s:any)=>s.startMinute===480).available,false);
+    assert.doesNotMatch(JSON.stringify(coachSlots.value),/Rest/,'Personal block reason is not exposed');
+    const offDate = new Date(Date.parse(keyDate)+86400000).toISOString().slice(0,10);
+    const off = await request(path,'POST',{slots:[{date:offDate,startMinute:360,endMinute:1320}],kind:'OFF_DUTY',reason:'Rest'},coachSession.accessToken);
+    assert.equal(off.status,201);
+    const dayQuery = `/coach/availability/days?${new URLSearchParams({coachId:coachProfile.id,start:keyDate,end:offDate,durationMinutes:'90'})}`;
+    const daysResponse = await request(dayQuery);
+    assert.equal(daysResponse.status,200);
+    assert.equal(daysResponse.value.days[0].available,true,'Partial blocks retain dates with a full session remaining');
+    assert.equal(daysResponse.value.days[1].available,false,'Full-day off-duty disables date');
+    assert.doesNotMatch(JSON.stringify(daysResponse.value),/Rest/);
+    await request(`${path}/${off.value[0].id}`,'DELETE',{revision:off.value[0].revision},coachSession.accessToken);
+    assert.equal((await request(`${coachSlotsPath}&bookingId=missing`)).status,404);
+    const calendar = await request(`/coach/calendar?start=${keyDate}&end=${keyDate}`, 'GET', undefined, coachSession.accessToken);
+    assert.equal(calendar.value.blocks[0].id, block.id);
+    assert.equal((await request('/coach/availability/revision')).value.revision, initialRevision + 3);
+    assert.equal((await request(`${path}/${block.id}`, 'PATCH', {...body, revision: 99}, coachSession.accessToken)).status, 409);
+    assert.equal((await request(`${path}/${block.id}`, 'DELETE', {revision: block.revision}, coachSession.accessToken)).status, 204);
+    assert.equal((await request(availabilityPath())).value.slots.find((s: any) => s.startMinute === 480).available, true);
+  });
   await t.test(
     "coach conflict and court conflict are independent",
     async () => {

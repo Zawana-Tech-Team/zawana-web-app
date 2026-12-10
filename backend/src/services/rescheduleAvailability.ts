@@ -1,3 +1,4 @@
+import { closingMinute } from "./courtPolicy.js";
 import type { Prisma } from '@prisma/client';
 import { assertDestination, validateDestination } from './deskMoves.js';
 import { range, formatRange } from './courtPolicy.js';
@@ -8,7 +9,7 @@ export async function replacementSlots(tx: Prisma.TransactionClient, booking: { 
   const span = range(booking.time);
   if (!isDateKey(date) || !courtId || !span) throw bookingFailure(400, 'Choose a valid date and court.');
   const slots: { time: string; available: boolean }[] = [];
-  for (let start = 360; start + span.end - span.start <= 1260; start += 60) {
+  for (let start = 360; start + span.end - span.start <= closingMinute; start += 60) {
     const time = formatRange(start, start + span.end - span.start);
     let available = true;
     try {

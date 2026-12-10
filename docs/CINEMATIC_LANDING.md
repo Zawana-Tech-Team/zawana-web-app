@@ -1,3 +1,9 @@
+# Homepage photography redesign
+
+The earlier 3D landing page described below is retired by `feature/coach-availability-brand`. The current homepage uses `PhotographyHero`, the real responsive Zawana facility photos, and existing service, membership and community modules. Three.js, React Three Fiber, Drei, the unused GLB model and its generator are removed. The established cinematic browser command now verifies the photography replacement. See `docs/coach-availability-brand.md` for current architecture and validation.
+
+<details><summary>Archived implementation notes</summary>
+
 # ZAWANA — Beyond the Game
 
 ## Scope and integration
@@ -68,3 +74,5 @@ The existing `npm run test:content:browser` regression also passed after the red
 ## Premium fallback (current behavior)
 
 The cinematic scene remains the default. When WebGL initialization fails, or context is lost, `PremiumFallback.tsx` replaces the tall pinned track with a lightweight editorial hero. It uses existing court photography, athletic type, gold booking CTA, service-section navigation and an optional Explore in 3D retry. It does not list technical errors in the hero. Low-power hardware alone does not select the fallback. Reduced-motion settings disable incidental motion; the photo hero itself uses no animation. This supersedes the earlier cinematic-only failure behavior described above.
+
+</details>

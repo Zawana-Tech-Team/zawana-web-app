@@ -1,3 +1,4 @@
+import { OPERATING_SLOT_COUNT } from "../../utils/operatingHours";
 import { useDialog } from "../Interactions";
 import { motion, useReducedMotion } from "framer-motion";
 import { motionTokens } from "../../design/motion";
@@ -176,7 +177,7 @@ export function slotOverlaps(a: string, b: string) {
   return !!x && !!y && x.start < y.end && y.start < x.end;
 }
 
-export const courtSlots = Array.from({ length: 15 }, (_, i) => {
+export const courtSlots = Array.from({ length: OPERATING_SLOT_COUNT }, (_, i) => {
   const h = 6 + i;
   const f = (x: number) => `${x % 12 || 12}:00 ${x >= 12 ? 'PM' : 'AM'}`;
   return `${f(h)} — ${f(h + 1)}`

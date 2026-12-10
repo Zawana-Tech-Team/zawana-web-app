@@ -347,7 +347,7 @@ export default function RoleLayout({
             className="workspace-sidebar relative z-10 flex h-full w-[min(320px,88vw)] flex-col border-r border-zawana-border bg-white p-4 shadow-2xl"
           >
             <div className="flex h-12 items-center justify-between px-1">
-              <Logo />
+              <Logo variant={role === 'admin' || role === 'badminton_fo' || role === 'coach' ? 'white' : 'default'} />
               <button
                 type="button"
                 aria-label="Close menu"
@@ -420,7 +420,7 @@ export default function RoleLayout({
 
         <aside className="workspace-sidebar fixed inset-y-0 left-0 z-40 hidden w-[260px] flex-col border-r border-zawana-border bg-white lg:flex">
           <div className="flex h-[68px] items-center border-b border-zawana-border px-5">
-            <Logo />
+            <Logo variant={role === 'admin' || role === 'badminton_fo' || role === 'coach' ? 'white' : 'default'} />
           </div>
           <div className="mx-4 mt-5 rounded-2xl border border-zawana-border bg-zawana-900 p-4">
             <p className="text-[10px] font-bold uppercase tracking-[.16em] text-zawana-accent">

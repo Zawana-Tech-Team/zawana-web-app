@@ -1,3 +1,4 @@
+import { closingMinute } from "./courtPolicy.js";
 import { createHash } from 'node:crypto';
 import { blocksShareDate, blockOccurs } from './blockSchedule.js';
 import type { Prisma, PrismaClient } from '@prisma/client';
@@ -9,8 +10,8 @@ import { isDateKey } from '../utils/dateKeys.js';
 async function writeWeekly(db: Prisma.TransactionClient, actorId: string, input: { courtIds: string[]; date: string; time: string; title: string; categoryCode?: string; requestKey: string }) {
   if(input.categoryCode&&!await db.badmintonPackageCategory.findFirst({where:{code:input.categoryCode,active:true}}))throw bookingFailure(400,'Choose an active class category.');
   const span = range(input.time);
-  if (!isDateKey(input.date) || input.date < today() || !span || span.end - span.start !== 60 || span.start < 360 || span.end > 1260 || span.start % 60)
-    throw bookingFailure(400, 'Choose a future dated one-hour session between 6 AM and 9 PM.');
+  if (!isDateKey(input.date) || input.date < today() || !span || span.end - span.start !== 60 || span.start < 360 || span.end > closingMinute || span.start % 60)
+    throw bookingFailure(400, 'Choose a future dated one-hour session between 6 AM and 10 PM.');
   if (input.date === today() && span.start <= businessNow().hour * 60 + businessNow().minute) throw bookingFailure(409, 'This session time has already passed.');
   const ids = [...new Set(input.courtIds)].sort();
   if (ids.length !== input.courtIds.length) throw bookingFailure(400, 'Choose each court only once.');

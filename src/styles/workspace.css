@@ -2,20 +2,20 @@
 .zawana-workspace,
 .workspace-page,
 .zawana-auth {
-  --color-zawana-page: #f5f5fa;
-  --color-zawana-surface-muted: #f5f5fa;
-  --color-zawana-900: #f5f5fa;
-  --color-zawana-800: #ededf5;
+  --color-zawana-page: var(--color-zawana-blue-soft);
+  --color-zawana-surface-muted: var(--color-zawana-blue-soft);
+  --color-zawana-900: var(--color-zawana-blue-soft);
+  --color-zawana-800: var(--color-zawana-blue-tint);
   --color-zawana-border: #e1e2eb;
-  --color-zawana-accent: #3b395f;
-  --color-zawana-gold: #c4af49;
-  --color-zawana-purple: #dfce75;
+  --color-zawana-accent: var(--color-zawana-blue-muted);
+  --color-zawana-gold: var(--color-zawana-yellow);
+  --color-zawana-purple: var(--color-zawana-secondary);
   --color-zawana-gold-soft: #f3edcf;
   font-family: Gotham, 'Avenir Next', Inter, 'Myanmar Text', 'Segoe UI', sans-serif;
   color: #17191c;
 }
 .zawana-workspace {
-  background: #f5f5fa;
+  background: var(--color-zawana-blue-soft);
 }
 .workspace-main {
   min-width: 0;
@@ -40,7 +40,7 @@
   display: inline-flex;
   align-items: center;
   gap: 24px;
-  background: #c4af49;
+  background: var(--color-zawana-yellow);
   color: #17191c;
   padding: 15px 20px;
   font-size: 12px;
@@ -56,7 +56,7 @@
   padding: 30px 32px;
   border-top: 1px solid #e1e2eb;
   font-size: 10px;
-  color: #53526b;
+  color: var(--color-zawana-blue-subtle);
 }
 .info-footer > a {
   display: inline-flex;
@@ -123,20 +123,20 @@
   height: 40px;
 }
 .workspace-sidebar {
-  --color-zawana-950: #f5f5fa;
-  --color-zawana-900: #1d1b47;
-  --color-zawana-800: #1d1b47;
-  --color-zawana-600: #d5d6d8;
-  --color-zawana-500: #a2a3ae;
-  --color-zawana-400: #a2a3ae;
-  --color-zawana-border: #3b395f;
-  --color-zawana-accent: #c4af49;
-  --color-zawana-gold-soft: #3b395f;
-  background: #161442;
-  color: #f5f5fa;
+  --color-zawana-950: var(--color-zawana-blue-soft);
+  --color-zawana-900: var(--color-zawana-purple);
+  --color-zawana-800: var(--color-zawana-purple);
+  --color-zawana-600: var(--color-zawana-blue-border);
+  --color-zawana-500: var(--color-zawana-blue-light);
+  --color-zawana-400: var(--color-zawana-blue-light);
+  --color-zawana-border: var(--color-zawana-blue-muted);
+  --color-zawana-accent: var(--color-zawana-yellow);
+  --color-zawana-gold-soft: var(--color-zawana-blue-muted);
+  background: var(--color-zawana-blue);
+  color: var(--color-zawana-blue-soft);
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: #53526b transparent;
+  scrollbar-color: var(--color-zawana-blue-subtle) transparent;
 }
 .workspace-sidebar > div:first-child {
   min-height: 80px;
@@ -151,24 +151,24 @@
   font-weight: 500;
 }
 .workspace-sidebar nav a[aria-current='page'] {
-  background: #3b395f;
-  color: #e1d27b;
+  background: var(--color-zawana-blue-muted);
+  color: var(--color-zawana-yellow);
 }
 .workspace-sidebar nav a:not([aria-current='page']):hover {
-  background: #1d1b47;
+  background: var(--color-zawana-purple);
   color: #fff;
 }
 .workspace-sidebar nav a[aria-current='page']::before {
-  background: #c4af49;
+  background: var(--color-zawana-yellow);
 }
 .workspace-sidebar button {
   border-radius: 7px;
 }
 .workspace-sidebar button.bg-white {
-  background: #1d1b47;
+  background: var(--color-zawana-purple);
 }
 .workspace-sidebar :focus-visible {
-  outline-color: #c4af49;
+  outline-color: var(--color-zawana-yellow);
   outline-offset: 3px;
 }
 .workspace-page {
@@ -188,7 +188,7 @@
 .workspace-page__trail > span {
   font-size: 8px;
   letter-spacing: 0.2em;
-  color: #53526b;
+  color: var(--color-zawana-blue-subtle);
 }
 .workspace-page__trail > a {
   display: flex;
@@ -196,7 +196,7 @@
   gap: 10px;
   min-height: 28px;
   font-size: 11px;
-  color: #53526b;
+  color: var(--color-zawana-blue-subtle);
 }
 .workspace-page__heading {
   padding-bottom: 8px;
@@ -214,7 +214,7 @@
 .workspace-page .zawana-card,
 .zawana-auth .zawana-card {
   border-radius: 12px;
-  box-shadow: 0 3px 14px rgb(22 20 66 / 3%);
+  box-shadow: 0 3px 14px rgb(var(--brand-rgb) / 3%);
 }
 .workspace-page .zawana-button,
 .zawana-auth .zawana-button {
@@ -227,14 +227,14 @@
 }
 .workspace-page .zawana-button--primary,
 .zawana-auth .zawana-button--primary {
-  background: #c4af49;
-  border-color: #c4af49;
+  background: var(--color-zawana-yellow);
+  border-color: var(--color-zawana-yellow);
   color: #17191c;
 }
 .workspace-page .zawana-button--primary:hover,
 .zawana-auth .zawana-button--primary:hover {
-  background: #dfce75;
-  border-color: #dfce75;
+  background: var(--color-zawana-yellow);
+  border-color: var(--color-zawana-yellow);
 }
 .workspace-page .zawana-button--secondary,
 .zawana-auth .zawana-button--secondary {
@@ -242,7 +242,7 @@
 }
 .workspace-page .zawana-button--secondary:hover,
 .zawana-auth .zawana-button--secondary:hover {
-  background: #f5f5fa;
+  background: var(--color-zawana-blue-soft);
 }
 .workspace-page .zawana-badge {
   font-size: 10px;
@@ -254,7 +254,7 @@
   padding: 24px;
   min-height: 146px;
   overflow: hidden;
-  border-top: 2px solid #c4af49;
+  border-top: 2px solid var(--color-zawana-yellow);
 }
 .workspace-page .zawana-stat > p:first-child {
   font-size: 10px;
@@ -274,16 +274,16 @@
   line-height: 1.6;
 }
 .workspace-page .grid > .zawana-stat:first-child {
-  background: #161442;
-  color: #f5f5fa;
-  border-color: #161442;
-  border-top-color: #c4af49;
+  background: var(--color-zawana-blue);
+  color: var(--color-zawana-blue-soft);
+  border-color: var(--color-zawana-blue);
+  border-top-color: var(--color-zawana-yellow);
 }
 .workspace-page .grid > .zawana-stat:first-child > p {
-  color: #d5d6d8;
+  color: var(--color-zawana-blue-border);
 }
 .workspace-page .grid > .zawana-stat:first-child > p:nth-child(2) {
-  color: #f5f5fa;
+  color: var(--color-zawana-blue-soft);
 }
 .workspace-page :is(input:not([type='checkbox']):not([type='radio']), select, textarea),
 .zawana-auth :is(input:not([type='checkbox']):not([type='radio']), select, textarea) {
@@ -295,7 +295,7 @@
 .workspace-page :is(input, select, textarea):focus,
 .zawana-auth :is(input, select, textarea):focus {
   border-color: #a69234;
-  box-shadow: 0 0 0 3px rgb(196 175 73 / 18%);
+  box-shadow: 0 0 0 3px rgb(var(--signature-rgb) / 18%);
 }
 .workspace-page input[type='checkbox'],
 .workspace-page input[type='radio'],
@@ -320,10 +320,10 @@
   font-size: 12px;
 }
 .workspace-page table thead {
-  background: #f5f5fa;
+  background: var(--color-zawana-blue-soft);
 }
 .workspace-page table th {
-  color: #53526b;
+  color: var(--color-zawana-blue-subtle);
   font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -332,7 +332,7 @@
   border-bottom: 1px solid #e1e2eb;
 }
 .workspace-page table td {
-  border-bottom: 1px solid #ededf5;
+  border-bottom: 1px solid var(--color-zawana-blue-tint);
   padding-block: 16px;
 }
 .workspace-page table tbody tr:last-child td {
@@ -340,7 +340,7 @@
 }
 .workspace-page table tbody tr:hover,
 .workspace-page table tbody tr:focus-within {
-  background: #f5f5fa;
+  background: var(--color-zawana-blue-soft);
 }
 .workspace-page h2 {
   letter-spacing: -0.035em;
@@ -353,8 +353,8 @@
 .workspace-cover {
   position: relative;
   overflow: hidden;
-  background: #161442;
-  color: #f5f5fa;
+  background: var(--color-zawana-blue);
+  color: var(--color-zawana-blue-soft);
   min-height: 250px;
   border-radius: 12px;
 }
@@ -370,7 +370,7 @@
 .workspace-cover__shade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, #161442 15%, rgb(22 20 66 / 94%) 40%, rgb(22 20 66 / 25%) 75%);
+  background: linear-gradient(90deg, var(--color-zawana-blue) 15%, rgb(var(--brand-rgb) / 94%) 40%, rgb(var(--brand-rgb) / 25%) 75%);
 }
 .workspace-cover__copy {
   position: relative;
@@ -380,7 +380,7 @@
 }
 .workspace-cover__copy > p {
   font-size: 9px;
-  color: #dfce75;
+  color: var(--color-zawana-yellow);
   letter-spacing: 0.18em;
   font-weight: 500;
   margin: 0;
@@ -397,7 +397,7 @@
   max-width: 460px;
   font-size: 12px;
   line-height: 1.7;
-  color: #d5d6d8;
+  color: var(--color-zawana-blue-border);
 }
 .workspace-cover__copy > a {
   display: inline-flex;
@@ -417,12 +417,12 @@
   letter-spacing: 0.14em;
 }
 .zawana-auth {
-  background: #f5f5fa;
+  background: var(--color-zawana-blue-soft);
 }
 .auth-editorial {
   position: relative;
   padding: 40px;
-  background: #161442;
+  background: var(--color-zawana-blue);
   overflow: hidden;
 }
 .auth-editorial__brand {
@@ -432,7 +432,7 @@
 }
 .auth-editorial__brand .text-zawana-950,
 .auth-editorial__brand .text-zawana-500 {
-  color: #f5f5fa;
+  color: var(--color-zawana-blue-soft);
 }
 .auth-editorial__photo {
   position: absolute;
@@ -469,7 +469,7 @@
   right: 40px;
   bottom: 35px;
   z-index: 2;
-  color: #d5d6d8;
+  color: var(--color-zawana-blue-border);
   font-size: 8px;
   letter-spacing: 0.12em;
   border-top: 1px solid rgb(255 255 255 / 20%);
@@ -514,11 +514,11 @@
   height: 58px;
   display: grid;
   place-items: center;
-  background: #c4af49;
+  background: var(--color-zawana-yellow);
   color: #17191c;
 }
 .booking-option__category {
-  color: #3b395f;
+  color: var(--color-zawana-blue-muted);
   font-size: 9px;
   letter-spacing: 0.16em;
 }
@@ -546,8 +546,8 @@
   margin-bottom: 32px;
   border-radius: 12px;
   overflow: hidden;
-  background: #161442;
-  color: #f5f5fa;
+  background: var(--color-zawana-blue);
+  color: var(--color-zawana-blue-soft);
 }
 .service-intro > div {
   padding: 30px;
@@ -556,7 +556,7 @@
 .service-intro > div > p {
   font-size: 9px;
   letter-spacing: 0.16em;
-  color: #dfce75;
+  color: var(--color-zawana-yellow);
 }
 .service-intro h2 {
   font-size: clamp(26px, 3vw, 42px);
@@ -569,7 +569,7 @@
   max-width: 400px;
   font-size: 12px;
   line-height: 1.8;
-  color: #d5d6d8;
+  color: var(--color-zawana-blue-border);
 }
 .service-intro > img {
   width: 100%;
@@ -578,14 +578,14 @@
   object-fit: cover;
 }
 .service-intro--revive {
-  background: #ededf5;
-  color: #161442;
+  background: var(--color-zawana-blue-tint);
+  color: var(--color-zawana-blue);
 }
 .service-intro--revive > div > p {
-  color: #3b395f;
+  color: var(--color-zawana-blue-muted);
 }
 .service-intro--revive > div > span {
-  color: #53526b;
+  color: var(--color-zawana-blue-subtle);
 }
 @media (max-width: 767px) {
   .service-intro {
@@ -639,7 +639,7 @@
     opacity: 0.5;
   }
   .workspace-cover__shade {
-    background: linear-gradient(90deg, rgb(22 20 66 / 93%), rgb(22 20 66 / 55%));
+    background: linear-gradient(90deg, rgb(var(--brand-rgb) / 93%), rgb(var(--brand-rgb) / 55%));
   }
   .workspace-cover__signature {
     display: none;

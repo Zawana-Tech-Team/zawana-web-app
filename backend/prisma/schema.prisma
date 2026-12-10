@@ -74,6 +74,7 @@ enum CoachStatus {
 }
 
 enum ScheduleRole {
+  coach
   doctor
 }
 
@@ -258,6 +259,8 @@ model Coach {
   gymEnrollments GymEnrollment[]
   privateTrainingSessions PrivateTrainingSession[]
   privateCourses PrivateCourse[] @relation("PrivateCourseCoaches")
+  availabilityBlocks CoachAvailabilityBlock[]
+  schedules Schedule[]
 }
 
 model Doctor {
@@ -282,6 +285,8 @@ model Schedule {
   end     String
   service String?
   active  Boolean      @default(true)
+  coachId String?
+  coach Coach? @relation(fields: [coachId], references: [id], onDelete: SetNull)
   doctorId String?
   doctor Doctor?       @relation(fields: [doctorId], references: [id], onDelete: SetNull)
 }
@@ -1345,4 +1350,25 @@ model NativePushDelivery {
   deliveredAt DateTime?
   @@unique([deviceId, notificationId])
   @@index([status, availableAt])
+}
+
+// Date keys and minutes are interpreted in BUSINESS_TIME_ZONE, never device time.
+model CoachAvailabilityBlock {
+  id String @id @default(cuid())
+  coachId String
+  coach Coach @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  date String
+  startMinute Int
+  endMinute Int
+  kind String @default("BLOCKED")
+  reason String @default("")
+  revision Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([coachId, date])
+}
+
+model CoachAvailabilityRevision {
+  id Int @id
+  revision Int @default(1)
 }

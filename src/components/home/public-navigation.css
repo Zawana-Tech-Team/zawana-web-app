@@ -1,0 +1,48 @@
+/* One public navigation language across the homepage, journal and coach pages. */
+.zawana-public > .public-header.public-header--premium {
+  position: relative;
+  inset: auto;
+  min-height: 112px;
+  padding: 11px var(--editorial-gutter);
+  background: var(--color-zawana-50);
+  color: var(--color-zawana-blue);
+  font-family: var(--font-sans);
+  border-bottom: 1px solid var(--color-zawana-border);
+  backdrop-filter: none;
+}
+.zawana-public .public-header.public-header--premium .public-brand .public-brand__logo { width: 88px; height: 88px; }
+.zawana-public .public-header.public-header--premium .public-brand > span {
+  color: var(--color-zawana-blue);
+  font-size: 8px;
+  line-height: 1.7;
+  letter-spacing: .12em;
+}
+.zawana-public .public-header.public-header--premium .public-desktop-nav { gap: 24px; }
+.zawana-public .public-header.public-header--premium .public-desktop-nav a { font-size: 11px; font-weight: 550; letter-spacing: 0; }
+.zawana-public .public-header.public-header--premium .public-header__actions { gap: 20px; }
+.zawana-public .public-header.public-header--premium .public-header__book {
+  background: var(--color-zawana-gold);
+  color: var(--color-zawana-blue);
+  border: 1px solid var(--color-zawana-gold);
+  border-radius: 3px;
+  min-height: 44px;
+  font-size: 11px;
+  font-weight: 650;
+}
+.zawana-public .public-header.public-header--premium .public-header__book:hover { background: var(--color-zawana-blue); border-color: var(--color-zawana-blue); color: white; }
+.zawana-public .public-header.public-header--premium .public-menu-toggle { color: var(--color-zawana-blue); border-color: var(--color-zawana-border); }
+.zawana-public .public-header.public-header--premium a:focus-visible,
+.zawana-public .public-header.public-header--premium button:focus-visible { outline-color: var(--color-zawana-blue); outline-offset: 4px; }
+.zawana-public .public-header.public-header--premium .public-desktop-nav a:hover { color: var(--color-zawana-blue); text-decoration: underline; text-decoration-color: var(--color-zawana-gold); text-underline-offset: 6px; }
+.zawana-public .public-header.public-header--premium .public-desktop-nav a[aria-current="page"] { color: var(--color-zawana-blue); }
+@media (max-width: 1099px) {
+  .zawana-public .public-header.public-header--premium .public-header__book { display: none !important; }
+  .zawana-public .public-header.public-header--premium .public-header__actions { gap: 14px; }
+  .zawana-public .public-header.public-header--premium .public-brand > span { display: none; }
+}
+@media (max-width: 767px) {
+  .zawana-public > .public-header.public-header--premium { min-height: 86px; padding-block: 10px; }
+  .zawana-public .public-header.public-header--premium .public-brand .public-brand__logo { width: 66px; height: 66px; }
+  .zawana-public .public-header.public-header--premium .public-join { display: none; }
+  .zawana-public .public-header.public-header--premium .public-login { font-size: 11px; }
+}

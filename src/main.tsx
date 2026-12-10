@@ -12,6 +12,7 @@ import './index.css';
 import './styles/workspace.css';
 // @ts-ignore CSS is loaded by the bundler.
 import './styles/premium.css';
+import './styles/identity.css';
 import App from './App';
 import './pwa/usePwaInstall';
 import { useAuth, AuthProvider } from './context/AuthContext';

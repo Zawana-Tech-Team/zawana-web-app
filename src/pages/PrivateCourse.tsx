@@ -1,3 +1,4 @@
+import { CLOSING_MINUTE, OPENING_MINUTE } from "../utils/operatingHours";
 import { useBookingRevision } from '../hooks/useBookingRevision';
 import { SegmentedControl } from '../components/Interactions';
 import { DeskDialog } from '../components/court-desk/DeskDialog';
@@ -103,11 +104,11 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
   const days = useMemo(
     () =>
       Array.from({ length: 14 }, (_, i) => {
-        const d = new Date(`${bookingClock().date}T12:00:00`);
+        const d = new Date(`${now.date}T12:00:00`);
         d.setDate(d.getDate() + i);
         return d;
       }),
-    [],
+    [now.date],
   );
   const courseSlots = useMemo(
     () =>
@@ -115,7 +116,7 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
         {
           length: Math.max(
             0,
-            Math.floor((15 * 60 - (course?.duration || 60)) / 60) + 1,
+            Math.floor((CLOSING_MINUTE - OPENING_MINUTE - (course?.duration || 60)) / 60) + 1,
           ),
         },
         (_, i) => slot((6 + i) * 60, course?.duration || 60),
@@ -124,6 +125,7 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
   );
 
   const isRescheduling = !!reschedule;
+  const rescheduleBookingId = reschedule?.booking.id;
   const calendarPath = reschedule?.calendarPath;
   useEffect(() => {
     Promise.all([isRescheduling?Promise.resolve([]):get<any[]>("/private-courses"), get<any[]>("/courts")])
@@ -148,12 +150,17 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
   const needsAvailability = step >= 2;
   const bookingRevision = useBookingRevision();
   useEffect(() => {
-    if (!needsAvailability) return;
+    if (!needsAvailability || !coach?.id || !course?.duration) return;
     let active = true;
     setAvailabilityResult(null);
     setLoadingAvailability(true);
-    get<any>(isRescheduling?`${calendarPath}?month=${date.slice(0,7)}`:`/bookings/availability?date=${date}`)
-      .then((data) => {
+    const coachQuery = new URLSearchParams({coachId:coach.id,date,durationMinutes:String(course.duration),...(rescheduleBookingId?{bookingId:rescheduleBookingId}:{})});
+    Promise.all([
+      get<any>(isRescheduling?`${calendarPath}?month=${date.slice(0,7)}`:`/bookings/availability?date=${date}`),
+      get<{coachId:string;slots:{time:string;available:boolean}[]}>(`/coach/availability/slots?${coachQuery}`),
+    ])
+      .then(([courtData, coachData]) => {
+        const data = {...courtData,coachId:coachData.coachId,coachSlots:coachData.slots};
         if (active) {const override=data.overrides?.find((o:{date:string})=>o.date===date);const result=isRescheduling?{...data,bookings:data.bookings.filter((b:{date:string})=>b.date===date),blocks:data.blocks.filter((b:Parameters<typeof courtBlockOccurs>[0])=>courtBlockOccurs(b,date,override)),closed:override?.type==='closed'}:data;setAvailabilityResult({ date, data:result }); setError(''); }
       })
       .catch((e: any) => {
@@ -165,8 +172,21 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
     return () => {
       active = false;
     };
-  }, [date, needsAvailability, bookingRevision, calendarPath, isRescheduling]);
+  }, [date, needsAvailability, bookingRevision, calendarPath, isRescheduling, coach?.id, course?.duration, rescheduleBookingId]);
 
+  const [dateDays,setDateDays] = useState<{key:string;days:{date:string;available:boolean}[]}|null>(null);
+  const [loadingDays,setLoadingDays] = useState(false),[daysError,setDaysError] = useState(''),[dateRetry,setDateRetry] = useState(0);
+  const datesFrom = dateKey(days[0]), datesTo = dateKey(days[days.length-1]);
+  const datesIdentity = `${coach?.id}:${course?.duration}:${datesFrom}:${datesTo}:${rescheduleBookingId??''}`;
+  useEffect(()=>{
+    if(!needsAvailability || !coach?.id || !course?.duration)return;
+    let live=true;setLoadingDays(true);setDaysError('');
+    const query = new URLSearchParams({coachId:coach.id,durationMinutes:String(course.duration),start:datesFrom,end:datesTo,...(rescheduleBookingId?{bookingId:rescheduleBookingId}:{})});
+    void get<{days:{date:string;available:boolean}[]}>(`/coach/availability/days?${query}`).then(value=>{if(live)setDateDays({key:datesIdentity,days:value.days});}).catch(e=>{if(live){setDateDays(null);setDaysError(e.message||'Could not load coach availability.');}}).finally(()=>{if(live)setLoadingDays(false);});
+    return ()=>{live=false;};
+  },[needsAvailability,coach?.id,course?.duration,datesFrom,datesTo,rescheduleBookingId,datesIdentity,bookingRevision,dateRetry]);
+  const availableDates = new Map(dateDays?.key===datesIdentity?dateDays.days.map(day=>[day.date,day.available]):[]);
+  const dateAvailable = availableDates.has(date) ? availableDates.get(date) === true : !!reschedule && availability?.coachSlots?.some((slot:{available:boolean})=>slot.available) === true;
   const courseOptions = courses;
   const eligibleCoaches = useMemo(
     () =>
@@ -180,20 +200,7 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
   );
   const coursePrice = Number(course?.price ?? 0);
   const calculateCoachAt = useCallback((c: any, t: string) => {
-    const wanted = span(t);
-    return (
-      !!wanted &&
-      !availability?.bookings?.some(
-        (b: any) =>
-          b.coachId === c.id &&
-          (() => {
-            const booked = span(b.time);
-            return (
-              !!booked && wanted.start < booked.end && booked.start < wanted.end
-            );
-          })(),
-      )
-    );
+    return availability?.coachId === c?.id && availability?.coachSlots?.some((s:{time:string;available:boolean})=>s.available && normalizeBookingTime(s.time)===normalizeBookingTime(t)) === true;
   }, [availability]);
   const calculateFreeAt = useCallback((c: any, t: string) => {
     const wanted = span(t);
@@ -550,13 +557,15 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
                         key={dateKey(d)}
                         aria-label={dateLabel(dateKey(d))}
                         aria-pressed={date === dateKey(d)}
+                        disabled={loadingDays || availableDates.get(dateKey(d)) !== true}
+                        title={availableDates.get(dateKey(d)) === false ? "Coach unavailable for this course" : undefined}
                         onClick={() => {
                           setDate(dateKey(d));
                           setCourt(null);
                           setTime("");
                           setError("");
                         }}
-                        className={`min-h-20 rounded-xl border p-2 text-center transition focus-visible:ring-2 focus-visible:ring-zawana-gold ${date === dateKey(d) ? "border-zawana-950 bg-zawana-950 text-white" : "border-zawana-border text-zawana-500 hover:border-zawana-500"}`}
+                        className={`min-h-20 rounded-xl border p-2 text-center transition focus-visible:ring-2 focus-visible:ring-zawana-gold disabled:cursor-not-allowed disabled:opacity-40 ${date === dateKey(d) && availableDates.get(dateKey(d)) ? "border-zawana-950 bg-zawana-950 text-white" : "border-zawana-border text-zawana-500 hover:border-zawana-500"}`}
                       >
                         <span className="block text-[10px] uppercase tracking-wide">
                           {weekdayFormatter.format(d)}
@@ -565,21 +574,22 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
                           {d.getDate()}
                         </span>
                         <span className="mt-0.5 block text-[10px]">
-                          {monthFormatter.format(d)}
+                          {availableDates.get(dateKey(d)) === false ? "Unavailable" : monthFormatter.format(d)}
                         </span>
                       </button>
                     ))}
                   </div>
                   <p className="mt-5 flex items-center gap-2 text-xs text-zawana-500">
                     <Clock3 size={13} />
-                    Court and coach availability appear in the next step.
+                    {loadingDays ? "Checking coach availability…" : "Unavailable days are disabled. Court choices appear in the next step."}
                   </p>
+                  {daysError&&<p role="alert" className="mt-3 text-sm text-red-700">{daysError} <Button variant="ghost" onClick={()=>setDateRetry(n=>n+1)}>Retry dates</Button></p>}
                 </Card>
                 <div className="flex items-center justify-between gap-3">
                   <Button variant="ghost" onClick={() => setStep(1)}>
                     <ChevronLeft size={16} /> Back
                   </Button>
-                  <Button onClick={() => setStep(3)}>
+                  <Button disabled={loadingDays || loadingAvailability || !dateAvailable || !!daysError} onClick={() => setStep(3)}>
                     Choose a court <ArrowRight size={16} />
                   </Button>
                 </div>
