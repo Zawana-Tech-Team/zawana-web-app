@@ -1,3 +1,4 @@
+import { CLOSING_MINUTE, OPENING_MINUTE } from "../utils/operatingHours";
 import { useBookingRevision } from '../hooks/useBookingRevision';
 import { SegmentedControl } from '../components/Interactions';
 import { DeskDialog } from '../components/court-desk/DeskDialog';
@@ -103,11 +104,11 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
   const days = useMemo(
     () =>
       Array.from({ length: 14 }, (_, i) => {
-        const d = new Date(`${bookingClock().date}T12:00:00`);
+        const d = new Date(`${now.date}T12:00:00`);
         d.setDate(d.getDate() + i);
         return d;
       }),
-    [],
+    [now.date],
   );
   const courseSlots = useMemo(
     () =>
@@ -115,7 +116,7 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
         {
           length: Math.max(
             0,
-            Math.floor((15 * 60 - (course?.duration || 60)) / 60) + 1,
+            Math.floor((CLOSING_MINUTE - OPENING_MINUTE - (course?.duration || 60)) / 60) + 1,
           ),
         },
         (_, i) => slot((6 + i) * 60, course?.duration || 60),
@@ -173,6 +174,19 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
     };
   }, [date, needsAvailability, bookingRevision, calendarPath, isRescheduling, coach?.id, course?.duration, rescheduleBookingId]);
 
+  const [dateDays,setDateDays] = useState<{key:string;days:{date:string;available:boolean}[]}|null>(null);
+  const [loadingDays,setLoadingDays] = useState(false),[daysError,setDaysError] = useState(''),[dateRetry,setDateRetry] = useState(0);
+  const datesFrom = dateKey(days[0]), datesTo = dateKey(days[days.length-1]);
+  const datesIdentity = `${coach?.id}:${course?.duration}:${datesFrom}:${datesTo}:${rescheduleBookingId??''}`;
+  useEffect(()=>{
+    if(!needsAvailability || !coach?.id || !course?.duration)return;
+    let live=true;setLoadingDays(true);setDaysError('');
+    const query = new URLSearchParams({coachId:coach.id,durationMinutes:String(course.duration),start:datesFrom,end:datesTo,...(rescheduleBookingId?{bookingId:rescheduleBookingId}:{})});
+    void get<{days:{date:string;available:boolean}[]}>(`/coach/availability/days?${query}`).then(value=>{if(live)setDateDays({key:datesIdentity,days:value.days});}).catch(e=>{if(live){setDateDays(null);setDaysError(e.message||'Could not load coach availability.');}}).finally(()=>{if(live)setLoadingDays(false);});
+    return ()=>{live=false;};
+  },[needsAvailability,coach?.id,course?.duration,datesFrom,datesTo,rescheduleBookingId,datesIdentity,bookingRevision,dateRetry]);
+  const availableDates = new Map(dateDays?.key===datesIdentity?dateDays.days.map(day=>[day.date,day.available]):[]);
+  const dateAvailable = availableDates.has(date) ? availableDates.get(date) === true : !!reschedule && availability?.coachSlots?.some((slot:{available:boolean})=>slot.available) === true;
   const courseOptions = courses;
   const eligibleCoaches = useMemo(
     () =>
@@ -543,13 +557,15 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
                         key={dateKey(d)}
                         aria-label={dateLabel(dateKey(d))}
                         aria-pressed={date === dateKey(d)}
+                        disabled={loadingDays || availableDates.get(dateKey(d)) !== true}
+                        title={availableDates.get(dateKey(d)) === false ? "Coach unavailable for this course" : undefined}
                         onClick={() => {
                           setDate(dateKey(d));
                           setCourt(null);
                           setTime("");
                           setError("");
                         }}
-                        className={`min-h-20 rounded-xl border p-2 text-center transition focus-visible:ring-2 focus-visible:ring-zawana-gold ${date === dateKey(d) ? "border-zawana-950 bg-zawana-950 text-white" : "border-zawana-border text-zawana-500 hover:border-zawana-500"}`}
+                        className={`min-h-20 rounded-xl border p-2 text-center transition focus-visible:ring-2 focus-visible:ring-zawana-gold disabled:cursor-not-allowed disabled:opacity-40 ${date === dateKey(d) && availableDates.get(dateKey(d)) ? "border-zawana-950 bg-zawana-950 text-white" : "border-zawana-border text-zawana-500 hover:border-zawana-500"}`}
                       >
                         <span className="block text-[10px] uppercase tracking-wide">
                           {weekdayFormatter.format(d)}
@@ -558,21 +574,22 @@ export function PrivateCourse({reschedule}:{reschedule?:PrivateRescheduleOptions
                           {d.getDate()}
                         </span>
                         <span className="mt-0.5 block text-[10px]">
-                          {monthFormatter.format(d)}
+                          {availableDates.get(dateKey(d)) === false ? "Unavailable" : monthFormatter.format(d)}
                         </span>
                       </button>
                     ))}
                   </div>
                   <p className="mt-5 flex items-center gap-2 text-xs text-zawana-500">
                     <Clock3 size={13} />
-                    Court and coach availability appear in the next step.
+                    {loadingDays ? "Checking coach availability…" : "Unavailable days are disabled. Court choices appear in the next step."}
                   </p>
+                  {daysError&&<p role="alert" className="mt-3 text-sm text-red-700">{daysError} <Button variant="ghost" onClick={()=>setDateRetry(n=>n+1)}>Retry dates</Button></p>}
                 </Card>
                 <div className="flex items-center justify-between gap-3">
                   <Button variant="ghost" onClick={() => setStep(1)}>
                     <ChevronLeft size={16} /> Back
                   </Button>
-                  <Button onClick={() => setStep(3)}>
+                  <Button disabled={loadingDays || loadingAvailability || !dateAvailable || !!daysError} onClick={() => setStep(3)}>
                     Choose a court <ArrowRight size={16} />
                   </Button>
                 </div>

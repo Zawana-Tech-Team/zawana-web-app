@@ -1,3 +1,4 @@
+import { closingMinute } from "./courtPolicy.js";
 import { assertCoachAvailable } from './coachAvailability.js';
 import { rentalDestinationPrice } from './rentalPricing.js';
 import { paidRentalAmount } from './rentalPaymentBalance.js';
@@ -20,7 +21,7 @@ export const digest = (value: unknown) => createHash('sha256').update(JSON.strin
 const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 export function validateDestination(target: { date: string; time: string }, minutes = 60) {
   const r = range(target.time);
-  if (!isDateKey(target.date) || !r || r.end - r.start !== minutes || r.start < 360 || r.end > 1260 || r.start % 60 || scheduleInstant(target.date, target.time) <= new Date()) throw fail(400, `Choose a future ${minutes}-minute session between 6 AM and 9 PM.`);
+  if (!isDateKey(target.date) || !r || r.end - r.start !== minutes || r.start < 360 || r.end > closingMinute || r.start % 60 || scheduleInstant(target.date, target.time) <= new Date()) throw fail(400, `Choose a future ${minutes}-minute session between 6 AM and 10 PM.`);
   return r;
 }
 export async function assertDestination(tx: Tx, target: { date: string; time: string; courtId: string }, ignore: string[] = [], coachId?: string) {

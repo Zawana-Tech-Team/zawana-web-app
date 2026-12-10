@@ -1,13 +1,6 @@
-import { isDateKey } from "../utils/dateKeys.js";
+import { addDateKeyDays, isDateKey } from "../utils/dateKeys.js";
 import { bookingFailure } from "../services/courtBooking.js";
-import {
-  businessNow,
-  today,
-  openingMinute,
-  closingMinute,
-  formatRange,
-  timeZone,
-} from "../services/courtPolicy.js";
+import { today, timeZone } from "../services/courtPolicy.js";
 import { Router } from "express";
 import type { PrismaClient } from "@prisma/client";
 import { z } from "zod";
@@ -15,11 +8,45 @@ import { auth, roles } from "../middleware/auth.js";
 import type { AuthRequest } from "../types/auth.js";
 import { asyncRoute } from "../utils/asyncRoute.js";
 import {
-  readCoachAvailability,
-  coachUnavailable,
+  coachSlots,
   saveCoachBlocks,
   removeCoachBlock,
 } from "../services/coachAvailability.js";
+const selectionInput = z.object({
+  coachId: z.string().min(1),
+  durationMinutes: z.coerce.number().int().min(30).max(900),
+  bookingId: z.string().min(1).optional(),
+});
+async function coachSelection(
+  db: PrismaClient,
+  input: z.infer<typeof selectionInput>,
+  actor: NonNullable<AuthRequest["user"]>,
+) {
+  const coach = await db.coach.findFirst({
+    where: {
+      id: input.coachId,
+      status: "active",
+      user: { is: { active: true, role: "coach" } },
+    },
+  });
+  if (!coach) throw bookingFailure(409, "The selected coach is unavailable.");
+  const ignore: string[] = [];
+  if (input.bookingId) {
+    const booking = await db.booking.findUnique({
+      where: { id: input.bookingId },
+    });
+    if (
+      !booking ||
+      booking.kind !== "private_course" ||
+      booking.coachId !== coach.id ||
+      (actor.role === "member" && booking.userId !== actor.id) ||
+      (actor.role === "coach" && coach.userId !== actor.id)
+    )
+      throw bookingFailure(404, "Private course booking not found.");
+    ignore.push(booking.id);
+  }
+  return { coach, ignore };
+}
 export function createCoachAvailabilityRouter(
   db: PrismaClient,
   expire: () => Promise<unknown>,
@@ -40,68 +67,73 @@ export function createCoachAvailabilityRouter(
     "/slots",
     roles("member", "coach", "admin", "badminton_fo"),
     asyncRoute(async (req: AuthRequest, res) => {
-      const input = z
-        .object({
-          coachId: z.string().min(1),
-          date: z.string().refine(isDateKey),
-          durationMinutes: z.coerce.number().int().min(30).max(900),
-          bookingId: z.string().min(1).optional(),
-        })
+      const input = selectionInput
+        .extend({ date: z.string().refine(isDateKey) })
         .parse(req.query);
       if (input.date < today())
         throw bookingFailure(400, "Choose a current or future date.");
-      const coach = await db.coach.findFirst({
-        where: {
-          id: input.coachId,
-          status: "active",
-          user: { is: { active: true, role: "coach" } },
-        },
-      });
-      if (!coach)
-        throw bookingFailure(409, "The selected coach is unavailable.");
-      const ignore: string[] = [];
-      if (input.bookingId) {
-        const booking = await db.booking.findUnique({
-          where: { id: input.bookingId },
-        });
-        if (
-          !booking ||
-          booking.kind !== "private_course" ||
-          booking.coachId !== coach.id ||
-          (req.user!.role === "member" && booking.userId !== req.user!.id) ||
-          (req.user!.role === "coach" && coach.userId !== req.user!.id)
-        )
-          throw bookingFailure(404, "Private course booking not found.");
-        ignore.push(booking.id);
-      }
+      const { coach, ignore } = await coachSelection(db, input, req.user!);
       await expire();
-      const calendar = await readCoachAvailability(
+      const slots = await coachSlots(
+        db,
+        coach.id,
+        input.date,
+        input.durationMinutes,
+        ignore,
+      );
+      res.json({ ...input, slots, timeZone });
+    }),
+  );
+  r.get(
+    "/days",
+    roles("member", "coach", "admin", "badminton_fo"),
+    asyncRoute(async (req: AuthRequest, res) => {
+      const input = selectionInput
+        .extend({
+          start: z.string().refine(isDateKey),
+          end: z.string().refine(isDateKey),
+        })
+        .parse(req.query);
+      if (
+        input.end < input.start ||
+        input.start < today() ||
+        Date.parse(input.end) - Date.parse(input.start) > 41 * 86400000
+      )
+        throw bookingFailure(
+          400,
+          "Choose a current or future range of at most 42 days.",
+        );
+      const { coach, ignore } = await coachSelection(db, input, req.user!);
+      await expire();
+      const days = [];
+      // Bound each request and avoid an unbounded burst of database reads.
+      for (
+        let date = input.start;
+        date <= input.end;
+        date = addDateKeyDays(date, 1)
+      ) {
+        const slots = await coachSlots(
           db,
           coach.id,
-          input.date,
+          date,
+          input.durationMinutes,
           ignore,
-        ),
-        now = businessNow();
-      const slots = [];
-      for (
-        let start = openingMinute;
-        start + input.durationMinutes <= closingMinute;
-        start += 60
-      ) {
-        const end = start + input.durationMinutes;
-        const reason =
-          input.date === today() && start <= now.hour * 60 + now.minute
-            ? "Time has passed"
-            : coachUnavailable(calendar, start, end);
-        slots.push({
-          time: formatRange(start, end),
-          startMinute: start,
-          endMinute: end,
-          available: !reason,
-          reason,
+        );
+        const availableSlotCount = slots.filter(
+          (slot) => slot.available,
+        ).length;
+        days.push({
+          date,
+          available: availableSlotCount > 0,
+          availableSlotCount,
         });
       }
-      res.json({ ...input, slots, timeZone });
+      res.json({
+        coachId: coach.id,
+        durationMinutes: input.durationMinutes,
+        days,
+        timeZone,
+      });
     }),
   );
   r.use(roles("coach"));

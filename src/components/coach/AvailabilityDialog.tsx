@@ -1,3 +1,4 @@
+import { CLOSING_MINUTE } from "../../utils/operatingHours";
 import { useState } from "react";
 import { StaffDialog } from "../StaffDialog";
 import { Button } from "../UI";
@@ -64,7 +65,7 @@ export function AvailabilityDialog({
           slots.push({
             date: new Date(d).toISOString().slice(0, 10),
             startMinute: allDay ? 360 : minutes(start),
-            endMinute: allDay ? 1260 : minutes(end),
+            endMinute: allDay ? CLOSING_MINUTE : minutes(end),
           });
       }
       if (
@@ -183,7 +184,7 @@ export function AvailabilityDialog({
                   if (e.target.checked) setKind("OFF_DUTY");
                 }}
               />
-              Entire day · 06:00–21:00
+              Entire day · 06:00–22:00
             </label>
             {!allDay && (
               <div className="coach-form-row">
@@ -192,7 +193,7 @@ export function AvailabilityDialog({
                   <input
                     type="time"
                     min="06:00"
-                    max="21:00"
+                    max="22:00"
                     value={start}
                     onChange={(e) => setStart(e.target.value)}
                   />
@@ -202,7 +203,7 @@ export function AvailabilityDialog({
                   <input
                     type="time"
                     min="06:00"
-                    max="21:00"
+                    max="22:00"
                     value={end}
                     onChange={(e) => setEnd(e.target.value)}
                   />

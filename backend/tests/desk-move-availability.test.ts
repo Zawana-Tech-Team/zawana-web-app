@@ -39,7 +39,7 @@ test('staff rental replacement availability preserves duration and calendar rule
     const beforeBookings = await db.booking.findMany({ orderBy: { id: 'asc' } }), beforeBlocks = await db.courtBlock.findMany({ orderBy: { id: 'asc' } });
     await t.test('only whole duration fits are offered; pending rentals, classes and maintenance block every overlapping range', async () => {
       const result = await times();
-      assert.deepEqual(result, ['6:00 AM — 8:00 AM', '9:00 AM — 11:00 AM', '10:00 AM — 12:00 PM', '3:00 PM — 5:00 PM', '6:00 PM — 8:00 PM', '7:00 PM — 9:00 PM']);
+      assert.deepEqual(result, ['6:00 AM — 8:00 AM', '9:00 AM — 11:00 AM', '10:00 AM — 12:00 PM', '3:00 PM — 5:00 PM', '6:00 PM — 8:00 PM', '7:00 PM — 9:00 PM', '8:00 PM — 10:00 PM']);
       assert.equal((await deskMoveAvailability(db, fo, input)).rows[0].durationMinutes, 120);
       const oneHour = await deskMoveAvailability(db, admin, { ...input, targets: [{ ...input.targets[0], bookingId: selected.id }] });
       assert.equal(oneHour.rows[0].durationMinutes, 60);

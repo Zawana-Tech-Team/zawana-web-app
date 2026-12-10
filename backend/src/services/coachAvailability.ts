@@ -9,6 +9,7 @@ import {
   toMinute,
   today,
   businessNow,
+  formatRange,
 } from "./courtPolicy.js";
 import { gymTransaction } from "./gymPolicy.js";
 type Database = PrismaClient | Prisma.TransactionClient;
@@ -279,4 +280,38 @@ export async function removeCoachBlock(
       update: { revision: { increment: 1 } },
     });
   });
+}
+
+/** Duration-aware coach slots shared by the date picker and court/time step. */
+export async function coachSlots(
+  db: Database,
+  coachId: string,
+  date: string,
+  durationMinutes: number,
+  ignore: string[] = [],
+  instant = new Date(),
+) {
+  const calendar = await readCoachAvailability(db, coachId, date, ignore),
+    current = businessNow(instant);
+  const slots = [];
+  for (
+    let start = openingMinute;
+    start + durationMinutes <= closingMinute;
+    start += 60
+  ) {
+    const end = start + durationMinutes;
+    const reason =
+      date < today(instant) ||
+      (date === today(instant) && start <= current.hour * 60 + current.minute)
+        ? "Time has passed"
+        : coachUnavailable(calendar, start, end);
+    slots.push({
+      time: formatRange(start, end),
+      startMinute: start,
+      endMinute: end,
+      available: !reason,
+      reason,
+    });
+  }
+  return slots;
 }

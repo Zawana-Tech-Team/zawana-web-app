@@ -1,3 +1,4 @@
+import { closingMinute } from "../services/courtPolicy.js";
 import { Router } from "express";
 import { z } from "zod";
 import { $Enums, BookingStatus } from "@prisma/client";
@@ -36,7 +37,7 @@ const overlaps = (a: string, b: string) => {
 };
 
 const SESSION_START = 6 * 60;
-const SESSION_END = 21 * 60;
+const SESSION_END = closingMinute;
 const validHourSlot = (value: string) => {
   const range = slotRange(value);
   return !!range &&
@@ -223,7 +224,7 @@ router.post(
         return res
           .status(400)
           .json({
-            message: "Court bookings must be exactly one hour between 6:00 AM and 9:00 PM."
+            message: "Court bookings must be exactly one hour between 6:00 AM and 10:00 PM."
           } as any);
       }
 
@@ -329,7 +330,7 @@ router.patch(
     if (existing.kind === "court" && !validHourSlot(time))
       return res
         .status(400)
-        .json({ message: "Court bookings must be exactly one hour between 6:00 AM and 9:00 PM." });
+        .json({ message: "Court bookings must be exactly one hour between 6:00 AM and 10:00 PM." });
     if (existing.courtId) {
       const conflicts = await prisma.booking.findMany({
         where: {

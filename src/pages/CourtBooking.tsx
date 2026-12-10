@@ -1,3 +1,4 @@
+import { CLOSING_MINUTE, OPERATING_SLOT_COUNT } from "../utils/operatingHours";
 import '../components/member-booking/court-booking-review.css';
 import { useBookingRevision } from '../hooks/useBookingRevision';
 import { SegmentedControl } from '../components/Interactions';
@@ -52,7 +53,7 @@ const key = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const parseDate = (value: string) => new Date(`${value}T00:00:00`);
 const todayKey = () => bookingClock().date;
-const times = Array.from({ length: 15 }, (_, i) => {
+const times = Array.from({ length: OPERATING_SLOT_COUNT }, (_, i) => {
   const hour = 6 + i,
     fmt = (n: number) => `${n % 12 || 12}:00 ${n >= 12 ? "PM" : "AM"}`;
   return `${fmt(hour)} — ${fmt(hour + 1)}`;
@@ -249,7 +250,7 @@ export function CourtBooking({ reschedule }: { reschedule?: RescheduleOptions } 
   const isRescheduling = !!reschedule;
   const originalSpan=reschedule?span(reschedule.detail.booking.time):null;
   const duration=originalSpan?originalSpan.end-originalSpan.start:60;
-  const sessionTimes=useMemo(() => times.map(time=>{const start=span(time)!.start;const label=(n:number)=>`${Math.floor(n/60)%12||12}:${String(n%60).padStart(2,'0')} ${n>=720?'PM':'AM'}`;return {start,time:`${label(start)} — ${label(start+duration)}`};}).filter(s=>s.start+duration<=1260).map(s=>s.time), [duration]);
+  const sessionTimes=useMemo(() => times.map(time=>{const start=span(time)!.start;const label=(n:number)=>`${Math.floor(n/60)%12||12}:${String(n%60).padStart(2,'0')} ${n>=720?'PM':'AM'}`;return {start,time:`${label(start)} — ${label(start+duration)}`};}).filter(s=>s.start+duration<=CLOSING_MINUTE).map(s=>s.time), [duration]);
   const { locale } = useLanguage();
   const dateFormatter = useMemo(
     () =>

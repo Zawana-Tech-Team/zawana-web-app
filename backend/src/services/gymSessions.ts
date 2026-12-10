@@ -1,3 +1,4 @@
+import { closingMinute } from "./courtPolicy.js";
 import { readCoachAvailability, coachUnavailable } from './coachAvailability.js';
 import type { PrismaClient, PrivateTrainingStatus } from "@prisma/client";
 import { z } from "zod";
@@ -39,7 +40,7 @@ export async function readGymSchedule(tx: GymTx, coachId: string, memberIds: str
   return { coach, existing, bookings, availability };
 }
 export function assertGymSchedule(calendar: Awaited<ReturnType<typeof readGymSchedule>>, start: number, end: number) {
-  if (start < 360 || end > 1260 || start >= end) throw gymError("Gym sessions run between 06:00 and 21:00.", 400);
+  if (start < 360 || end > closingMinute || start >= end) throw gymError("Gym sessions run between 06:00 and 22:00.", 400);
   if (!calendar.coach) throw gymError("Select an active Gym coach.");
   const reason = coachUnavailable(calendar.availability, start, end);
   if (reason) throw gymError(reason);

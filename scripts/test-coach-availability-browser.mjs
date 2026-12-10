@@ -132,6 +132,7 @@ try {
       exact: true,
     })
     .waitFor();
+  assert.equal(await page.getByRole('group',{name:'Filter activities',exact:true}).getByRole('button',{name:'Gym training',exact:true}).count(),0);
   await page.getByLabel("Calendar date", { exact: true }).fill(data.dates[0]);
   await page.getByRole("button", { name: "Week view", exact: true }).click();
   const slots = [840, 900].map(
@@ -233,12 +234,25 @@ try {
   const dayOff = page.getByRole("dialog");
   await dayOff.getByLabel("From date", { exact: true }).fill(data.dates[1]);
   await dayOff.getByLabel("Through date", { exact: true }).fill(data.dates[1]);
-  await dayOff.getByLabel("Entire day · 06:00–21:00", { exact: true }).check();
+  await dayOff.getByLabel("Entire day · 06:00–22:00", { exact: true }).check();
   await dayOff.getByLabel("Reason (optional)", { exact: true }).fill("Day off");
   await dayOff
     .getByRole("button", { name: "Save availability", exact: true })
     .click();
   await dayOff.waitFor({ state: "hidden" });
+  const blockedContext=await createRegressionContext(browser,{viewport:{width:1280,height:900}});
+  await blockedContext.addInitScript(token=>localStorage.setItem('zawana_access_token',token),data.token);
+  const datePage=await blockedContext.newPage();
+  await datePage.goto(`${ui}/private-course`);
+  await datePage.getByRole('button',{name:`Select ${data.course.title}`,exact:true}).click();
+  await datePage.getByRole('button',{name:`Select coach ${data.coach.name}`,exact:true}).click();
+  await datePage.getByRole('button',{name:'Choose a date',exact:true}).click();
+  const offDayLabel=new Date(`${data.dates[1]}T12:00:00`).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+  await datePage.getByRole('group',{name:'Session dates',exact:true}).getByText('Unavailable',{exact:true}).first().waitFor();
+  assert.equal(await datePage.getByRole('button',{name:offDayLabel,exact:true}).isDisabled(),true,'Off-duty date is disabled before court selection');
+  await datePage.screenshot({path:join(artifacts,'member-off-duty-date.png'),fullPage:true});
+  await blockedContext.close();
+
   await page
     .getByRole("button", { name: "Edit Off-duty: Day off", exact: true })
     .waitFor();

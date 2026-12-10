@@ -9,6 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { PrismaClient } from "@prisma/client";
 import {
   readCoachAvailability,
+  coachSlots,
   coachUnavailable,
   saveCoachBlocks,
   removeCoachBlock,
@@ -174,7 +175,7 @@ test("coach working hours, blocks, protected commitments, ownership, stale edits
   await assert.rejects(
     () =>
       saveCoachBlocks(db, owner.id, {
-        slots: [slot(360, 1260)],
+        slots: [slot(360, 1320)],
         kind: "OFF_DUTY",
       }),
     /occupies/,
@@ -185,7 +186,7 @@ test("coach working hours, blocks, protected commitments, ownership, stale edits
     data: { status: "CANCELLED" },
   });
   const [off] = await saveCoachBlocks(db, owner.id, {
-    slots: [slot(360, 1260, date2)],
+    slots: [slot(360, 1320, date2)],
     kind: "OFF_DUTY",
   });
   assert.equal(
@@ -196,7 +197,11 @@ test("coach working hours, blocks, protected commitments, ownership, stale edits
     ),
     "Coach blocked or off-duty",
   );
+  assert.equal((await coachSlots(db,coach.id,date2,60)).some(s=>s.available),false,'Full-day off-duty disables the date');
   await removeCoachBlock(db, owner.id, off.id, off.revision);
+  assert.equal((await coachSlots(db,coach.id,date2,60)).at(-1)?.time,'9:00 PM — 10:00 PM');
+  assert.equal((await coachSlots(db,coach.id,date2,60)).at(-1)?.available,true);
+
   await db.booking.update({
     where: { id: booking.id },
     data: { status: "CONFIRMED", time: "Unresolved legacy time" },

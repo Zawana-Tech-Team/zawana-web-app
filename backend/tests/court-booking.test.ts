@@ -284,7 +284,9 @@ test("real HTTP court journey, integrity, ownership and retry recovery", async (
         `/court-booking/availability?date=${keyDate}`,
       );
       assert.equal(response.status, 200);
-      assert.equal(response.value.slots.length, 30);
+      assert.equal(response.value.slots.length, 32);
+      assert.equal(response.value.closingTime, "10:00 PM");
+      assert.ok(response.value.slots.some((s:{startMinute:number;endMinute:number})=>s.startMinute===1260&&s.endMinute===1320));
       assert.equal(response.value.currency, "MMK");
       assert.equal(response.value.slots[0].price, 20000);
       assert.equal(response.value.slots[9].price, 25000);
@@ -875,4 +877,11 @@ test("real HTTP court journey, integrity, ownership and retry recovery", async (
       assert.equal(result.booking.paymentStatus, "paid");
     },
   );
+  await t.test('court bookings accept 9–10 PM and reject sessions after closing',async()=>{
+    const accepted=await request('/bookings','POST',{kind:'court',bookings:[{date:keyDate,courtId:second.id,time:'9:00 PM — 10:00 PM'}]},session.accessToken,randomUUID());
+    assert.equal(accepted.status,201,JSON.stringify(accepted.value));
+    const rejected=await request('/bookings','POST',{kind:'court',bookings:[{date:keyDate,courtId:second.id,time:'10:00 PM — 11:00 PM'}]},session.accessToken,randomUUID());
+    assert.equal(rejected.status,409);
+  });
+
 });

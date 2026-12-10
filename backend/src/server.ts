@@ -61,7 +61,7 @@ import { registerBookingQueryRoutes } from "./routes/bookingQueries.js";
 import { createCourtBooking } from "./services/courtBooking.js";
 import { createCourtBookingRoutes } from "./routes/courtBooking.js";
 import { privateCourseAvailability } from "./services/privateCourseAvailability.js";
-import { range as courseTimeRange } from "./services/courtPolicy.js";
+import { closingMinute, range as courseTimeRange } from "./services/courtPolicy.js";
 import { isDateKey } from "./utils/dateKeys.js";
 import { asyncRoute } from "./utils/asyncRoute.js";
 import { isStoredImageUrl } from "./services/mediaStorage.js";
@@ -1683,10 +1683,10 @@ app.patch(
         if (m[3].toUpperCase() === "PM") h += 12;
         return h * 60 + +m[2]
       };
-      if (p.length !== 2 || mins(p[1]) - mins(p[0]) !== 60 || mins(p[0]) < 360 || mins(p[1]) > 1260)
+      if (p.length !== 2 || mins(p[1]) - mins(p[0]) !== 60 || mins(p[0]) < 360 || mins(p[1]) > closingMinute)
         return res
           .status(400)
-          .json({ message: "Court bookings must be one hour between 6:00 AM and 9:00 PM." });
+          .json({ message: "Court bookings must be one hour between 6:00 AM and 10:00 PM." });
       const conflicts = await prisma.booking.findMany({
         where: {
           id: { not: existing.id },
@@ -1810,7 +1810,7 @@ app.post(
     if (!start || !end)
       return res
         .status(400)
-        .json({ message: "Invalid time. Use 06:00–21:00 or a one-hour AM/PM slot." });
+        .json({ message: "Invalid time. Use 06:00–22:00 or a one-hour AM/PM slot." });
     const b = { ...raw, start, end };
     const m = (x: string) => {
       const p = x.split(":");
@@ -1819,12 +1819,12 @@ app.post(
     if (
       m(b.end) - m(b.start) !== 60 ||
       m(b.start) < 360 ||
-      m(b.end) > 1260 ||
+      m(b.end) > closingMinute ||
       m(b.start) % 60 !== 0
     )
       return res
         .status(400)
-        .json({ message: "Class reservations must be one hour between 6:00 AM and 9:00 PM." });
+        .json({ message: "Class reservations must be one hour between 6:00 AM and 10:00 PM." });
     res.locals.operation = "list_existing_court_blocks";
     const existing = await rawQuery<any[]>(
       prisma,
@@ -1940,10 +1940,10 @@ app.patch(
       const p = x.split(":");
       return +p[0] * 60 + +p[1]
     };
-    if (m(endTime) - m(startTime) !== 60 || m(startTime) < 360 || m(endTime) > 1260)
+    if (m(endTime) - m(startTime) !== 60 || m(startTime) < 360 || m(endTime) > closingMinute)
       return res
         .status(400)
-        .json({ message: "Class reservations must be one hour between 6:00 AM and 9:00 PM." });
+        .json({ message: "Class reservations must be one hour between 6:00 AM and 10:00 PM." });
     const sets: string[] = [];
     const vals: any[] = [];
     for (const [k, v] of Object.entries({ ...b, dayOfWeek: day, start: startTime, end: endTime })) {
@@ -3291,7 +3291,7 @@ app.post(
     const timeRange = courseTimeRange;
     const wanted = timeRange(b.time);
     if (!wanted) return res.status(400).json({ message: "Choose a valid course time slot." });
-    if (wanted.start < 360 || wanted.end > 1260 || wanted.start % 60 !== 0)
+    if (wanted.start < 360 || wanted.end > closingMinute || wanted.start % 60 !== 0)
       return res.status(400).json({ message: "Choose a start time between 6:00 AM and 8:00 PM." });
     if (b.date === today() && wanted.start <= businessNow().hour * 60 + businessNow().minute)
       return res.status(400).json({ message: "Choose a time that has not passed yet." });

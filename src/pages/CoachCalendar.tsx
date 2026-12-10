@@ -1,3 +1,4 @@
+import { CLOSING_MINUTE, OPERATING_SLOT_COUNT } from "../utils/operatingHours";
 import "./coach-calendar.css";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -237,7 +238,6 @@ export function CoachCalendar() {
     (e) =>
       filter === "all" ||
       (filter === "private" && !!e.bookingId) ||
-      (filter === "training" && e.id.startsWith("gym-")) ||
       (filter === "pending" && e.tone === "pending") ||
       (filter === "blocked" && !!e.block),
   );
@@ -456,7 +456,6 @@ export function CoachCalendar() {
             {[
               ["all", "All sessions"],
               ["private", "Private courses"],
-              ["training", "Gym training"],
               ["pending", "Pending requests"],
               ["blocked", "Blocked time"],
             ].map(([value, label]) => (
@@ -621,7 +620,7 @@ export function CoachCalendar() {
                 </div>
                 <div className="coach-week-grid">
                   <div>
-                    {Array.from({ length: 15 }, (_, i) => (
+                    {Array.from({ length: OPERATING_SLOT_COUNT }, (_, i) => (
                       <span className="coach-hour" key={i}>
                         {clock(360 + i * 60)}
                       </span>
@@ -631,7 +630,7 @@ export function CoachCalendar() {
                     const ds = key(d);
                     return (
                       <div className="coach-day-column" key={ds}>
-                        {Array.from({ length: 15 }, (_, i) => {
+                        {Array.from({ length: OPERATING_SLOT_COUNT }, (_, i) => {
                           const start = 360 + i * 60,
                             available = selectable(ds, start);
                           return (
@@ -673,7 +672,7 @@ export function CoachCalendar() {
                           ))}
                         {ds === now.date &&
                           now.minute >= 360 &&
-                          now.minute < 1260 && (
+                          now.minute < CLOSING_MINUTE && (
                             <div
                               aria-label="Current time"
                               className="coach-now-line"
