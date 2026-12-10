@@ -6,6 +6,7 @@
   padding: 11px var(--editorial-gutter);
   background: var(--color-zawana-50);
   color: var(--color-zawana-blue);
+  font-family: var(--font-sans);
   border-bottom: 1px solid var(--color-zawana-border);
   backdrop-filter: none;
 }

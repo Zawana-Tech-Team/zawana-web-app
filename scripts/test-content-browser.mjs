@@ -96,7 +96,7 @@ try {
 
   const navigationStyle = page => page.locator('.public-header').evaluate(header => {
     const image=header.querySelector('.public-brand img');
-    return {background:getComputedStyle(header).backgroundColor,color:getComputedStyle(header).color,height:header.getBoundingClientRect().height,logo:image.getAttribute('src'),logoWidth:image.getBoundingClientRect().width};
+    return {background:getComputedStyle(header).backgroundColor,color:getComputedStyle(header).color,font:getComputedStyle(header).fontFamily,height:header.getBoundingClientRect().height,logo:image.getAttribute('src'),logoWidth:image.getBoundingClientRect().width};
   });
   const reader = await newPage();
   await reader.goto(ui);await reader.locator('.public-header .public-brand img').evaluate(image=>image.decode());
