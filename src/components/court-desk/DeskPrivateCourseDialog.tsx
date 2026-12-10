@@ -25,14 +25,15 @@ export function DeskPrivateCourseDialog({ court, date, initialTime, onClose, onC
   useEffect(() => { let live = true; void get<{ courses: Course[] }>('/staff/private-courses/catalog').then(data => { if (live) setCourses(data.courses); }).catch(error => { if (live) setError(error.message); }); return () => { live = false; }; }, []);
   useEffect(() => {
     if (!course || !coachId) return;
-    let live = true;
+    let live = true; setLoading(true);
     const search = new URLSearchParams({ courseId: course.id, coachId, courtId: court.id, date, durationMinutes: String(course.duration) });
     void get<{ slots: Slot[] }>(`/private-courses/availability?${search}`).then(data => {
       if (!live) return;
       setSlots(data.slots);
-      const initial = data.slots.find(slot => slot.available && slot.time.split(' — ')[0] === initialTime.split(' — ')[0]);
-      setTime(current => data.slots.some(slot => slot.available && slot.time === current) ? current : initial?.time || '');
-    }).catch(error => { if (live) setError(error.message); }).finally(() => { if (live) setLoading(false); });
+      const initial = data.slots.find(slot => slot.time.split(' — ')[0] === initialTime.split(' — ')[0]);
+      setTime(initial?.available ? initial.time : '');
+      setError(initial?.available ? '' : 'The selected time is unavailable for this coach and package. Choose another coach or package, or return to the calendar to choose a new slot.');
+    }).catch(error => { if (live) { setError(error.message); setTime(''); setSlots([]); } }).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [course, coachId, court.id, date, initialTime, bookingRevision]);
   const resetAvailability = () => { setSlots([]); setTime(''); setLoading(true); setError(''); setPayment(emptyDeskPayment()); };
@@ -47,15 +48,15 @@ export function DeskPrivateCourseDialog({ court, date, initialTime, onClose, onC
     finally { submitLock.current = false; setSaving(false); }
   };
   return <DeskDialog title="Desk private course" heading="Coach booking" eyebrow="Private course" size="compact" onClose={onClose} busy={saving}
-    steps={<DeskSteps labels={['Choose session','Member & payment']} current={course&&time?1:0}/>}
+    steps={<DeskSteps labels={['Coach & package','Member & payment']} current={course&&time?1:0}/>}
     summary={<><p>Package total</p><strong>{course?`${course.price.toLocaleString()} MMK`:'Choose a package'}</strong></>}
     actions={<Button loading={saving} disabled={saving||loading||!customer||!time||!deskPaymentReady(payment)} onClick={()=>void submit()}>Record & request coach</Button>} bodyClassName="space-y-4">
-      <div className="desk-selection"><span><small>Court</small><strong>{court.name}</strong></span><span><small>Date</small><strong>{date}</strong></span><span><small>Time</small><strong>{time || initialTime || 'Choose below'}</strong></span></div>
+      <div className="desk-selection"><span><small>Court</small><strong>{court.name}</strong></span><span><small>Date</small><strong>{date}</strong></span><span><small>Time</small><strong>{time || initialTime || 'Selected in calendar'}</strong></span></div>
       {error && <p className="desk-load-error" role="alert">{error}</p>}
       <fieldset disabled={saving} className="desk-private-fields">
         <label>Coach<Select value={coachId} onChange={event => { setCoachId(event.target.value); setCourseId(''); resetAvailability(); }}><option value="">Choose coach</option>{coaches.map(coach => <option key={coach.id} value={coach.id}>{coach.name}</option>)}</Select></label>
         <label>Package<Select value={courseId} disabled={!coachId} onChange={event => { setCourseId(event.target.value); resetAvailability(); }}><option value="">Choose package</option>{courses.filter(course => course.coaches.some(coach => coach.id === coachId)).map(course => <option key={course.id} value={course.id}>{course.title} · {course.duration} min · {course.price.toLocaleString()} MMK</option>)}</Select></label>
-        {course && <label>Session time<Select value={time} disabled={loading} onChange={event => { setTime(event.target.value); setPayment(emptyDeskPayment()); }}><option value="">{loading ? 'Checking availability…' : 'Choose available time'}</option>{slots.map(slot => <option key={slot.time} value={slot.time} disabled={!slot.available}>{slot.time}{!slot.available ? ` · ${slot.reason}` : ''}</option>)}</Select></label>}
+        {course && loading && <p role="status" className="text-xs text-zawana-500">Checking the selected time for this package…</p>}
         {course&&time&&<div className="space-y-4"><p className="desk-section-label">Member & payment</p><DeskCustomerCombobox disabled={saving} onChange={value => { setCustomer(value); setPayment(emptyDeskPayment()); }}/>
         <DeskPaymentFields value={payment} onChange={setPayment} disabled={saving} /></div>}
       </fieldset>

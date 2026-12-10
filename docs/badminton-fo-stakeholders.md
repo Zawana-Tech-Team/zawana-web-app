@@ -11,7 +11,7 @@ Branch: `feature/badminton-fo-stakeholder`. Depends on the reviewed connectivity
 | Manual customer management | Only Active and Inactive count buttons, default Active. Classification uses current package validity in Yangon; zero sessions and attendance gaps do not make a valid package inactive. Expired-only customers show last expiration, days expired, separate actual last attendance, phone contact and inline renewal. Search, category, expiration order/duration, pagination and periodic/event refresh are provided. |
 | Multiple daily visits | Removed service-level daily rejection and obsolete QR visit daily unique index. A shared category QR remains usable by multiple customers, **once per member per QR**. New QR permits another visit that day. Manual operations require distinct UUIDs per confirmed visit; repeating the same operation returns its existing attendance. All debits and QR redemption remain atomic. |
 | Court interaction | Removed preferred-time availability from every slot's enabled state. A booked preferred time no longer disables other times in that court. Known same-date calendar data stays interactive during refetch/recoverable refetch errors; initial/new-date data must load first. Existing server availability/conflict checks remain authoritative. Local dialogs retain pending guards and selection/date/floor/scroll. |
-| Hybrid private-course customer | One searchable combobox accepts existing members or Add New Customer with phone. Member lookup is case-insensitive, bounded and parameterized. New customer/contact, booking, payment and notifications commit together. Normalized phone contact keys serialize new-customer creation; matching accounts are reused only when identity agrees. Existing account data is never overwritten. |
+| Hybrid private-course customer | The timetable-selected date/court/start time is carried through automatically: choose coach → package → member → payment, without another time selector. Availability is revalidated for the package duration. One searchable combobox accepts existing members or Add New Customer with phone. Member lookup is case-insensitive, bounded and parameterized. New customer/contact, booking, payment and notifications commit together. Normalized phone contact keys serialize new-customer creation; matching accounts are reused only when identity agrees. Existing account data is never overwritten. |
 
 This is implementation/automated acceptance, not certification of live production or physical device delivery.
 
@@ -132,9 +132,12 @@ See the review PR for exact patches. Main groups:
 - `backend/tests/private-course-finance.test.ts`
 - `backend/tests/private-course.test.ts`
 - `docs/badminton-fo-stakeholders.md`
+- `scripts/test-attendance-browser.mjs`
+- `scripts/test-attendance-cleanup-browser.mjs`
 - `scripts/test-badminton-browser.mjs`
 - `scripts/test-badminton-fo-check-in-browser.mjs`
 - `scripts/test-badminton-notifications-browser.mjs`
+- `scripts/test-member-attendance-browser.mjs`
 - `scripts/test-reviewed-rescheduling-browser.mjs`
 - `src/components/AdminFinance.tsx`
 - `src/components/badminton/BadmintonCheckInWorkspace.tsx`

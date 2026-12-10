@@ -33,7 +33,7 @@ try {
     const admin=await db.user.findFirstOrThrow({where:{role:'admin'}}),course=await db.booking.findUniqueOrThrow({where:{code:'ATTENDANCE-QA'}}),enrollment=await db.badmintonEnrollment.findFirstOrThrow({where:{userId:data.memberId,categoryCode:'SOCIAL'}});
     await db.bookingAttendance.create({data:{bookingId:course.id,recordedById:admin.id,status:'present'}});
     const staffToken=data.tokens.find(row=>row.role==='admin').token;
-    const checkIn=async enrollmentId=>{const response=await fetch(`${api}/badminton/check-ins`,{method:'POST',headers:{Authorization:`Bearer ${staffToken}`,'Content-Type':'application/json'},body:JSON.stringify({enrollmentId})});assert.equal(response.status,201);return response.json();};
+    const checkIn=async enrollmentId=>{const response=await fetch(`${api}/badminton/check-ins`,{method:'POST',headers:{Authorization:`Bearer ${staffToken}`,'Content-Type':'application/json'},body:JSON.stringify({requestKey:crypto.randomUUID(),enrollmentId})});assert.equal(response.status,201);return response.json();};
     const socialVisit=await checkIn(enrollment.id);await checkIn((await db.badmintonEnrollment.findFirstOrThrow({where:{userId:data.memberId,categoryCode:'FOUNDATION'}})).id);
     const snapshot=JSON.stringify({enrollments:await db.badmintonEnrollment.findMany(),visits:await db.badmintonCheckIn.findMany(),attendance:await db.bookingAttendance.findMany()});
     const member=data.tokens.find(row=>row.role==='member');const c=await createNoticeContext(browser, {viewport:{width:1440,height:1000},reducedMotion:'reduce'});await c.addInitScript(token=>localStorage.setItem('zawana_access_token',token),member.token);const page=await c.newPage();page.on('pageerror',error=>errors.push(error.message));

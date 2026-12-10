@@ -34,7 +34,7 @@ try {
   try{
     const token=data.tokens.find(row=>row.role==='admin').token,admin=await db.user.findFirstOrThrow({where:{role:'admin'}}),course=await db.booking.findUniqueOrThrow({where:{code:'ATTENDANCE-QA'}}),enrollment=await db.badmintonEnrollment.findFirstOrThrow({where:{userId:data.memberId,categoryCode:'SOCIAL'}});
     const headers={Authorization:`Bearer ${token}`,'Content-Type':'application/json'};
-    const send=async(path,body,authToken=token)=>{const response=await fetch(`${api}${path}`,{method:'POST',headers:{...headers,Authorization:`Bearer ${authToken}`},body:JSON.stringify(body)});assert.equal(response.status,201,await response.clone().text());return response.json();};
+    const send=async(path,body,authToken=token)=>{const response=await fetch(`${api}${path}`,{method:'POST',headers:{...headers,Authorization:`Bearer ${authToken}`},body:JSON.stringify(path==='/badminton/check-ins'?{requestKey:crypto.randomUUID(),...body}:body)});assert.equal(response.status,201,await response.clone().text());return response.json();};
     await db.bookingAttendance.create({data:{bookingId:course.id,recordedById:admin.id,status:'present'}});
     const legacyAttendance=await db.bookingAttendance.findMany(),originalBooking=await db.booking.findUniqueOrThrow({where:{id:course.id}});
     const visit=await send('/badminton/check-ins',{enrollmentId:enrollment.id});
