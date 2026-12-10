@@ -45,7 +45,8 @@ export class ConnectivityMonitor {
     }
   };
   failed = () => {
-    void this.check();
+    // Background API polling must not bypass the outage retry/backoff timer.
+    if (this.state === 'online') void this.check();
   };
   offlineHint = () => {
     this.disruption++;

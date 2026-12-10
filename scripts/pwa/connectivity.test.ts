@@ -88,3 +88,15 @@ test('a worker transport fallback cannot count as a reachable backend', async ()
  const fetcher=(async()=>new Response('{}',{status:503,headers:{'content-type':'application/json','X-Zawana-Transport-Error':'1'}})) as typeof fetch;
  await assert.rejects(probeBackend('https://thezawana.com/api/health',fetcher),/No network response/);
 });
+
+test('background request failures cannot bypass confirmed-outage backoff', async () => {
+ const f=fixture();await f.monitor.check();assert.equal(f.calls(),3);
+ f.monitor.failed();f.monitor.failed();f.monitor.failed();assert.equal(f.calls(),3);
+ f.up();await f.monitor.check();assert.equal(f.calls(),4);assert.equal(f.monitor.snapshot(),'online');
+});
+
+test('www/bare production aliases use their same-origin API without redirecting or relaxing authentication', () => {
+ assert.equal(resolveApiBase('https://thezawana.com/api','https://www.thezawana.com',true),'/api');
+ assert.equal(resolveApiBase('https://www.thezawana.com/api','https://thezawana.com',true),'/api');
+ assert.equal(resolveApiBase('https://api.thezawana.com/api','https://thezawana.com',true),'https://api.thezawana.com/api');
+});

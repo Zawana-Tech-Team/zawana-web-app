@@ -27,6 +27,17 @@ export function resolveApiBase(
         (page.protocol === "https:" && target.protocol !== "https:"))
     )
       return "/api";
+    // Both production aliases serve this SPA/API. Avoid an unnecessary CORS
+    // boundary when an installed www client inherits a bare-domain build URL.
+    if (
+      production &&
+      target.origin !== page.origin &&
+      target.protocol === page.protocol &&
+      target.port === page.port &&
+      target.hostname.replace(/^www\./, "") ===
+        page.hostname.replace(/^www\./, "")
+    )
+      return target.pathname.replace(/\/$/, "");
     return candidate.startsWith("/") && !candidate.startsWith("//")
       ? target.pathname.replace(/\/$/, "")
       : target.href.replace(/\/$/, "");
