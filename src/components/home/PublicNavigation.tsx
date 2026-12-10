@@ -17,15 +17,15 @@ const links = [
 
 const MotionLink = motion.create(Link);
 
-export function PublicBrand({ onClick }: { onClick?: () => void }) {
+export function PublicBrand({ onClick, lightSurface = false }: { onClick?: () => void; lightSurface?: boolean }) {
   return (
     <Link to="/" className="public-brand" aria-label="ZAWANA home" onClick={onClick}>
-      <div className="public-brand__logo">
+      <div className={`public-brand__logo${lightSurface ? ' public-brand__logo--dark' : ''}`}>
       <img
-        src="/logo.png"
+        src={lightSurface ? '/brand/zawana-logo-transparent.png' : '/logo.png'}
         alt="The Zawana crowned-lion logo and official wordmark"
-        width={2000}
-        height={2000}
+        width={lightSurface ? 1254 : 2000}
+        height={lightSurface ? 1254 : 2000}
       />
       </div>
       <span>
@@ -121,7 +121,7 @@ export function PublicNavigation() {
   return (
     <LocalizedTree>
       <header className="public-header public-header--premium" data-authenticated={!!user||undefined}>
-        <PublicBrand />
+        <PublicBrand lightSurface={location.pathname === '/'} />
         <nav className="public-desktop-nav" aria-label="Main navigation">
           {links.map(([href, label]) => (
             href.startsWith('#') ? (

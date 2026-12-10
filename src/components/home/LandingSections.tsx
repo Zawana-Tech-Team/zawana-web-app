@@ -390,7 +390,7 @@ export function ClosingSection() {
   );
 }
 
-export function PublicFooter() {
+export function PublicFooter({ lightSurface = false }: { lightSurface?: boolean }) {
   const {user,loading}=useAuth();
   return (
     <LocalizedTree>
@@ -398,7 +398,7 @@ export function PublicFooter() {
         <div className="public-container">
           <div className="footer-top">
             <div>
-              <PublicBrand />
+              <PublicBrand lightSurface={lightSurface} />
               <p>
                 Badminton. Performance. Recovery. Lifestyle.
                 <br />

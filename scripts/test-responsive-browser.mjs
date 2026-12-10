@@ -23,6 +23,11 @@ const noOverflow = async page => assert.ok(await page.evaluate(() => document.do
 const ready = async page => {
   await page.locator('.photography-hero-image img').waitFor();
   await page.locator('.photography-hero-image img').evaluate(image=>image.decode());
+  // Capture the resting composition rather than a partially clipped text reveal.
+  await page.locator('.photography-hero h1').evaluate(async heading => {
+    await document.fonts.ready;
+    await Promise.all(heading.getAnimations({ subtree: true }).map(animation => animation.finished));
+  });
 };
 try {
   if (!process.env.RESPONSIVE_QA_URL) child = spawn(join(root, 'node_modules/.bin/vite'), ['preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' });

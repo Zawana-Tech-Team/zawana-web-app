@@ -45,7 +45,7 @@ export function Home() {
           <CommunitySection />
           <ClosingSection />
         </main>
-        <PublicFooter />
+        <PublicFooter lightSurface />
       </div>
     </MotionConfig>
   );
