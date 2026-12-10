@@ -31,6 +31,7 @@ export function BrowserNotificationsProvider({children}:{children:ReactNode}){
    try{
     const value=await get<Config>('/notifications/push/config');
     if(!alive||current!==generation.current)return;config.current=value;
+    if(Notification.permission!=='granted'){setEnabled(false);setOwner('');await bindPushAccount(null).catch(()=>{});}
     if(localStorage.getItem(pushPreferenceKey(userId))==='on'&&Notification.permission==='granted'&&value.configured&&value.publicKey){
      await registerBrowserPush(userId,value.publicKey,localStorage.getItem('zawana_notification_sound')==='on');
      if(alive&&current===generation.current){setOwner(userId);setEnabled(true);setMessage('');}
@@ -68,7 +69,7 @@ export function BrowserNotificationsProvider({children}:{children:ReactNode}){
    else{
     // Invoke permission directly from the user's click, before awaiting network work.
     const permission=await Notification.requestPermission();
-    if(permission!=='granted')throw new Error(permission==='denied'?'Browser alerts are blocked. Allow notifications in Chrome’s site settings, then try again.':'Browser alerts were not enabled. You can try again whenever you are ready.');
+    if(permission!=='granted')throw new Error(permission==='denied'?'Browser alerts are blocked. Allow notifications in your browser’s site settings, then try again.':'Browser alerts were not enabled. You can try again whenever you are ready.');
     const value=config.current||await get<Config>('/notifications/push/config');
     if(!value?.configured||!value.publicKey)throw new Error('Browser alerts are not configured on this server yet.');
     if(current!==generation.current||getToken()!==token)return;

@@ -24,7 +24,7 @@ This web frontend uses **standard Web Push/VAPID**, not the Firebase Messaging J
 Two concrete source defects were found:
 
 1. Member-created and staff-created private-course requests created member/coach notices but no FO notice. The push dispatcher can deliver only persisted notifications addressed to the recipient/role. Both creation paths now create one durable FO/admin event in the booking transaction.
-2. Push configuration was fetched only at provider initialization. If that request failed, reconnect required `config.current.publicKey`, which remained null; the subscription could never recover. Initialization also cleared the worker account binding, suppressing subsequent notifications until registration succeeded. Recovery now refetches configuration with bounded backoff, retries on visible reconnect and worker changes, and rebinds the authenticated account. Account-change guards are preserved.
+2. Push configuration was fetched only at provider initialization. If that request failed, reconnect required `config.current.publicKey`, which remained null; the subscription could never recover. Initialization also cleared the worker account binding, suppressing subsequent notifications until registration succeeded. Recovery now refetches configuration with bounded backoff, retries on visible reconnect and worker changes, and rebinds the authenticated account. Account-change guards are preserved. Expired browser subscriptions are replaced, revoked permission clears the worker binding, and logout cleanup uses AbortController without requiring AbortSignal.timeout.
 
 The existing dispatcher already provides recipient/role checks, active-account checks, unique recipient/event delivery claims, retry leases/backoff, 404/410 subscription invalidation and notification lifecycle checks. These controls are retained and tested. Startup now reports missing VAPID configuration without printing secrets. Foreground event streams are authenticated, contain no customer/message data, and close after session expiry/revocation/account disablement/role changes.
 
@@ -138,6 +138,7 @@ See the review PR for exact patches. Main groups:
 - `scripts/test-badminton-fo-check-in-browser.mjs`
 - `scripts/test-badminton-notifications-browser.mjs`
 - `scripts/test-member-attendance-browser.mjs`
+- `scripts/test-membership-renewals-browser.mjs`
 - `scripts/test-reviewed-rescheduling-browser.mjs`
 - `src/components/AdminFinance.tsx`
 - `src/components/badminton/BadmintonCheckInWorkspace.tsx`
@@ -153,4 +154,5 @@ See the review PR for exact patches. Main groups:
 - `src/components/notification/NotificationOptIn.tsx`
 - `src/context/BrowserNotificationsContext.tsx`
 - `src/pages/PaymentHistory.tsx`
+- `src/services/browserPush.ts`
 - `src/services/notificationStream.ts`
