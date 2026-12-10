@@ -219,6 +219,7 @@
 .zawana-app-logo img { background: white; filter: none; border-radius: 0; }
 .workspace-header .zawana-app-logo img { width: 60px; height: 60px; }
 .workspace-sidebar .zawana-app-logo img { width: 80px; height: 80px; }
+.workspace-sidebar .zawana-app-logo[data-compact="true"] img { width: 44px; height: 44px; }
 .auth-editorial__brand .zawana-app-logo img { width: 112px; height: 112px; }
 @media (max-width: 639px) {
   .workspace-header .zawana-app-logo img { width: 56px; height: 56px; }

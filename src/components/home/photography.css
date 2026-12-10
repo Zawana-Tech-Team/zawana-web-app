@@ -1194,6 +1194,7 @@
 .photography-home .closing-section { position: relative; overflow: hidden; isolation: isolate; }
 .closing-court-signature { position: absolute; width: 330px; height: 520px; right: 7%; top: 12%; opacity: .24; transform: rotate(-24deg); z-index: -1; }
 .photography-home .editorial-section-line::before { content: ''; width: 32px; height: 3px; background: var(--color-zawana-gold); flex-shrink: 0; }
+.photography-home .editorial-section-line > p { margin-right: auto; }
 @keyframes editorial-photo-arrive { from { transform: scale(1.055); } to { transform: scale(1); } }
 @media (max-width: 767px) {
   .zawana-public .public-header .public-brand .public-brand__logo--official { width: 66px; height: 66px; }

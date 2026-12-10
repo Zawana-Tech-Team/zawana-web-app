@@ -267,6 +267,13 @@ try {
     .waitFor();
   for (const width of [320, 390, 768]) {
     await page.setViewportSize({ width, height: 900 });
+    // Responsive navigation can still be transitioning after the viewport event.
+    // Persistent overflow still fails; inspect the settled layout as users see it.
+    await page.waitForFunction(
+      () => document.documentElement.scrollWidth <= innerWidth,
+      null,
+      { timeout: 5000 },
+    );
     await page.screenshot({
       path: join(artifacts, `coach-today-${width}.png`),
       fullPage: true,
