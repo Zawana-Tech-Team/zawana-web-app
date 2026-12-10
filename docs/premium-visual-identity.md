@@ -1,0 +1,48 @@
+# Premium visual identity
+
+Implemented on `feature/coach-availability-brand`, on top of the existing coach availability and operating-hours work. Review PR #21 before merging; this change does not deploy production.
+
+## Design and architecture
+
+The homepage is an editorial sports destination: a full-bleed real court photograph with “BUILT FOR MORE.”, an asymmetric gym story, the existing interactive service selector, a new facility gallery, membership selection, published community content, a static partner directory and a midnight closing invitation. Existing service destinations, booking links and account-aware membership actions remain available.
+
+`src/index.css` owns the white/off-white, signature yellow and midnight navy tokens, semantic status colors, typography, spacing and radii. `src/styles/identity.css` supplies the shared operational language after the existing workspace and premium layers: white surfaces, dark navigation, yellow actions, restrained borders, compact controls, clear focus and modest dialog shadows. Existing role layouts consume the same styles; expressive marketing typography is scoped to `.photography-home`.
+
+`src/components/home/photography.css` composes the public layout. `PhotographyHero.tsx`, `FacilityShowcase.tsx`, `ServiceDestinations.tsx` and `LandingSections.tsx` provide its primary sections. Existing real WebP facility assets and responsive variants are reused. The hero loads eagerly at high priority; other photographs load lazily with declared dimensions and responsive source sizes. No stock or generated facility images, invented achievements or testimonials were added.
+
+The service selector keeps its keyboard navigation and selected state. Membership retains its existing API and authentication behavior. The moving partner carousel is now a static directory with the original logos and destinations. The store uses typographic art direction instead of a generic illustration. Existing one-time reveals and short CSS image/text transitions honor reduced-motion preferences; the homepage has no decorative WebGL renderer. The earlier branch work already removed the Three.js runtime dependencies.
+
+The member community screen replaces placeholder stories with the existing read-only published-content endpoint, with loading, retry and empty states. Image URLs and outbound registration URLs use the existing shared public-content helpers. Booking, payments, authentication, role permissions, backend APIs and database behavior are unchanged by this visual commit.
+
+The manifest, HTML theme color and static offline page match midnight navy. PWA cache policy, installation, offline operation guards and coordinated updates are unchanged.
+
+## Changed-file groups
+
+- Shared identity: `src/index.css`, `src/main.tsx`, `src/styles/{identity,premium,workspace,editorial}.css`.
+- Homepage composition: `src/pages/Home.tsx`, `src/components/home/{PhotographyHero,FacilityShowcase,PartnersCarousel,CommunitySection,MembershipExperience,LandingSections}.tsx`, homepage styles and `ServiceDestinations.tsx`.
+- Operational styling: existing calendar, court desk, booking history/review, reschedule, badminton, admin, notification, membership, user management and PWA CSS consume the centralized palette.
+- Authentic content: `src/pages/Community.tsx`.
+- Installed appearance: `index.html`, `vite.config.ts`, `public/offline.html`.
+- Responsive regression expectations: `scripts/test-responsive-browser.mjs`.
+
+## Verification recorded 10 December 2026
+
+- Production frontend build including TypeScript project checks passed.
+- All eight configured lint domains passed.
+- Responsive browser sweep passed 22 viewport sizes from 320px through desktop and landscape, plus low-power, reduced-motion, orientation changes, service selection, mobile menu, footer and image loading checks.
+- Coach availability browser journey passed: multi-slot blocking, protected member availability, removal, full-day off-duty, Today activity and responsive views.
+- Stabilization browser journey passed: safe authentication failures, duplicate sign-in prevention, owned coach decisions, admin deep links, role isolation, expired-session cleanup and reconnection.
+- Admin refund browser journey passed: amount limits, required notes and online references, partial/full closure, review without mutation, failed-request value retention, duplicate-submit prevention, audited records and selected bulk retry across 1440/768/390/320 layouts.
+- Content browser journey passed publication/visibility, authorization, anonymous article browsing, filters/search, navigation and loading/error/empty states.
+- Production PWA two-release browser suite passed, including offline security and coordinated application updates.
+- Desktop homepage sections were visually reviewed using local browser screenshots. Tests use isolated fixture databases; no production customer records were changed.
+
+Local screenshots are in ignored `artifacts/premium-home`, `artifacts/premium-coach`, `artifacts/premium-review` and `artifacts/pwa`. GitHub CI is recorded separately on PR #21. The previously disabled stabilization-browser CI job remains disabled; its journey was run locally.
+
+## Review limits and release
+
+Automated browser checks use desktop Chromium with responsive viewports. Physical Android/iOS installation, Safari rendering, assistive-technology review and real payment-provider transactions still need acceptance testing on staging. Shared styling covers Doctor and other role layouts, but this visual change does not claim an exhaustive physical-device or every-screen manual audit. The development notice remains present as configured in the existing app.
+
+Run the existing build and deployment pipeline after approval; no new package or environment configuration is required for this visual change. The broader branch includes backend availability/hours migrations: follow `docs/coach-availability-brand.md` when releasing the entire PR. Confirm routes, representative role dashboards, mobile calendar/form layouts and prompted PWA updates on staging before production approval.
+
+To roll back only the visual redesign, revert its commit and build a fresh release through the existing pipeline. Existing installed clients receive it through the normal safe update prompt. No database reversal or service-worker unregister is needed for this visual commit. To roll back the entire PR, follow the separate availability migration and PWA rollback instructions; do not delete customer availability records.

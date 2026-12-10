@@ -30,7 +30,7 @@ export default defineConfig({
       id: '/', name: 'The Zawana', short_name: 'Zawana', lang: 'en',
       description: 'Your Zawana bookings, coaching and membership.',
       start_url: '/login', scope: '/', display: 'standalone',
-      display_override: ['standalone'], background_color: '#ffffff', theme_color: '#161442',
+      display_override: ['standalone'], background_color: '#ffffff', theme_color: '#060D1B',
       icons: [
         { src: '/pwa/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
         { src: '/pwa/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

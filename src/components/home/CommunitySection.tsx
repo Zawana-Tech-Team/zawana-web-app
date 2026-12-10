@@ -1,3 +1,4 @@
+import { safeHttpUrl as safeExternalLink, publicImageSrc } from '../../utils/publicContent';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
@@ -8,15 +9,6 @@ import OptimizedImage from '../OptimizedImage';
 import PartnersCarousel from './PartnersCarousel';
 import { FadeUp, RevealLines } from './Motion';
 import { SectionLabel } from './LandingSections';
-
-function safeExternalLink(value: string) {
-  try {
-    const url = new URL(value);
-    return ['https:', 'http:'].includes(url.protocol) ? url.href : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 export function CommunitySection() {
   const [items, setItems] = useState<ContentItem[]>([]);
@@ -62,7 +54,7 @@ export function CommunitySection() {
         aria-labelledby="community-heading"
       >
         <div className="public-container">
-          <SectionLabel number="07">Partners & community</SectionLabel>
+          <SectionLabel number="05">Partners & community</SectionLabel>
           <div className="public-section-heading">
             <h2 id="community-heading" className="public-heading">
               <RevealLines lines={['BETTER.', 'TOGETHER.']} />
@@ -85,7 +77,7 @@ export function CommunitySection() {
                   <article className="community-story">
                     {item.image && (
                       <OptimizedImage
-                        src={item.image}
+                        src={publicImageSrc(item.image)}
                         alt={item.title}
                         width={800}
                         height={600}

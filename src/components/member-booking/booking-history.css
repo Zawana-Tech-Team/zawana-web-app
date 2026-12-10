@@ -103,7 +103,7 @@
 .booking-history .request-history-item { padding:22px 0; }
 .booking-history .request-history-item-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
 .booking-history .request-history-item-heading > strong { font-size:11px; font-weight:500; color:var(--history-muted); overflow-wrap:anywhere; }
-.booking-history .history-schedule { padding:15px; margin:12px 0 16px; border:1px solid #eeeee7; border-radius:12px; background:#f5f5fa; }
+.booking-history .history-schedule { padding:15px; margin:12px 0 16px; border:1px solid #eeeee7; border-radius:12px; background:var(--color-zawana-blue-soft); }
 .booking-history .history-schedule--comparison { display:grid; grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr); align-items:center; gap:16px; }
 .booking-history .history-schedule-slot > span { display:block; font-size:10px; font-weight:500; text-transform:uppercase; letter-spacing:.06em; color:var(--history-muted); margin-bottom:7px; }
 .booking-history .history-schedule-slot strong { font-size:16px; font-weight:600; letter-spacing:-.025em; }

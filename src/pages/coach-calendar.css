@@ -129,10 +129,10 @@
 [data-tone="available"] {
   --event-bg: white;
   --event-border: #8b91a7;
-  --event-color: #161442;
+  --event-color: var(--color-zawana-blue);
 }
 [data-tone="booked"] {
-  --event-bg: #161442;
+  --event-bg: var(--color-zawana-blue);
   --event-color: #fff;
 }
 [data-tone="pending"] {

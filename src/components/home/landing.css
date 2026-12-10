@@ -1,8 +1,8 @@
 .zawana-public {
-  --public-gold: #c4af49;
-  --public-charcoal: #161442;
-  --public-paper: #f5f5fa;
-  --public-muted: #a2a3ae;
+  --public-gold: var(--color-zawana-yellow);
+  --public-charcoal: var(--color-zawana-blue);
+  --public-paper: var(--color-zawana-blue-soft);
+  --public-muted: var(--color-zawana-blue-light);
   --public-line: rgb(255 255 255 / 18%);
   background: var(--public-charcoal);
   color: var(--public-paper);
@@ -44,7 +44,7 @@
 .public-light {
   background: var(--public-paper);
   color: var(--public-charcoal);
-  --public-line: rgb(22 20 66 / 20%);
+  --public-line: rgb(var(--brand-rgb) / 20%);
 }
 .public-eyebrow,
 .public-small {
@@ -63,7 +63,7 @@
   color: var(--public-gold);
 }
 .public-light .public-eyebrow > span:first-child {
-  color: #161442;
+  color: var(--color-zawana-blue);
 }
 .public-heading {
   font-size: clamp(44px, 6.5vw, 108px);
@@ -138,11 +138,11 @@
   background: var(--public-gold);
 }
 .zawana-public .public-button--gold:hover {
-  background: #dfce75;
+  background: var(--color-zawana-yellow);
 }
 .public-button--outline {
   border-color: rgb(255 255 255 / 45%);
-  background: rgb(22 20 66 / 16%);
+  background: rgb(var(--brand-rgb) / 16%);
 }
 .public-button--outline:hover {
   background: rgb(255 255 255 / 12%);
@@ -153,7 +153,7 @@
   color: var(--public-paper);
 }
 .public-button--ink:hover {
-  background: #3b395f;
+  background: var(--color-zawana-blue-muted);
 }
 .reveal-text {
   display: block;
@@ -201,7 +201,7 @@
   z-index: 110;
   padding: 14px 20px;
   transform: translateY(-180%);
-  background: #161442;
+  background: var(--color-zawana-blue);
 }
 .public-skip:focus {
   transform: translateY(0);
@@ -387,8 +387,8 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, rgb(22 20 66 / 80%), rgb(22 20 66 / 30%)),
-    linear-gradient(0deg, #161442 0%, transparent 40%, rgb(22 20 66 / 22%) 90%);
+    linear-gradient(90deg, rgb(var(--brand-rgb) / 80%), rgb(var(--brand-rgb) / 30%)),
+    linear-gradient(0deg, var(--color-zawana-blue) 0%, transparent 40%, rgb(var(--brand-rgb) / 22%) 90%);
 }
 .hero-content {
   position: relative;
@@ -429,7 +429,7 @@
   max-width: 400px;
   font-size: 14px;
   line-height: 1.8;
-  color: #d5d6d8;
+  color: var(--color-zawana-blue-border);
   margin-bottom: 30px;
 }
 .hero-note {
@@ -439,7 +439,7 @@
   width: 225px;
   border-top: 1px solid var(--public-gold);
   padding: 20px;
-  background: rgb(22 20 66 / 64%);
+  background: rgb(var(--brand-rgb) / 64%);
   backdrop-filter: blur(8px);
 }
 .hero-note__index {
@@ -479,7 +479,7 @@
   gap: 30px;
 }
 .cinematic-hero--three {
-  background: #161442;
+  background: var(--color-zawana-blue);
 }
 .hero-three-scene {
   position: absolute;
@@ -492,7 +492,7 @@
 .hero-three-fallback {
   position: absolute;
   inset: 0;
-  background: #161442;
+  background: var(--color-zawana-blue);
   overflow: hidden;
 }
 .hero-three-fallback__court {
@@ -501,12 +501,12 @@
   top: 25%;
   width: 40%;
   height: 60%;
-  border: 1px solid rgb(196 175 73 / 20%);
+  border: 1px solid rgb(var(--signature-rgb) / 20%);
   transform: perspective(700px) rotateX(58deg) rotateZ(-24deg);
 }
 .hero-three-fallback__court span {
   position: absolute;
-  border: 1px solid rgb(196 175 73 / 12%);
+  border: 1px solid rgb(var(--signature-rgb) / 12%);
 }
 .hero-three-fallback__court span:nth-child(1) {
   inset: 10%;
@@ -524,12 +524,12 @@
   background:
     linear-gradient(
       90deg,
-      #161442 0%,
-      rgb(22 20 66 / 95%) 25%,
-      rgb(22 20 66 / 40%) 53%,
+      var(--color-zawana-blue) 0%,
+      rgb(var(--brand-rgb) / 95%) 25%,
+      rgb(var(--brand-rgb) / 40%) 53%,
       transparent 73%
     ),
-    linear-gradient(0deg, #161442 0%, transparent 18%);
+    linear-gradient(0deg, var(--color-zawana-blue) 0%, transparent 18%);
 }
 .cinematic-hero--three h1 {
   font-size: clamp(46px, 5.7vw, 96px);
@@ -562,7 +562,7 @@
   padding: 10px 14px;
   border: 1px solid rgb(255 255 255 / 18%);
   color: var(--public-paper);
-  background: rgb(22 20 66 / 50%);
+  background: rgb(var(--brand-rgb) / 50%);
   font-size: 9px;
   letter-spacing: 0.08em;
 }
@@ -584,7 +584,7 @@
     height: 430px;
   }
   .cinematic-hero--three .hero-shade {
-    background: linear-gradient(0deg, #161442 0%, transparent 12%, transparent 41%, #161442 50%);
+    background: linear-gradient(0deg, var(--color-zawana-blue) 0%, transparent 12%, transparent 41%, var(--color-zawana-blue) 50%);
   }
   .hero-scene-caption {
     top: auto;
@@ -620,7 +620,7 @@
 .recovery-copy > p:not(.public-lead):not(.public-eyebrow) {
   font-size: 14px;
   line-height: 1.9;
-  color: #53526b;
+  color: var(--color-zawana-blue-subtle);
   margin-top: 22px;
 }
 .philosophy-copy .public-text-link {
@@ -726,7 +726,7 @@
   transition: background 0.25s;
 }
 .facility-link:hover .facility-arrow {
-  background: #dfce75;
+  background: var(--color-zawana-yellow);
 }
 .facility-caption {
   padding-top: 22px;
@@ -749,7 +749,7 @@
 .badminton-experience {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  background: #1d1b47;
+  background: var(--color-zawana-purple);
 }
 .badminton-photo {
   position: relative;
@@ -833,10 +833,10 @@
 .performance-experience {
   background: var(--public-gold);
   color: var(--public-charcoal);
-  --public-line: rgb(22 20 66 / 25%);
+  --public-line: rgb(var(--brand-rgb) / 25%);
 }
 .performance-experience .public-eyebrow > span:first-child {
-  color: #161442;
+  color: var(--color-zawana-blue);
 }
 .performance-title {
   display: flex;
@@ -953,7 +953,7 @@
   border-bottom: 1px solid var(--public-line);
 }
 .membership-options .is-selected {
-  background: #1d1b47;
+  background: var(--color-zawana-purple);
 }
 .membership-options input {
   position: absolute;
@@ -1060,14 +1060,14 @@
 .community-story > p:not(.public-small) {
   font-size: 13px;
   line-height: 1.8;
-  color: #53526b;
+  color: var(--color-zawana-blue-subtle);
 }
 .community-story .public-text-link {
   margin-top: 20px;
 }
 .community-status {
   padding-block: 20px 40px;
-  color: #53526b;
+  color: var(--color-zawana-blue-subtle);
   font-size: 13px;
 }
 .zawana-public .partners-section {
@@ -1083,7 +1083,7 @@
   font-size: 23px;
 }
 .zawana-public .partners-section .eyebrow {
-  color: #161442;
+  color: var(--color-zawana-blue);
 }
 .zawana-public .partners-marquee {
   --marquee-bg: var(--public-paper);
@@ -1095,7 +1095,7 @@
 .closing-shade {
   position: absolute;
   inset: 0;
-  background: rgb(22 20 66 / 75%);
+  background: rgb(var(--brand-rgb) / 75%);
 }
 .closing-content {
   position: relative;
@@ -1109,7 +1109,7 @@
 }
 .closing-content > div > p {
   font-size: 14px;
-  color: #d5d6d8;
+  color: var(--color-zawana-blue-border);
   margin-bottom: 30px;
 }
 .closing-signature {

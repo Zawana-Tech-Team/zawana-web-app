@@ -6,12 +6,13 @@ import {
   PublicFooter
 } from '../components/home/LandingSections';
 import { PhotographyHero } from '../components/home/PhotographyHero';
-import '../components/home/photography.css';
+import { FacilityShowcase } from '../components/home/FacilityShowcase';
 import { ServiceDestinations } from '../components/cinematic/ServiceDestinations';
 import { MembershipExperience } from '../components/home/MembershipExperience';
 import { CommunitySection } from '../components/home/CommunitySection';
 import '../components/home/landing.css';
 import '../components/cinematic/cinematic.css';
+import '../components/home/photography.css';
 
 export function Home() {
   useEffect(() => {
@@ -30,7 +31,7 @@ export function Home() {
     return () => window.cancelAnimationFrame(frame);
   }, []);
   return (
-    <MotionConfig reducedMotion="always">
+    <MotionConfig reducedMotion="user">
       <div className="zawana-public campaign-home photography-home">
         <a className="public-skip" href="#public-main">
           Skip to content
@@ -39,6 +40,7 @@ export function Home() {
         <main id="public-main" tabIndex={-1}>
           <PhotographyHero />
           <ServiceDestinations />
+          <FacilityShowcase />
           <MembershipExperience />
           <CommunitySection />
           <ClosingSection />

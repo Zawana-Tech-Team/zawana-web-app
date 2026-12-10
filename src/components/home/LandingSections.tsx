@@ -374,15 +374,13 @@ export function ClosingSection() {
   return (
     <LocalizedTree>
       <section className="closing-section" aria-labelledby="closing-heading">
-        <ParallaxImage name="court" alt="" />
-        <div className="closing-shade" />
         <div className="public-container closing-content">
-          <SectionLabel number="08">Your next chapter</SectionLabel>
+          <SectionLabel number="06">Your next chapter</SectionLabel>
           <h2 id="closing-heading" className="public-heading">
-            <RevealLines lines={['BEYOND THE GAME.', 'INTO YOUR ELEMENT.']} />
+            <RevealLines lines={['MAKE YOUR', 'NEXT MOVE.']} />
           </h2>
           <FadeUp>
-            <p>A new game. A stronger you. A place to belong.</p>
+            <p>Your court. Your training. Your next chapter.</p>
             <div className="public-actions"><MagneticButton to="/book/court">Book a Court</MagneticButton>{user?<MagneticButton to={homeByRole[user.role]} variant="outline">Go to my dashboard</MagneticButton>:!loading&&<MagneticButton to="/signup" variant="outline">Join ZAWANA</MagneticButton>}</div>
           </FadeUp>
           <span className="closing-signature">THE ART OF PERFORMANCE.</span>

@@ -51,9 +51,9 @@ try {
     const hero = page.getByRole('heading', { level: 1 });
     const bounds = await hero.boundingBox();
     assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width + 1, 'Hero heading fits');
-    assert.equal(await page.locator('.photography-primary').getAttribute('href'), '/book/court');
+    assert.equal(await page.locator('.photography-primary').getAttribute('href'), '#ecosystem');
     assert.equal(await page.locator('.photography-hero-image img').getAttribute('loading'), 'eager');
-    assert.equal(await page.locator('.photography-pair img').first().getAttribute('loading'), 'lazy');
+    assert.equal(await page.locator('.facility-gallery img').first().getAttribute('loading'), 'lazy');
     await page.screenshot({path:join(artifacts,`${width}-${height}-photography.png`)});
     await noOverflow(page);
     await page.locator('#ecosystem').scrollIntoViewIfNeeded();
@@ -65,7 +65,7 @@ try {
       });
     }
     const sectionColors = await page.evaluate(() => ({ hero: getComputedStyle(document.querySelector('.photography-hero')).backgroundColor, accent: getComputedStyle(document.querySelector('.photography-hero h1 em')).color }));
-    assert.deepEqual(sectionColors, { hero: 'rgb(22, 20, 66)', accent: 'rgb(196, 175, 73)' });
+    assert.deepEqual(sectionColors, { hero: 'rgb(6, 13, 27)', accent: 'rgb(255, 214, 0)' });
     const serviceImage = page.locator('.campaign-service-panel__image img');
     await serviceImage.scrollIntoViewIfNeeded();
     await serviceImage.evaluate(image => image.decode());

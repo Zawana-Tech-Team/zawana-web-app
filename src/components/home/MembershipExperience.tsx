@@ -75,7 +75,7 @@ export function MembershipExperience() {
         aria-labelledby="membership-heading"
       >
         <div className="public-container">
-          <SectionLabel number="06">The membership experience</SectionLabel>
+          <SectionLabel number="04">The membership experience</SectionLabel>
           <div className="public-section-heading">
             <h2 id="membership-heading" className="public-heading">
               <RevealLines lines={['YOUR GAME.', 'YOUR WAY.']} />
