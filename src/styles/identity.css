@@ -217,7 +217,7 @@
 
 /* Preserve the official navy/orange digital logo rather than applying a filter. */
 .zawana-app-logo img { background: white; filter: none; border-radius: 0; }
-.zawana-app-logo[data-variant="white"] img { background: var(--color-zawana-blue); }
+.zawana-app-logo[data-variant="white"] img { background: transparent; }
 .workspace-header .zawana-app-logo img { width: 60px; height: 60px; }
 .workspace-sidebar .zawana-app-logo img { width: 80px; height: 80px; }
 .workspace-sidebar .zawana-app-logo[data-compact="true"] img { width: 44px; height: 44px; }
@@ -225,3 +225,6 @@
 @media (max-width: 639px) {
   .workspace-header .zawana-app-logo img { width: 56px; height: 56px; }
 }
+/* The artwork retains its alpha channel; a full-width brand surface supports it on mobile. */
+.auth-mobile-brand--white { background: var(--color-zawana-blue); padding: 12px 16px; }
+.auth-mobile-brand--white :is(.text-zawana-950,.text-zawana-500) { color: white; }

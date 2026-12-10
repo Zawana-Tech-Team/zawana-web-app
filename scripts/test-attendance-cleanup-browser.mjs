@@ -45,15 +45,12 @@ try {
     const noOverflow=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Attendance fits viewport');
     await page.goto(ui+'/admin/attendance');await page.getByRole('heading',{name:'Attendance',exact:true}).waitFor();await page.locator('.attendance-record').filter({hasText:'Ten court visits'}).waitFor();assert.equal(await page.locator('.attendance-stats>div').count(),2);assert.equal(await page.getByText('People present',{exact:true}).count(),0);assert.equal(await page.locator('.attendance-list-panel').count(),0);assert.equal(await page.getByRole('button',{name:'Export filtered CSV',exact:true}).count(),1);assert.equal(await page.getByRole('button',{name:'Check in student',exact:true}).count(),0);assert.doesNotMatch(await page.locator('main').innerText(),/Footwork foundations|Private course|Pending/);
     const filterCategory = async value => {
-      await page.getByRole('button',{name:/^Filter by category/}).click();
-      const filter=page.getByRole('dialog',{name:'Filter attendance by category',exact:true});
-      await filter.getByLabel('Category filter',{exact:true}).selectOption(value);
-      await filter.getByRole('button',{name:'Apply filters',exact:true}).click();
-      await filter.waitFor({state:'hidden'});
+      await page.getByLabel('Category filter',{exact:true}).selectOption(value);
     };
     const filterDates = async (from,to) => {
       await page.getByRole('button',{name:'Filter by date',exact:true}).click();
-      const filter=page.getByRole('dialog',{name:'Filter attendance by date',exact:true});
+      const filter=page.getByRole('form',{name:'Date filter',exact:true});
+      assert.equal(await page.getByRole('dialog').count(),0,'Date dropdown is non-modal');
       await filter.getByLabel('From date',{exact:true}).fill(from);
       await filter.getByLabel('To date',{exact:true}).fill(to);
       await filter.getByRole('button',{name:'Apply filters',exact:true}).click();
@@ -90,7 +87,7 @@ try {
     await page.getByRole('button',{name:'Refresh attendance',exact:true}).click();
     await pager.getByText('1–2 of 2 records',{exact:true}).waitFor();
     await page.getByRole('button',{name:'Filter by date',exact:true}).click();
-    const invalidDate=page.getByRole('dialog',{name:'Filter attendance by date',exact:true});
+    const invalidDate=page.getByRole('form',{name:'Date filter',exact:true});
     await invalidDate.getByLabel('From date',{exact:true}).fill('2030-02-02');
     await invalidDate.getByLabel('To date',{exact:true}).fill('2030-01-01');
     await invalidDate.getByRole('button',{name:'Apply filters',exact:true}).click();

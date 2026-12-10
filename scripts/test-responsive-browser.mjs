@@ -89,6 +89,25 @@ try {
     console.log(`PASS ${width}×${height}: photography, controls, services, menu, footer and brand blue/yellow theme`);
     await page.context().close();
   }
+  const partners = await createPage(1440, 900);
+  await partners.goto(url); await ready(partners);
+  const strip = partners.locator('.partners-marquee'), track = partners.locator('.partners-marquee-track');
+  await strip.scrollIntoViewIfNeeded(); await partners.mouse.move(0,0);
+  const before = await track.evaluate(element => getComputedStyle(element).transform);
+  await partners.waitForFunction(previous => getComputedStyle(document.querySelector('.partners-marquee-track')).transform !== previous, before);
+  assert.equal(await strip.getByRole('link').count(),4,'Partner links are not duplicated for keyboard users');
+  await strip.hover();assert.equal(await track.evaluate(element=>getComputedStyle(element).animationPlayState),'paused');
+  await partners.mouse.move(0,0);
+  await partners.getByRole('button',{name:'Pause partner logos',exact:true}).click();
+  assert.equal(await track.evaluate(element=>getComputedStyle(element).animationPlayState),'paused');
+  await partners.getByRole('button',{name:'Resume partner logos',exact:true}).click();
+  assert.equal(await track.evaluate(element=>getComputedStyle(element).animationPlayState),'running');
+  await partners.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await track.evaluate(element=>getComputedStyle(element).animationName),'none');
+  assert.equal(await partners.locator('.partners-marquee-group[aria-hidden=true]').isVisible(),false);
+  await noOverflow(partners);
+  console.log('PASS Partner logos slide, pause on hover/control, retain four links and respect reduced motion');
+  await partners.context().close();
   const lowPower = await createPage(1366, 650);
   await lowPower.addInitScript(() => {
     Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 2 });

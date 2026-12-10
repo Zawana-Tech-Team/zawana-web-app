@@ -48,7 +48,7 @@ export function AuthShell({ title, children, logoVariant = 'default' }: { title:
 
         <section className="auth-form-panel flex min-h-screen items-center justify-center px-5 py-8 sm:px-8 md:py-10">
           <div className="w-full max-w-md">
-            <div className="mb-8 flex items-center justify-between gap-3 lg:hidden">
+            <div className={`auth-mobile-brand mb-8 flex items-center justify-between gap-3 lg:hidden ${logoVariant === 'white' ? 'auth-mobile-brand--white' : ''}`}>
               <Logo variant={logoVariant === 'white' ? 'white' : 'brand'} />
               <span className="text-xs font-medium text-zawana-500">Member access</span>
             </div>
