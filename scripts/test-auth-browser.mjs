@@ -29,6 +29,11 @@ try{
  browser=await engine.launch({headless:true,...(engine===chromium&&existsSync(chrome)?{executablePath:chrome}:{})});
  const contextFor=async(mobile,account)=>{
   const context=await createRegressionContext(browser,{viewport:mobile?{width:390,height:844}:{width:1440,height:1000},...(engine===chromium?{isMobile:mobile}:{}),hasTouch:mobile,reducedMotion:'reduce'});
+  // Safari proactively loads popup helpers before password authentication.
+  // This synthetic project has no hosted popup helper: exercise the SDK's
+  // handled failure path immediately instead of waiting for external DNS/HTTPS.
+  await context.route('https://apis.google.com/**',route=>route.abort('failed'));
+  await context.route('https://zawana-auth-fixture.firebaseapp.com/**',route=>route.abort('failed'));
   await context.route('https://identitytoolkit.googleapis.com/**',async route=>{
    const request=route.request(),path=new URL(request.url()).pathname;
    if(path.includes('signInWithPassword')){
@@ -46,7 +51,7 @@ try{
  for(const mobile of [false,true]){
   for(const account of accounts){
    const context=await contextFor(mobile,account),page=await context.newPage();
-   const pending=new Map();page.on('request',request=>{const url=new URL(request.url());if(/identitytoolkit|securetoken/.test(url.hostname)||/^\/api\/(?:auth|health)(?:\/|$)/.test(url.pathname))pending.set(request,{host:url.hostname,path:url.pathname})});page.on('requestfinished',request=>pending.delete(request));page.on('requestfailed',request=>pending.delete(request));
+   const pending=new Map();page.on('request',request=>{const url=new URL(request.url());if(/identitytoolkit|securetoken|apis\.google\.com|zawana-auth-fixture/.test(url.hostname)||/^\/api\/(?:auth|health)(?:\/|$)/.test(url.pathname))pending.set(request,{host:url.hostname,path:url.pathname})});page.on('requestfinished',request=>pending.delete(request));page.on('requestfailed',request=>pending.delete(request));
    await page.goto(`${origin}/login`);
    await page.getByLabel('Email address',{exact:true}).fill(account.email);
    if(account.role==='badminton_fo'){
