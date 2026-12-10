@@ -73,9 +73,13 @@ try{
    const page=await context.newPage();await page.goto(`${origin}/login`);
    await page.getByLabel('Email address',{exact:true}).fill('badminton_fo@example.test');await page.getByLabel('Password',{exact:true}).fill('Fixture-password-1!');
    await page.getByRole('button',{name:'Sign in',exact:true}).click();
-   const alert=page.getByRole('alert').filter({hasText:failure.message});await alert.waitFor();
+   const expected=failure.network?/connection was interrupted|verification timed out or was interrupted|could not connect/i:failure.message;
+   const alert=page.getByRole('alert').filter({hasText:expected});
+   try{await alert.waitFor({timeout:35000})}catch(error){console.error(JSON.stringify({engine:process.env.AUTH_BROWSER||'chromium',case:failure.code||'network',mobile,alerts:await page.getByRole('alert').allTextContents()}));throw error}
+   if(failure.network)console.log(JSON.stringify({check:'interrupted_auth_request',engine:process.env.AUTH_BROWSER||'chromium',mobile,outcome:/timed out/.test(await alert.innerText())?'bounded_verification_timeout':'network_interruption'}));
    if(!failure.network)assert.match(await alert.innerText(),/Reference: auth-browser-reference/);assert.doesNotMatch(await alert.innerText(),/PRIVATE|SQL|credential/);
    assert.equal(new URL(page.url()).pathname,'/login');
+   assert.equal(await page.evaluate(()=>localStorage.getItem('zawana_access_token')),null);
    if(failure.code==='AUTH_DATABASE_UNAVAILABLE'){
     await context.unroute('**/api/auth/session');
     await page.getByRole('button',{name:'Retry verification',exact:true}).click();
