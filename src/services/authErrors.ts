@@ -26,6 +26,10 @@ const messages:Record<string,string>={
  'session_required':'Your session has expired. Please sign in again.',
  'session_revoked':'Your session has expired. Please sign in again.',
  'invalid_proof':'Your session has expired. Please sign in again.',
+ 'auth/user-token-expired':'Your session has expired. Please sign in again.',
+ 'auth/id-token-expired':'Your session has expired. Please sign in again.',
+ 'auth/id-token-revoked':'Your session has expired. Please sign in again.',
+ 'auth/invalid-user-token':'Your session has expired. Please sign in again.',
  'auth_unavailable':unavailable,'auth/invalid-phone-number':'Enter a valid phone number, including the country code.',
 };
 export const SESSION_EXPIRED='Your session has expired. Please sign in again.';

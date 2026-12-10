@@ -11,7 +11,7 @@ test('auth failures distinguish database availability, schema failures and inter
   assert.equal(authFailure({name:'PrismaClientInitializationError',errorCode:'P1001'})?.code,'AUTH_DATABASE_UNAVAILABLE');
   for (const code of ['P2021', 'P2022', 'P2010']) assert.equal(authFailure({code})?.code, 'AUTH_DATABASE_ERROR');
   assert.equal(authFailure(new Error('sensitive internal error'))?.code, 'AUTH_INTERNAL_ERROR');
-  for (const code of ['P2002', 'P2003', 'P2025']) assert.equal(authFailure({code}), null);
+  for (const code of ['P2002', 'P2003', 'P2025', 'P2034']) assert.equal(authFailure({code}), null);
   for (const statusCode of [400,401,403,409,428,429]) assert.equal(authFailure({statusCode,code:'BUSINESS_RULE'}), null);
   for (const code of ['AUTH_CONFIGURATION','AUTH_UNAVAILABLE','AUTH_VERIFICATION_FAILED']) {
     const result = authFailure({statusCode:503,code,message:'private credential path'});
@@ -31,4 +31,6 @@ test('client keeps origin, database, network, credentials and session errors dis
   for (const message of messages) { assert.match(message,/Reference: request-123/); assert.doesNotMatch(message,/SQL|secret|Bearer/); assert.equal(authErrorMessage(new Error(message)),message); }
   assert.match(messages[0],/https:\/\/thezawana.com/);
   assert.match(authErrorMessage({status:500}),/could not be completed/);
+  for(const code of ['auth/user-token-expired','auth/id-token-expired','auth/id-token-revoked','auth/invalid-user-token'])assert.match(authErrorMessage({code}),/session has expired/);
+  assert.match(authErrorMessage({code:'SESSION_EXCHANGE_INTERRUPTED'}),/timed out or was interrupted/);
 });
