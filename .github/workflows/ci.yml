@@ -300,6 +300,8 @@ jobs:
           PUSH_RECOVERY_ONLY: '1'
       - name: Package payment fields and persisted receipts
         run: node scripts/test-badminton-browser.mjs
+      - name: Testing notice dismissal and reopen regression
+        run: node scripts/test-browser-notice.mjs
       - name: Validity-based retention and multiple manual visits
         run: node scripts/test-badminton-fo-check-in-browser.mjs
         env:
