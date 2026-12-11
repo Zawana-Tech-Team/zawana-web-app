@@ -804,4 +804,18 @@ test("staff private course booking, finance and cash custody", async (t) => {
       );
     },
   );
+  await t.test('hybrid desk customers are atomic, reusable and never overwrite existing accounts', async () => {
+    const beforeUsers=await db.user.count(), beforeContacts=await db.deskCustomerContact.count();
+    const {memberId: _memberId, paymentSource: _source, ...selection}=payload({time:'4:00 PM — 5:30 PM'});void _memberId;void _source;
+    const newCustomer={name:'New Desk Customer',phone:'09 777 888 999'};
+    const body={...selection,newCustomer,payment:{method:'CASH',received:true}};
+    const fail=await request('/staff/court-desk/private-courses','POST',{...body,expectedPrice:1},foToken);assert.equal(fail.status,409);assert.equal(await db.user.count(),beforeUsers);assert.equal(await db.deskCustomerContact.count(),beforeContacts);
+    const done=await request('/staff/court-desk/private-courses','POST',body,foToken);assert.equal(done.status,201,JSON.stringify(done));assert.equal(await db.user.count(),beforeUsers+1);const customer=await db.user.findUniqueOrThrow({where:{id:done.value.userId}});assert.equal(customer.name,newCustomer.name);assert.equal(customer.phone,newCustomer.phone);assert.equal(customer.passwordHash,null);assert.equal(customer.emailVerified,false);
+    const retry=await request('/staff/court-desk/private-courses','POST',body,foToken);assert.equal(retry.value.id,done.value.id);assert.equal(await db.user.count(),beforeUsers+1);
+    const again=await request('/staff/court-desk/private-courses','POST',{...body,requestKey:randomUUID(),time:'6:00 PM — 7:30 PM',newCustomer:{...newCustomer,phone:'+959777888999'}},foToken);assert.equal(again.status,201,JSON.stringify(again));assert.equal(again.value.userId,customer.id);assert.equal(await db.user.count(),beforeUsers+1);
+    const conflict=await request('/staff/court-desk/private-courses','POST',{...body,requestKey:randomUUID(),newCustomer:{...newCustomer,name:'Different Customer'}},foToken);assert.equal(conflict.status,409);assert.equal((await db.user.findUniqueOrThrow({where:{id:customer.id}})).name,newCustomer.name);
+    const forbidden=await request('/staff/court-desk/private-courses','POST',{...body,requestKey:randomUUID()},session.accessToken);assert.equal(forbidden.status,403);
+    const notices=await db.notification.findMany({where:{entityId:done.value.id,audience:'badminton_fo'}});assert.equal(notices.length,1);assert.match(notices[0].link!,/booking=/);
+  });
+
 });

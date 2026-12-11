@@ -19,6 +19,7 @@ export async function registerBrowserPush(userId:string,publicKey:string,sound:b
  await navigator.serviceWorker.ready;
  const bytes=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),value=>value.charCodeAt(0));
  let subscription=await registration.pushManager.getSubscription();
+ if(subscription?.expirationTime!=null&&subscription.expirationTime<=Date.now()){await subscription.unsubscribe();subscription=null;}
  // A key change requires a fresh browser subscription, rather than a mismatched server record.
  const existing=subscription?.options.applicationServerKey;
  if(subscription&&existing&&(new Uint8Array(existing).length!==bytes.length||new Uint8Array(existing).some((value,index)=>value!==bytes[index]))){await subscription.unsubscribe();subscription=null;}
@@ -39,7 +40,8 @@ export async function detachBrowserPush(userId?:string){
  if(!subscription)return;
  let timer:ReturnType<typeof setTimeout>|undefined;
  const unsubscribe=Promise.race([subscription.unsubscribe(),new Promise<never>((_resolve,reject)=>{timer=setTimeout(()=>reject(new Error('Browser subscription cleanup timed out.')),4000);})]);
- const results=await Promise.allSettled([api('/notifications/push/subscription',{method:'DELETE',body:JSON.stringify({endpoint:subscription.endpoint}),signal:AbortSignal.timeout(4000)}),unsubscribe]);
- clearTimeout(timer);
+ const controller=new AbortController(),abortTimer=setTimeout(()=>controller.abort(),4000);
+ const results=await Promise.allSettled([api('/notifications/push/subscription',{method:'DELETE',body:JSON.stringify({endpoint:subscription.endpoint}),signal:controller.signal}),unsubscribe]);
+ clearTimeout(timer);clearTimeout(abortTimer);
  for(const result of results)if(result.status==='rejected')throw result.reason;
 }

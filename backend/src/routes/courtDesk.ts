@@ -1,3 +1,4 @@
+import { newDeskCustomerInput } from '../services/deskCustomer.js';
 import { isValidCustomerPhone } from '../domain/customerPhone.js';
 import { isDateKey } from '../utils/dateKeys.js';
 import { occupyingStatuses } from '../services/courtBooking.js';
@@ -50,7 +51,7 @@ export function createCourtDeskRouter(db: PrismaClient, expire: () => Promise<vo
     res.status(201).json(result);
   }));
   router.post('/private-courses', asyncRoute(async (req: AuthRequest, res) => {
-    const input = z.object({ memberId: z.string().min(1), courseId: z.string().min(1), coachId: z.string().min(1), courtId: z.string().min(1),
+    const input = z.object({ memberId: z.string().min(1).optional(), newCustomer: newDeskCustomerInput.optional(), courseId: z.string().min(1), coachId: z.string().min(1), courtId: z.string().min(1),
       date: z.string(), time: z.string(), expectedPrice: z.number().int().nonnegative(), requestKey: z.string().uuid(), payment: deskPaymentInput }).strict().parse(req.body);
     const { payment, ...selection } = input;
     res.status(201).json(await createStaffCourse(db, req.user!, { ...selection, paymentSource: payment.method === 'CASH' ? 'BADMINTON_FO' : 'ONLINE', reference: payment.reference }, payment));

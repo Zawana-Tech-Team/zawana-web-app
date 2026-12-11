@@ -129,11 +129,12 @@ try {
     dialog=page.getByRole('dialog',{name:'Desk private course',exact:true});
     await dialog.locator('select').nth(0).selectOption(data.coachId,{force:true});
     await dialog.locator('select').nth(1).selectOption(data.courseId,{force:true});
-    await dialog.locator('select').nth(2).selectOption('12:00 PM — 1:00 PM',{force:true});
-    await dialog.getByLabel('Member name',{exact:true}).fill('Alex');await dialog.getByRole('button',{name:/Alex Tan/}).click();
+    assert.equal(await dialog.getByText('Session time',{exact:true}).count(),0);await dialog.getByRole('combobox',{name:/Member name/}).waitFor();
+    await dialog.getByRole('combobox',{name:/Member name/}).fill('Alex');await dialog.getByRole('option',{name:/Alex Tan/}).click();
     await dialog.getByRole('button',{name:'Cash',exact:true}).click();await dialog.getByLabel('I received the full amount in cash.',{exact:true}).check();
     const privateResponse=page.waitForResponse(r=>r.url().endsWith('/staff/court-desk/private-courses')&&r.request().method()==='POST');
     await dialog.getByRole('button',{name:'Record & request coach',exact:true}).click();const privateCreated=await privateResponse;assert.equal(privateCreated.status(),201);const course=await privateCreated.json();await dialog.waitFor({state:'hidden'});
+    await readyDesk(data.date);await page.locator('select[aria-label="Selection time"]').selectOption('12:00 PM — 1:00 PM',{force:true});assert.equal(await cell('Court 5',data.date,'9:00 PM — 10:00 PM').isEnabled(),true);
     const accepted=await context.request.post(`${api}/coach/private-courses/${course.id}/decision`,{headers:{Authorization:`Bearer ${data.coachToken}`},data:{decision:'accept'}});assert.equal(accepted.status(),200);
     await page.getByRole('button',{name:'Refresh availability',exact:true}).click();
     await page.locator('.court-timetable__event').filter({hasText:'Private Fundamentals'}).click();await page.getByRole('button',{name:'Private Course Actions',exact:true}).click();
@@ -196,6 +197,12 @@ try {
     await foPage.getByRole('button',{name:`Court 2, ${nextWeek}, 2:00 PM — 3:00 PM, Available`,exact:true}).waitFor();assert.equal(await foPage.locator('.court-timetable__event').filter({hasText:'Junior Academy'}).count(),0);
     assert.equal(await db.courtBlock.count({where:{type:'class'}}),originalClasses.length);assert.deepEqual(await db.booking.findMany({orderBy:{id:'asc'}}),bookingsBeforeRemoval);assert.deepEqual(await db.transaction.findMany({orderBy:{id:'asc'}}),paymentsBeforeRemoval);
     await foPage.reload();await foPage.getByLabel('Operating day',{exact:true}).fill(nextWeek);assert.equal(await foPage.locator('.court-timetable__event').filter({hasText:'Junior Academy'}).count(),0);
+    await foPage.setViewportSize({width:1440,height:1000});await foPage.goto(`${ui}/badminton-fo/courts`);await foPage.getByLabel('Operating day',{exact:true}).fill(nextDate);
+    await foPage.getByRole('button',{name:`Court 5, ${nextDate}, 8:00 PM — 9:00 PM, Available`,exact:true}).click();await foPage.getByRole('button',{name:'Actions (1 Sessions Selected)',exact:true}).click();await foPage.getByRole('menuitem',{name:'Private Course',exact:true}).click();
+    const newCourse=foPage.getByRole('dialog',{name:'Desk private course',exact:true});await newCourse.locator('select').nth(0).selectOption(data.coachId,{force:true});await newCourse.locator('select').nth(1).selectOption(data.courseId,{force:true});await newCourse.getByRole('combobox',{name:/Member name/}).waitFor();
+    await newCourse.getByRole('combobox',{name:/Member name/}).fill('New FO Customer');await newCourse.getByRole('option',{name:/Add New Customer/}).click();await newCourse.getByLabel(/Customer phone/).fill('09788899900');await newCourse.getByRole('button',{name:'Cash',exact:true}).click();await newCourse.getByLabel('I received the full amount in cash.',{exact:true}).check();
+    const beforeNew=await db.user.count();const newResponse=foPage.waitForResponse(r=>r.url().endsWith('/staff/court-desk/private-courses')&&r.request().method()==='POST');await newCourse.getByRole('button',{name:'Record & request coach',exact:true}).click();const createdCustomerBooking=await newResponse;assert.equal(createdCustomerBooking.status(),201,await createdCustomerBooking.text());const newBooking=await createdCustomerBooking.json();await newCourse.waitFor({state:'hidden'});assert.equal(await db.user.count(),beforeNew+1);assert.equal((await db.user.findUniqueOrThrow({where:{id:newBooking.userId}})).name,'New FO Customer');
+    assert.equal(await foPage.getByRole('button',{name:`Court 5, ${nextDate}, 9:00 PM — 10:00 PM, Available`,exact:true}).isEnabled(),true);
     await foContext.close();
     await memberContext.close();await coachContext.close();assert.deepEqual(errors,[]);
     console.log(JSON.stringify({ok:true,checks:['arbitrary courts, times, dates and retained floor selections','atomic multi-session rentals','same-name rental batch selection, individual destinations and paid surcharge','mobile move preview','explicit weekly scope, single occurrence and future series','weekly menu has three scoped actions','FO soft removal, cancel/failure behavior, history/payment preservation and immediate availability','FO private invitation without direct move','customer proposal, coach rejection and approval','original payment preserved','FO history and existing staff reschedule links use reviewed flow'],artifacts},null,2));

@@ -33,7 +33,7 @@ try {
   const staffToken=data.tokens.find(row=>row.role==='admin').token;
   const enrollments=await (await fetch(`${api}/badminton/enrollments`,{headers:{Authorization:`Bearer ${staffToken}`}})).json();
   const socialEnrollment=enrollments.find(row=>row.userId===data.memberId&&row.categoryCode==='SOCIAL');
-  const initialVisit=await fetch(`${api}/badminton/check-ins`,{method:'POST',headers:{Authorization:`Bearer ${staffToken}`,'Content-Type':'application/json'},body:JSON.stringify({enrollmentId:socialEnrollment.id})});
+  const initialVisit=await fetch(`${api}/badminton/check-ins`,{method:'POST',headers:{Authorization:`Bearer ${staffToken}`,'Content-Type':'application/json'},body:JSON.stringify({requestKey:crypto.randomUUID(),enrollmentId:socialEnrollment.id})});
   assert.equal(initialVisit.status,201);
   for (const { role, token } of data.tokens) {
     const context = await createRegressionContext(browser, { viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });

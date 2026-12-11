@@ -1,3 +1,4 @@
+import { badmintonPaymentAudit, assertBadmintonReceiptAvailable } from './badmintonSale.js';
 import { createHash } from 'node:crypto';
 import type { PrismaClient, Role, TransactionBusiness } from '@prisma/client';
 import { bookingFailure as fail } from './courtBooking.js';
@@ -12,7 +13,8 @@ export const operationId = (actorId: string, key: string) => fingerprint([actorI
 export const paymentMetadata = (actor: PaymentActor, resourceType: string, resourceId: string, cash = false) => ({
   resourceType, resourceId, confirmationMode: cash ? 'MANUAL' : 'SIMULATED', confirmedById: actor.id,
 });
-export async function confirmManualPayment(db: PrismaClient, actor: PaymentActor, type: string, id: string, method = simulatedMethod) {
+export async function confirmManualPayment(db: PrismaClient, actor: PaymentActor, type: string, id: string, method = simulatedMethod, staffPayment?: unknown) {
+  const audit = type === 'badminton_package' && actor.role !== 'member' ? badmintonPaymentAudit(staffPayment) : {};
   const execute = () => db.$transaction(async tx => {
     const cash = method === 'Cash';
     let userId: string | null = null, customer = '', amount = 0, business: TransactionBusiness = 'Badminton', item = '';
@@ -92,7 +94,8 @@ export async function confirmManualPayment(db: PrismaClient, actor: PaymentActor
       apply = async () => tx.appointment.update({ where: { id }, data: { paymentStatus: 'paid' } });
     } else throw fail(400, 'Unsupported payment resource.');
     if (!Number.isSafeInteger(amount) || amount < 0) throw fail(409, 'Invalid stored payment amount.');
-    const data = { ...paymentMetadata(actor, type, id, cash), paymentMethod: method, status: 'paid', staff: actor.name };
+    if(type==='badminton_package' && actor.role!=='member') await assertBadmintonReceiptAvailable(tx,staffPayment);
+    const data = { ...paymentMetadata(actor, type, id, cash), paymentMethod: method, status: 'paid', staff: actor.name, ...audit };
     const transaction = existingTransactionId
       ? await tx.transaction.update({ where: { id: existingTransactionId }, data })
       : await tx.transaction.create({ data: { ...data, userId, customer, date: today(), business, item, amount, discount: 0, tax: 0, finalAmount: amount } });

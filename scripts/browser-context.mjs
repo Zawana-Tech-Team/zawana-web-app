@@ -9,7 +9,10 @@ export async function createNoticeContext(browser, options) {
       async notice => {
         try { await notice.getByRole('button', { name: 'I understand', exact: true }).click(); }
         catch (error) { if (!page.isClosed()) throw error; }
-      }
+      },
+      // React can reopen the notice during initial mounting. Let the action's
+      // next visibility check acknowledge it again instead of waiting forever.
+      { noWaitAfter: true }
     );
   });
   return context;

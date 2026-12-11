@@ -1,3 +1,4 @@
+import { usableBadmintonPackage } from '../domain/badmintonCustomerStatus.js';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { today } from './courtPolicy.js';
@@ -26,11 +27,9 @@ async function resolveCategoryEnrollment(tx: Prisma.TransactionClient, memberId:
   if (await tx.badmintonEnrollment.findFirst({ where: { AND: [scope, { categoryCode: null, status: 'active' }] } }) ||
       await tx.badmintonCheckIn.findFirst({ where: { date, categoryCode: null, enrollment: scope } }))
     throw changeError('CATEGORY_REVIEW_REQUIRED', 'An existing package or attendance record needs category review at the front desk. No session was deducted.');
-  if (await tx.badmintonCheckIn.findFirst({ where: { date, categoryCode, OR: [{ memberId }, { enrollment: scope }] } }))
-    throw changeError('ALREADY_CHECKED_IN', `You have already checked in to ${categoryCode.toLowerCase()} today. No session was deducted.`);
   const candidates = await tx.badmintonEnrollment.findMany({ where: { AND: [scope, { categoryCode }] }, orderBy: [{ expiryDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }] });
   const valid = candidates.filter(e => e.status === 'active' && e.startDate <= date && e.expiryDate >= date);
-  const enrollment = valid.find(e => e.sessionsRemaining > 0);
+  const enrollment = candidates.find(e => usableBadmintonPackage(e, date));
   if (enrollment) return enrollment;
   if (valid.length||candidates.some(e=>e.status==='inactive'&&e.startDate<=date&&e.expiryDate>=date&&e.sessionsRemaining<=0)) throw changeError('NO_SESSIONS', `Your ${categoryCode.toLowerCase()} packages have no sessions remaining.`);
   if (candidates.length) throw changeError('PACKAGE_EXPIRED', `No ${categoryCode.toLowerCase()} package is currently active, started and unexpired.`);
@@ -53,7 +52,7 @@ export async function checkInTransaction<T>(db: PrismaClient, fn: (tx: Prisma.Tr
   for (let attempt = 0; ; attempt++) {
     try { return await db.$transaction(fn, { maxWait: 10000, timeout: 15000 }); }
     catch (error: any) {
-      if (error.code === 'P2002') throw changeError('ALREADY_CHECKED_IN', 'This category has already been checked in today. No additional session was deducted.');
+      if (error.code === 'P2002') throw changeError('CHECK_IN_REPLAY', 'This check-in has already been recorded. Refresh attendance before trying again. No additional session was deducted.');
       if (['P2034', 'P2028', 'P1008'].includes(error.code) || (error.code === 'P2010' && /locked|busy|deadlock|serialization/i.test(String(error.meta?.message)))) {
         if (attempt < 2) continue;
         throw changeError('CHECK_IN_CONFLICT', 'Another check-in is in progress. Refresh and try again. No additional session was deducted.');

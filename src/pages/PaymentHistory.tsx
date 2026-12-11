@@ -9,7 +9,7 @@ import { formatBookingDate } from '../utils/bookingDates';
 import { get } from '../api';
 import './payment-history.css';
 
-type Transaction={id:string;date:string;createdAt?:string|null;item:string;business:string;category?:string|null;finalAmount:number;status:string;confirmationMode?:string;paymentMethod:string};
+type Transaction={staff?:string;confirmedById?:string|null;externalReference?:string|null;customer?:string;id:string;date:string;createdAt?:string|null;item:string;business:string;category?:string|null;finalAmount:number;status:string;confirmationMode?:string;paymentMethod:string};
 type PaymentPage={data:Transaction[];pagination:{page:number;limit:number;total:number;totalPages:number}};
 const PAGE_SIZE=10;
 const EMPTY:PaymentPage={data:[],pagination:{page:1,limit:PAGE_SIZE,total:0,totalPages:0}};
@@ -33,7 +33,7 @@ function PaymentCard({row}:{row:Transaction}){
    <div className="payment-history-main"><p className="payment-history-category">{row.category||row.business}</p><h2>{row.item}</h2><p className="payment-history-time"><Clock3 size={14} aria-hidden="true"/>{time?<>Recorded <time dateTime={row.createdAt!}>{time}</time></>:'Time not recorded'}</p><p className="payment-history-method">{cash?<Banknote size={14} aria-hidden="true"/>:<CreditCard size={14} aria-hidden="true"/>}{method}{simulated&&<span>· No external charge</span>}</p></div>
    <div className="payment-history-value"><p><strong>{Number(row.finalAmount).toLocaleString(locale)}</strong><span>MMK</span></p><span className="payment-history-state" data-status={state}><Icon size={14} aria-hidden="true"/>{stateLabel(row.status)}</span></div>
   </div>
-  <details className="payment-history-details"><summary>Receipt details<ChevronDown size={15} aria-hidden="true"/></summary><dl><dt>Receipt reference</dt><dd>{row.id}</dd></dl></details>
+  <details className="payment-history-details"><summary>Receipt details<ChevronDown size={15} aria-hidden="true"/></summary><dl><dt>Receipt reference</dt><dd>{row.id}</dd>{row.staff && <><dt>Employee</dt><dd>{row.staff}</dd></>}{row.confirmedById && <><dt>Employee ID</dt><dd>{row.confirmedById}</dd></>}{row.externalReference && <><dt>Online transaction reference</dt><dd>{row.externalReference}</dd></>}</dl></details>
  </article>;
 }
 

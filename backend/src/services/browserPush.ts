@@ -75,6 +75,7 @@ export async function dispatchBrowserPush(db:PrismaClient,sender:PushSender=webp
  return {delivered};
 }
 export function startBrowserPushWorker(db:PrismaClient) {
+ if(!pushConfiguration())console.warn('Browser push is not configured: configure a matching persistent VAPID key pair and subject. In-app notifications remain available.');
  let busy=false;
  const run=async()=>{if(busy||!pushConfiguration())return;busy=true;try{await dispatchBrowserPush(db);}catch{console.error('Browser notification delivery could not refresh; pending deliveries will retry.');}finally{busy=false;}};
  const timer=setInterval(()=>void run(),5000);timer.unref();void run();return()=>clearInterval(timer);

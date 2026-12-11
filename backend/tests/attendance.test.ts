@@ -1,3 +1,5 @@
+import { recordManualBadmintonVisit } from '../src/services/badmintonManualCheckIn.js';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -78,7 +80,8 @@ test('attendance comes from package check-in and weekly classes, with private co
     });
     let visitId: string;
     await t.test('staff package check-in links a multi-court weekly class once and preserves its original snapshot', async () => {
-      const visit = await checkInTransaction(db, tx => createBadmintonVisit(tx, social.id, fo.id));
+      const requestKey=randomUUID();
+      const visit = await recordManualBadmintonVisit(db,fo.id,{enrollmentId:social.id,requestKey});
       visitId = visit.checkInId;
       assert.equal(visit.enrollment.sessionsRemaining, 9);
       const rows = (await (await request(member, month)).json()).records;
@@ -88,7 +91,7 @@ test('attendance comes from package check-in and weekly classes, with private co
       await db.courtBlock.updateMany({ where: { id: { in: blocks.map(block => block.id) } }, data: { title: 'Renamed weekly class', effectiveUntil: '2020-01-01' } });
       const history = (await (await request(member, month)).json()).records;
       assert.equal(history[0].title, 'Social weekly class'); assert.equal(history[0].weeklyClass.start, '09:00');
-      await assert.rejects(checkInTransaction(db, tx => createBadmintonVisit(tx, social.id, fo.id)), (error: any) => error.code === 'ALREADY_CHECKED_IN');
+      assert.equal((await recordManualBadmintonVisit(db,fo.id,{enrollmentId:social.id,requestKey})).checkInId,visitId);
       assert.equal((await db.badmintonEnrollment.findUniqueOrThrow({ where: { id: social.id } })).sessionsRemaining, 9);
     });
     await t.test('QR redemption uses the same weekly attendance source, privacy and filters', async () => {

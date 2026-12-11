@@ -1,3 +1,5 @@
+import { newDeskCustomerInput, resolveDeskCustomer } from './deskCustomer.js';
+import { notifyBadmintonStaff } from './notificationEvents.js';
 import { privateCourseDeadline } from './privateCoursePolicy.js';
 import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient, Role } from "@prisma/client";
@@ -13,7 +15,8 @@ const hash = (input: unknown) =>
   createHash("sha256").update(JSON.stringify(input)).digest("hex");
 export const staffCourseInput = z
   .object({
-    memberId: z.string().min(1),
+    memberId: z.string().min(1).optional(),
+    newCustomer: newDeskCustomerInput.optional(),
     courseId: z.string().min(1),
     coachId: z.string().min(1),
     courtId: z.string().min(1),
@@ -25,7 +28,7 @@ export const staffCourseInput = z
     notes: z.string().max(2000).optional(),
     requestKey: z.string().min(16).max(100),
   })
-  .strict();
+  .strict().refine(value => Boolean(value.memberId) !== Boolean(value.newCustomer), { message: "Choose a member or enter a new customer." });
 export async function lockCourseBooking(tx: Tx, id: string, actor?: Actor) {
   await tx.$executeRaw`UPDATE "Booking" SET "id"="id" WHERE "id"=${id}`;
   const b = await tx.booking.findUnique({
@@ -137,6 +140,7 @@ export async function createStaffCourse(
       include: { privateCoursePayment: true },
     });
   };
+  if (b.newCustomer && !['admin', 'badminton_fo'].includes(actor.role)) throw fail(403, 'Only authorized front-office staff can create customers.');
   const previous = await replay();
   if (previous) return previous;
   try {
@@ -153,7 +157,7 @@ export async function createStaffCourse(
         await tx.$executeRaw`UPDATE "Court" SET "status"="status" WHERE "id"=${b.courtId}`;
         await tx.$executeRaw`UPDATE "Coach" SET "status"="status" WHERE "id"=${b.coachId}`;
         const [member, coach, course] = await Promise.all([
-          tx.user.findFirst({
+          b.newCustomer ? resolveDeskCustomer(tx, b.newCustomer) : tx.user.findFirst({
             where: {
               id: b.memberId,
               role: "member",
@@ -230,6 +234,7 @@ export async function createStaffCourse(
             },
           ],
         });
+        await notifyBadmintonStaff(tx, `private-created:${booking.id}`, 'New private course request', `${member.name} · ${course.title} · ${b.date} · ${b.time}`, `?booking=${booking.id}`, 'booking', booking.id, 'private-bookings');
         return tx.booking.findUniqueOrThrow({
           where: { id: booking.id },
           include: { privateCoursePayment: true },
