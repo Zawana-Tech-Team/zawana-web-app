@@ -11,12 +11,25 @@ const messages:Record<string,string>={
  'auth/session-expired':'The verification code has expired. Request a new code.',
  'auth/missing-verification-code':'Enter the verification code to continue.',
  'auth/network-request-failed':'Could not connect. Check your internet connection and try again.',
+ 'session_exchange_interrupted':'Sign-in verification timed out or was interrupted. Check your connection and retry verification.',
  'auth/popup-closed-by-user':'Sign-in was closed before it finished. Try again when you’re ready.',
  'auth/popup-blocked':'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.',
  'auth/cancelled-popup-request':'A sign-in window is already open. Finish it before trying again.',
  'auth/invalid-email':'Enter a valid email address.','auth/weak-password':'Choose a password with at least 8 characters.',
  'auth/requires-recent-login':'Please sign in again before changing your account.',
  'auth/account-exists-with-different-credential':'Try the sign-in method you previously used for this account.',
+ 'forbidden_origin':'Sign-in is unavailable from this website address. Open https://thezawana.com and try again.',
+ 'auth_database_unavailable':'Sign-in could not reach your account. Please try again shortly.',
+ 'auth_database_error':'Sign-in could not load your account. Please contact Zawana support with the reference below.',
+ 'auth_internal_error':'Sign-in could not be completed. Please try again shortly.',
+ 'auth_configuration':unavailable,'auth_verification_failed':unavailable,
+ 'session_required':'Your session has expired. Please sign in again.',
+ 'session_revoked':'Your session has expired. Please sign in again.',
+ 'invalid_proof':'Your session has expired. Please sign in again.',
+ 'auth/user-token-expired':'Your session has expired. Please sign in again.',
+ 'auth/id-token-expired':'Your session has expired. Please sign in again.',
+ 'auth/id-token-revoked':'Your session has expired. Please sign in again.',
+ 'auth/invalid-user-token':'Your session has expired. Please sign in again.',
  'auth_unavailable':unavailable,'auth/invalid-phone-number':'Enter a valid phone number, including the country code.',
 };
 export const SESSION_EXPIRED='Your session has expired. Please sign in again.';
@@ -27,6 +40,7 @@ export function authErrorMessage(error:unknown){
  let message=messages[code];
  if(!message){
   if(value?.status===429)message=messages.rate_limited;
+  else if(value?.status===500)message=messages.auth_internal_error;
   else if(value?.status===401)message=SESSION_EXPIRED;
   else if(value?.status===403)message='This account does not have permission to continue.';
   else if(value?.status===503||value?.status===502||value?.status===504||code.startsWith('auth/'))message=unavailable;

@@ -42,7 +42,9 @@ export function apiFailureDiagnostic(
   const code =
     typeof e.code === "string" && /^[A-Z][A-Z0-9_]{0,63}$/.test(e.code)
       ? e.code
-      : null;
+      : typeof e.errorCode === "string" && /^P\d{4}$/.test(e.errorCode)
+        ? e.errorCode
+        : null;
   const status =
     e.name === "ZodError"
       ? 400
@@ -84,23 +86,35 @@ export function apiFailureDiagnostic(
       "CourtDateOverride",
       "HolidayRate",
       "Notification",
+      "User",
+      "AuthIdentity",
+      "AuthSession",
+      "AuthRefreshToken",
+      "AuthAbuseCounter",
+      "AuthSecurityEvent",
+      "PendingRegistration",
+      "AuthChallenge",
     ].includes(String(meta.modelName))
       ? meta.modelName
       : null,
     category:
-      state === "42601"
-        ? "database_sql_syntax"
-        : state === "42P01" || code === "P2021"
-          ? "database_table_missing"
-          : state === "42703" || code === "P2022"
-            ? "database_column_missing"
-            : state === "23P01"
-              ? "database_overlap_constraint"
-              : code === "BOOKING_CONFLICT"
-                ? "booking_validation_conflict"
-                : isBookingDatabaseConflict(error)
-                  ? "database_contention"
-                  : "request_failure",
+      ["P1000", "P1001", "P1002", "P1017", "P2024", "P2037"].includes(code ?? "")
+        ? "database_unavailable"
+        : code === "FORBIDDEN_ORIGIN"
+          ? "authentication_origin_rejected"
+          : state === "42601"
+            ? "database_sql_syntax"
+            : state === "42P01" || code === "P2021"
+              ? "database_table_missing"
+              : state === "42703" || code === "P2022"
+                ? "database_column_missing"
+                : state === "23P01"
+                  ? "database_overlap_constraint"
+                  : code === "BOOKING_CONFLICT"
+                    ? "booking_validation_conflict"
+                    : isBookingDatabaseConflict(error)
+                      ? "database_contention"
+                      : "request_failure",
     ...(e.authDiagnostic && typeof e.authDiagnostic === "object" ? { authentication: sanitizedFirebaseDiagnostic(e.authDiagnostic) } : {}),
     conflictCount: Array.isArray(e.conflicts) ? e.conflicts.length : 0,
   };

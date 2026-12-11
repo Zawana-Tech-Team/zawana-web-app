@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { clientOrigins } from "./clientOrigins.js";
 
 export type AuthMode = "database" | "firebase";
 
@@ -21,14 +22,7 @@ const port = Number(process.env.PORT || 8000);
 if (!Number.isInteger(port) || port < 1 || port > 65535)
   throw new Error("PORT must be a valid TCP port number.");
 
-const clientUrls = process.env.CLIENT_URL?.split(",")
-  .map(value => value.trim())
-  .filter(Boolean) || ["http://localhost:5173"];
-if (process.env.NODE_ENV !== "production") {
-  for (const origin of ["http://localhost:8081", "http://127.0.0.1:8081"]) {
-    if (!clientUrls.includes(origin)) clientUrls.push(origin);
-  }
-}
+const clientUrls = clientOrigins(process.env.CLIENT_URL, process.env.NODE_ENV === "production");
 
 export const env = {
   authMode: authMode as AuthMode,

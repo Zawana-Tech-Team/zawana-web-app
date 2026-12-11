@@ -2,6 +2,11 @@ name: Continuous Deployment (CD)
 
 on:
   workflow_dispatch:
+    inputs:
+      request_reference:
+        description: Optional authentication request UUID to trace (read-only)
+        required: false
+        type: string
   workflow_run:
     workflows: [CI]
     branches: [main]
@@ -16,7 +21,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
     name: Deploy CI-verified revision to Zeus
     runs-on: ubuntu-latest
     steps:
@@ -56,12 +61,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Inspect the deployed runtime without changing accounts or configuration
+        env:
+          AUTH_REQUEST_REFERENCE: ${{ inputs.request_reference }}
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           port: ${{ secrets.SERVER_PORT || '22' }}
+          envs: AUTH_REQUEST_REFERENCE
           command_timeout: 5m
           script: |
             set -eu
@@ -79,16 +87,17 @@ jobs:
             const config=require('dotenv').parse(readFileSync(join(app.pm_cwd,'.env')));
             // dotenv does not override variables already injected by PM2.
             const env={...process.env,...config,...app.env};
-            const reference='22dcb150-1f99-4347-a293-81ebd9d86840';
-            const safeKeys=['event','timestamp','requestId','method','route','status','operation','code','sqlState','errorClass','model','category','attempt','durationMs'];
+            const reference=process.env.AUTH_REQUEST_REFERENCE||'';
+            if(reference&&!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(reference))throw Error('Request reference must be a UUID');
+            const safeKeys=['event','timestamp','requestId','method','route','status','operation','code','sqlState','errorClass','model','category','attempt','durationMs','authentication'];
             let matches=0;
             for(const file of new Set([app.pm_out_log_path,app.pm_err_log_path])){
-              if(!file||!existsSync(file))continue;
+              if(!reference||!file||!existsSync(file))continue;
               const lines=readFileSync(file,'utf8').split('\n');
               for(let i=0;i<lines.length;i++){
                 const line=lines[i];if(!line.includes(reference))continue;matches++;
                 let record;try{record=JSON.parse(line.slice(line.indexOf('{')))}catch{}
-                console.log(JSON.stringify({check:'request_trace',line:i+1,structured:!!record,...Object.fromEntries(safeKeys.filter(key=>record&&Object.hasOwn(record,key)).map(key=>[key,record[key]])),...(record?.authDiagnostic?{authDiagnostic:record.authDiagnostic}:{})}));
+                console.log(JSON.stringify({check:'request_trace',line:i+1,structured:!!record,...Object.fromEntries(safeKeys.filter(key=>record&&Object.hasOwn(record,key)).map(key=>[key,record[key]]))}));
               }
             }
             console.log(JSON.stringify({check:'request_trace_summary',matches,reference,runtimeNode:app.node_version,cwd:app.pm_cwd,configDiffersFromInjected:Object.keys(config).filter(key=>app.env?.[key]!==undefined&&String(app.env[key])!==config[key])}));
@@ -107,10 +116,15 @@ jobs:
                   return {role,total:matching.length,active:matching.filter(user=>user.active).length,canonicalUidPresent:matching.filter(user=>!!user.firebaseUid).length,conflictingCanonicalBindings:matching.filter(user=>user.firebaseUid&&identities.some(identity=>identity.value===user.firebaseUid&&identity.userId!==user.id)).length};
                 });
                 console.log(JSON.stringify({check:'database_identity_roles',ok:true,roles}));
+                const { getFirebaseIdentity }=await import('./src/services/firebaseAdmin.ts');
+                const staff=users.filter(user=>user.role==='badminton_fo'&&user.active&&user.firebaseUid);
+                let verified=0,disabled=0;const failures=[];
+                for(const user of staff){try{const identity=await getFirebaseIdentity(user.firebaseUid);verified++;if(identity.disabled)disabled++}catch(error){failures.push({code:error.code||'UNKNOWN',status:error.statusCode||500})}}
+                console.log(JSON.stringify({check:'badminton_fo_firebase_sync',activeCanonicalAccounts:staff.length,verified,disabled,failures}));
               } catch(error) {console.log(JSON.stringify({check:'database_identity_roles',ok:false,code:error.code||'UNKNOWN',errorClass:error.name}));process.exitCode=1}
               finally {await db.$disconnect()}
             `;
-            const databaseResult=spawnSync(app.exec_interpreter||process.execPath,['--input-type=module','-e',databaseScript],{cwd:app.pm_cwd,env,encoding:'utf8',timeout:20000});
+            const databaseResult=spawnSync(app.exec_interpreter||process.execPath,['--import','tsx','--input-type=module','-e',databaseScript],{cwd:app.pm_cwd,env,encoding:'utf8',timeout:35000});
             console.log(databaseResult.stdout);if(databaseResult.error)console.log(JSON.stringify({check:'database_diagnostic_timeout',code:databaseResult.error.code}));
             console.log(JSON.stringify({check:'runtime_auth_fields',passwordKeyConfigured:!!env.FIREBASE_WEB_API_KEY,projectConfigured:!!(env.FIREBASE_PROJECT_ID||env.GOOGLE_CLOUD_PROJECT),serviceCredentialConfigured:!!(env.FIREBASE_CLIENT_EMAIL&&env.FIREBASE_PRIVATE_KEY),credentialFileConfigured:!!env.GOOGLE_APPLICATION_CREDENTIALS}));
             const result=spawnSync(app.exec_interpreter||process.execPath,['--import','tsx','scripts/auth-diagnostics.ts'],{cwd:app.pm_cwd,env,encoding:'utf8'});
