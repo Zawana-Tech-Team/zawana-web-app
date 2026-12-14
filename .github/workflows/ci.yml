@@ -171,6 +171,14 @@ jobs:
         run: node scripts/test-coach-workspace-browser.mjs
         env:
           PRIVATE_QA_ARTIFACT_DIR: artifacts/coach-workspace
+      - name: Member and staff profile editing
+        run: node scripts/test-profile-browser.mjs
+        env:
+          COURT_QA_ARTIFACT_DIR: artifacts/portal-profiles
+      - name: Coach notification routing and booking actions
+        run: node scripts/test-member-coach-notification-actions-browser.mjs
+        env:
+          COURT_DESK_ARTIFACTS: artifacts/coach-notifications
       - name: Photography homepage and responsive behavior
         run: pnpm run test:cinematic:browser
         env:
@@ -192,6 +200,8 @@ jobs:
             artifacts/pwa-webkit
             artifacts/coach-availability
             artifacts/coach-workspace
+            artifacts/portal-profiles
+            artifacts/coach-notifications
             artifacts/photography
             artifacts/public-content
             artifacts/attendance-records

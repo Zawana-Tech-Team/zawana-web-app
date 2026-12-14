@@ -21,6 +21,7 @@ export function CoachBookings(_props: { notify: (s: string) => void }) {
   const changeTab=(value:string)=>{const next=new URLSearchParams(params);next.set('activity',value);if(value==='bookings')next.delete('proposal');setParams(next);};
   const bookingRevision = useBookingRevision();
   const loadVersion = useRef(0);
+  useEffect(()=>{if(bookingId){setPage(1);setFilters({q:'',status:'',from:'',to:''});}},[bookingId]);
   const [loading,setLoading]=useState(true);
   const [rows, setRows] = useState<any[]>([]),
     [error, setError] = useState(''),
@@ -108,7 +109,7 @@ export function CoachBookings(_props: { notify: (s: string) => void }) {
 </div></details>
     {loading&&!rows.length&&<p role="status" className="coach-workspace-empty">Loading assigned bookings…</p>}
 
-    <div className="coach-booking-list" aria-label="Assigned bookings">{rows.map(b=><article key={b.id} className="coach-booking-row">
+    <div className="coach-booking-list" aria-label="Assigned bookings">{rows.map(b=><article key={b.id} className="coach-booking-row" data-linked={b.id===bookingId||undefined}>
       <div className="coach-booking-person"><h2>{b.user?.name||'Member'}</h2><p>{b.title}</p></div>
       <div className="coach-booking-schedule"><strong>{formatBookingDate(b.date,{day:'numeric',month:'short',year:'numeric'},'en-GB')}</strong><p>{b.time}</p><small>{b.court?.name||b.location}</small></div>
       <div className="coach-booking-state">{b.status==='PENDING_COACH_CONFIRMATION'?<ActionRequiredIndicator bookingId={b.id}/>:<BookingStatusBadge status={b.status}/>}{b.paymentExpiresAt&&b.status==='AWAITING_PAYMENT'&&<p>Payment due {new Date(b.paymentExpiresAt).toLocaleString('en-GB',{timeZone:'Asia/Yangon',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</p>}</div>
@@ -116,7 +117,7 @@ export function CoachBookings(_props: { notify: (s: string) => void }) {
     </article>)}</div>
 
     {!loading && !rows.length && !error &&
-      <Card className="mt-4 p-8 text-center text-sm text-zawana-500">No private course sessions assigned to this coach account.</Card>}
+      <Card className="mt-4 p-8 text-center text-sm text-zawana-500">{bookingId?'This booking is unavailable or is no longer assigned to you. Use Show all bookings to continue.':'No private course sessions assigned to this coach account.'}</Card>}
     <Pagination
       page={page}
       totalPages={pageInfo.totalPages || 0}

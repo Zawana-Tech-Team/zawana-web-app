@@ -114,7 +114,7 @@ try {
   const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
   browser = await chromium.launch({
     headless: true,
-    ...(existsSync(chrome) ? { executablePath: chrome } : {}),
+    ...(existsSync(chrome) ? { channel: "chrome" } : {}),
   });
   const context = await createRegressionContext(browser, {
     viewport: { width: 1440, height: 1000 },

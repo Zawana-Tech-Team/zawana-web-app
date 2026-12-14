@@ -17,51 +17,7 @@
   color: var(--color-zawana-600);
   font-size: 14px;
 }
-.coach-overview {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-}
-.coach-overview > .zawana-card {
-  padding: 22px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 9px;
-  position: relative;
-}
-.coach-overview svg {
-  color: #827020;
-  position: absolute;
-  right: 18px;
-  top: 22px;
-}
-.coach-overview span {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-zawana-600);
-  padding-right: 24px;
-}
-.coach-overview strong {
-  font-size: 21px;
-  line-height: 1.35;
-}
-.coach-overview small,
-.coach-overview a {
-  font-size: 12px;
-  line-height: 1.5;
-}
-.coach-overview .coach-next {
-  background: var(--color-zawana-blue);
-  color: white;
-  border-color: var(--color-zawana-blue);
-}
-.coach-overview .coach-next span {
-  color: var(--color-zawana-yellow);
-}
-.coach-overview .coach-next small {
-  color: #d7d6e6;
-}
+
 .coach-calendar-controls {
   padding: 20px 24px;
   display: grid;
@@ -107,25 +63,7 @@
   color: var(--color-zawana-yellow);
   border-color: var(--color-zawana-blue);
 }
-.coach-calendar-legend {
-  display: flex;
-  gap: 10px 18px;
-  flex-wrap: wrap;
-}
-.coach-calendar-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--color-zawana-600);
-}
-.coach-calendar-legend i {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  background: var(--event-bg);
-  border: 1px solid var(--event-border, var(--event-bg));
-}
+
 [data-tone="available"] {
   --event-bg: white;
   --event-border: #8b91a7;
@@ -227,13 +165,7 @@
   outline-offset: 3px;
 }
 .coach-focus-event[data-tone="off-duty"] {
-  background: repeating-linear-gradient(
-    135deg,
-    #303448,
-    #303448 14px,
-    #383d52 14px,
-    #383d52 28px
-  );
+  background: #303448;
 }
 .coach-event-link {
   display: flex;
@@ -284,6 +216,7 @@
   font-size: 13px;
 }
 .coach-week {
+  --coach-hour-height: 40px;
   overflow: hidden;
 }
 .coach-week-scroll {
@@ -307,7 +240,7 @@
   border-bottom: 1px solid var(--color-zawana-border);
 }
 .coach-week-heading > * {
-  padding: 16px 6px;
+  padding: 8px 6px;
   text-align: center;
   font-size: 12px;
   color: var(--color-zawana-600);
@@ -315,8 +248,8 @@
 }
 .coach-week-heading b {
   display: block;
-  font-size: 20px;
-  margin-top: 6px;
+  font-size: 16px;
+  margin-top: 4px;
   color: var(--color-zawana-blue);
 }
 .coach-week-heading [data-today="true"] {
@@ -328,7 +261,7 @@
 }
 .coach-hour {
   display: block;
-  height: 96px;
+  height: var(--coach-hour-height);
   border-bottom: 1px solid var(--color-zawana-border);
   padding: 6px;
   font-size: 10px;
@@ -336,7 +269,7 @@
 }
 .coach-slot {
   display: block;
-  height: 96px;
+  height: var(--coach-hour-height);
   width: 100%;
   border-bottom: 1px solid var(--color-zawana-border);
   background: white;
@@ -365,7 +298,7 @@
   border: 1px solid var(--event-border, var(--event-bg));
   border-left: 3px solid var(--color-zawana-yellow);
   border-radius: 9px;
-  padding: 6px 8px;
+  padding: 3px 6px;
   overflow: auto;
   z-index: 2;
 }
@@ -482,11 +415,6 @@
     font-size: 16px;
   }
 }
-@media (max-width: 1100px) {
-  .coach-overview {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 @media (max-width: 600px) {
   .coach-calendar {
     gap: 16px;
@@ -507,25 +435,7 @@
   .coach-calendar-navigation input {
     width: 26px;
   }
-  .coach-overview {
-    gap: 10px;
-  }
-  .coach-overview > .zawana-card {
-    padding: 16px;
-  }
-  .coach-overview strong {
-    font-size: 16px;
-  }
-  .coach-overview svg {
-    display: none;
-  }
-  .coach-overview span {
-    padding: 0;
-    font-size: 11px;
-  }
-  .coach-overview small {
-    font-size: 10px;
-  }
+
   .coach-focus-heading h2 {
     font-size: 18px;
   }
@@ -609,12 +519,10 @@
   }
 }
 
-
 /* One bounded calendar surface on phones; desktop views keep their existing grid. */
 .coach-calendar-date-picker{position:relative;display:grid;place-items:center;width:38px;height:44px;border:1px solid var(--color-zawana-border);border-radius:9px;color:var(--color-zawana-blue);background:white;cursor:pointer}.coach-calendar-date-picker:focus-within{outline:2px solid var(--color-zawana-blue);outline-offset:2px}.coach-calendar-navigation .coach-calendar-date-picker input{position:absolute;inset:0;opacity:0;width:100%;height:100%;min-height:0;padding:0;border:0;cursor:pointer}.coach-calendar-date-picker input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 .coach-calendar-frame{display:contents}.coach-mobile-filter,.coach-calendar-label-short{display:none}
-.coach-calendar-status-guide summary{font-size:11px;color:var(--color-zawana-600);cursor:pointer;min-height:30px;align-content:center}
-.coach-calendar-status-guide[open] .coach-calendar-legend{padding-top:10px}
+
 @media(max-width:600px){
  .workspace-page:has(.coach-calendar){padding:12px}
  .workspace-page:has(.coach-calendar)>.workspace-page__heading{margin-bottom:14px}
@@ -624,12 +532,7 @@
  .coach-calendar-heading{justify-content:flex-end}.coach-calendar-heading>p{display:none}
  .coach-calendar-heading>.zawana-button{font-size:12px;min-height:40px;padding:9px 12px}
  .coach-calendar-frame{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;background:white;border:1px solid var(--color-zawana-border);border-radius:18px;overflow:auto;max-height:min(680px,calc(100svh - 280px));overscroll-behavior:contain;align-content:start}
- .coach-overview{gap:0;border-bottom:1px solid var(--color-zawana-border);grid-template-columns:repeat(2,minmax(0,1fr))}
- .coach-overview>.zawana-card{border:0;border-radius:0;box-shadow:none;padding:10px 12px;gap:3px;background:transparent;color:var(--color-zawana-blue);border-bottom:1px solid var(--color-zawana-border)}
- .coach-overview>.zawana-card:nth-child(odd){border-right:1px solid var(--color-zawana-border)}
- .coach-overview>.zawana-card:nth-last-child(-n+2){border-bottom:0}
- .coach-overview strong{font-size:13px;line-height:1.4;overflow-wrap:anywhere}.coach-overview span{font-size:10px;color:var(--color-zawana-600)}
- .coach-overview small{display:none}.coach-overview a{font-size:10px}.coach-overview .coach-next{background:#f9f6e9}.coach-overview .coach-next span{color:var(--color-zawana-600)}
+
  .coach-calendar-controls{border:0;border-radius:0;box-shadow:none;padding:12px;gap:10px;border-bottom:1px solid var(--color-zawana-border)}
  .coach-calendar-toolbar{gap:10px;padding:0;border:0}.coach-calendar-toolbar>.premium-segments button{padding:6px;font-size:11px;min-height:38px}
  .coach-calendar-navigation{grid-template-columns:44px 32px minmax(0,1fr) 32px 36px;gap:3px}
@@ -639,7 +542,7 @@
  .coach-calendar-label-full,.coach-calendar-filters{display:none}.coach-calendar-label-short{display:inline}
  .coach-mobile-filter{display:flex;gap:8px;align-items:center;font-size:11px;color:var(--color-zawana-600)}
  .coach-mobile-filter select{flex:1;min-width:0;min-height:40px;border:1px solid var(--color-zawana-border);border-radius:9px;padding:7px 10px;background:white;color:var(--color-zawana-blue);font-size:12px}
- .coach-calendar-status-guide summary{min-height:26px;font-size:10px}
+
  .coach-focus,.coach-month,.coach-week{border:0;border-radius:0;box-shadow:none}
  .coach-focus{padding:12px}.coach-focus-heading{padding:0 0 10px;margin:0 0 10px;display:block}.coach-focus-heading>div:first-child{display:none}
  .coach-focus-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.coach-focus-days button{min-width:0;font-size:10px;padding:5px 2px;min-height:40px;border-radius:8px}
@@ -649,15 +552,13 @@
  .coach-selection{margin:10px;border-radius:10px;font-size:11px;padding:10px}.coach-selection button{font-size:11px;min-height:40px}
 }
 
-
 .coach-week-days,.coach-week-selected-heading{display:none}
 @media(max-width:600px){
  .coach-calendar-frame:has(.coach-week){display:flex;flex-direction:column;height:min(680px,calc(100svh - 280px));overflow:hidden}
- .coach-calendar-frame:has(.coach-week)>.coach-overview{display:none}
  .coach-calendar-frame:has(.coach-week)>.coach-calendar-controls,.coach-calendar-frame:has(.coach-week)>.coach-selection{flex-shrink:0}
- .coach-calendar-frame>.coach-week{--coach-hour-height:64px;display:flex;flex:1;min-height:0;flex-direction:column;overflow:hidden}
+ .coach-calendar-frame>.coach-week{--coach-hour-height:40px;display:flex;flex:1;min-height:0;flex-direction:column;overflow:hidden}
  .coach-week-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;padding:8px;flex-shrink:0;border-bottom:1px solid var(--color-zawana-border)}
- .coach-week-days button{position:relative;display:grid;justify-items:center;gap:2px;min-width:0;min-height:52px;padding:5px 1px;border-radius:9px;border:1px solid transparent;color:var(--color-zawana-blue);background:#f7f8fa}
+ .coach-week-days button{position:relative;display:grid;justify-items:center;gap:2px;min-width:0;min-height:44px;padding:4px 1px;border-radius:9px;border:1px solid transparent;color:var(--color-zawana-blue);background:#f7f8fa}
  .coach-week-days button span{font-size:9px}.coach-week-days button b{font-size:13px;line-height:1.3}
  .coach-week-days button[aria-pressed="true"]{background:var(--color-zawana-blue);color:white;border-color:var(--color-zawana-blue)}
  .coach-week-days button[data-today="true"]:not([aria-pressed="true"]){border-color:var(--color-zawana-yellow)}
@@ -667,10 +568,51 @@
  .coach-week .coach-week-scroll{flex:1;min-height:0;max-height:none;overflow-x:hidden;overflow-y:auto}
  .coach-week-inner{min-width:0;width:100%}.coach-week-heading{display:none}
  .coach-week-selected-heading{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:48px minmax(0,1fr);background:#f7f8fa;border-bottom:1px solid var(--color-zawana-border);font-size:11px;color:var(--color-zawana-blue)}
- .coach-week-selected-heading>*{padding:10px 6px;text-align:center;min-width:0}
+ .coach-week-selected-heading>*{padding:8px 6px;text-align:center;min-width:0}
  .coach-week-grid{grid-template-columns:48px minmax(0,1fr)}.coach-day-column:not([data-selected-day="true"]){display:none}
  .coach-week .coach-hour,.coach-week .coach-slot{height:var(--coach-hour-height)}
- /* Historical cancellations must not cover a current session at the same time. */
- .coach-week .coach-timetable-event[data-tone="cancelled"]{z-index:1}
- .coach-week .coach-timetable-event .coach-event-link strong{font-size:12px}.coach-week .coach-timetable-event{padding:6px 10px}
+ .coach-week .coach-timetable-event .coach-event-link strong{font-size:12px}.coach-week .coach-timetable-event{padding:3px 8px}
+}
+
+/* Keep the schedule itself as the primary surface. */
+.coach-calendar{gap:16px}.coach-calendar-controls{box-shadow:none;border-radius:12px;padding:16px;gap:12px}.coach-calendar-toolbar{padding-bottom:12px}.coach-focus{padding:16px;box-shadow:none}.coach-focus-heading h2{font-size:16px}.coach-focus-heading{margin-bottom:14px;padding-bottom:14px}.coach-focus-event{background:white;color:var(--color-zawana-blue);border:1px solid var(--color-zawana-border);border-left:3px solid var(--color-zawana-yellow);border-radius:9px}.coach-focus-event[data-tone="cancelled"]{color:var(--color-zawana-600)}.coach-focus-event[data-tone="off-duty"]{background:#f7f8fa}.coach-event-link{overflow-wrap:anywhere}.coach-calendar-heading>.zawana-button,.coach-focus-days button{min-height:44px}.coach-calendar-frame{display:grid;gap:12px;min-width:0}.coach-calendar-date-picker{width:44px;height:44px}
+@media(max-width:600px){.coach-calendar-frame{gap:0;max-height:none;overflow:visible}.coach-calendar-frame:has(.coach-week){height:min(760px,calc(100svh - 200px))}.coach-calendar-controls{border-radius:0;padding:12px}.coach-calendar-navigation{grid-template-columns:44px 44px minmax(0,1fr) 44px 44px;gap:0}.coach-calendar-navigation>button[aria-label],.coach-calendar-navigation>button:first-child,.coach-mobile-filter select,.coach-calendar-toolbar>.premium-segments button{min-height:44px}.coach-focus-days button{min-height:44px}.coach-calendar-heading>.zawana-button{min-height:44px}}
+
+/* Compact week events retain their full description and session-detail links. */
+.coach-timetable-event .coach-event-link>span:not(.coach-event-time),
+.coach-timetable-event .coach-event-link>small{display:none}
+.coach-timetable-event .coach-event-link{min-height:0;gap:1px}
+.coach-week .coach-timetable-event .coach-event-link .coach-event-time{font-size:9px;line-height:1.2}
+.coach-week .coach-timetable-event .coach-event-link strong{font-size:10px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Historical cancellations must not cover a current session at the same time. */
+.coach-week .coach-timetable-event[data-tone="cancelled"]{z-index:1}
+
+/* Compact calendar controls, scoped to the coach scheduling page. */
+.coach-calendar-heading{justify-content:flex-end;gap:0}
+.coach-calendar .coach-calendar-heading>.zawana-button{min-height:34px;padding:6px 10px;font-size:12px;gap:5px;border-radius:8px}
+.coach-calendar .coach-calendar-controls{padding:10px 12px;gap:8px;border-radius:10px}
+.coach-calendar .coach-calendar-toolbar{gap:8px;padding:0;border:0}
+.coach-calendar-toolbar>.premium-segments{padding:2px;gap:2px}
+.coach-calendar .coach-calendar-toolbar>.premium-segments button{min-height:32px;padding:5px 10px;font-size:11px}
+.coach-calendar .coach-calendar-navigation{gap:2px}
+.coach-calendar .coach-calendar-navigation>.zawana-button{min-height:32px;padding:5px 8px;font-size:11px;border-radius:7px}
+.coach-calendar-navigation>button[aria-label]{width:32px;min-width:32px}
+.coach-calendar .coach-calendar-navigation h2{min-width:150px;font-size:12px}
+.coach-calendar .coach-calendar-date-picker{width:32px;height:32px;border-radius:7px}
+.coach-calendar .coach-calendar-filters{gap:5px}
+.coach-calendar .coach-calendar-filters button{min-height:30px;padding:4px 9px;font-size:11px;border-radius:7px}
+@media(max-width:600px){
+ .coach-calendar{gap:10px}
+ .coach-calendar .coach-calendar-heading>.zawana-button{min-height:36px;padding:6px 9px;font-size:11px}
+ .coach-calendar .coach-calendar-controls{padding:8px;gap:6px;border-radius:0}
+ .coach-calendar .coach-calendar-toolbar{gap:6px}
+ .coach-calendar .coach-calendar-toolbar>.premium-segments button{min-height:36px;padding:5px 6px;font-size:10px}
+ .coach-calendar .coach-calendar-navigation{grid-template-columns:42px 36px minmax(0,1fr) 36px 36px;gap:0}
+ .coach-calendar .coach-calendar-navigation>.zawana-button{min-height:36px;padding:5px 4px;font-size:10px}
+ .coach-calendar-navigation>button[aria-label]{width:36px;min-width:36px}
+ .coach-calendar .coach-calendar-navigation h2{min-width:0;font-size:10px}
+ .coach-calendar .coach-calendar-date-picker{width:36px;height:36px}
+ .coach-mobile-filter{gap:6px;font-size:10px}
+ .coach-calendar .coach-mobile-filter select{min-height:36px;padding:4px 8px;font-size:11px;border-radius:7px}
 }

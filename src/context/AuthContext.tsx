@@ -385,6 +385,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const updateAvatar = async (image: string) => {
     const result = await post<{ avatar: string }>('/profile/avatar', { image });
     setUser(u =>u ? { ...u, avatar: result.avatar } : u);
+    if (firebaseAuth?.currentUser)
+      await updateFirebaseProfile(firebaseAuth.currentUser, { photoURL: new URL(result.avatar, window.location.origin).href });
     return result.avatar;
   };
   const logout = async () => {

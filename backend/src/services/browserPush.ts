@@ -1,3 +1,4 @@
+import { notificationDestination } from './notificationDestination.js';
 import { createECDH, ECDH, timingSafeEqual } from 'node:crypto';
 import type { PrismaClient, Notification } from '@prisma/client';
 import * as webpush from 'web-push';
@@ -64,7 +65,7 @@ export async function dispatchBrowserPush(db:PrismaClient,sender:PushSender=webp
   const [current]=await notificationLifecycle(db,[notice]);
   if(!current.activeInInbox){await skip();continue;}
   try {
-   await sender({endpoint:sub.endpoint,keys:{auth:sub.auth,p256dh:sub.p256dh}},JSON.stringify({id:notice.id,userId:sub.userId,title:current.title,body:current.body.slice(0,500),url:notice.link||(sub.user.role==='member'?'/notifications':`/${sub.user.role.replaceAll('_','-')}/notifications`),sound:sub.sound}),{vapidDetails:configuration,TTL:3600,urgency:'normal',timeout:15000,topic:Buffer.from(notice.id).toString('base64url').slice(0,32)});
+   await sender({endpoint:sub.endpoint,keys:{auth:sub.auth,p256dh:sub.p256dh}},JSON.stringify({id:notice.id,userId:sub.userId,title:current.title,body:current.body.slice(0,500),url:notificationDestination(notice,sub.user.role)||(sub.user.role==='member'?'/notifications':`/${sub.user.role.replaceAll('_','-')}/notifications`),sound:sub.sound}),{vapidDetails:configuration,TTL:3600,urgency:'normal',timeout:15000,topic:Buffer.from(notice.id).toString('base64url').slice(0,32)});
    await db.browserPushDelivery.update({where:{id:delivery.id},data:{status:'DELIVERED',deliveredAt:new Date(),leaseUntil:null}});delivered++;
   }catch(error){
    const status=(error as {statusCode?:number}).statusCode;

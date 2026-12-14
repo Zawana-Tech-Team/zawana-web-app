@@ -64,6 +64,10 @@ export function Profile() {
       setError("Enter a name with at least two characters.");
       return;
     }
+    if (phone.trim() && !/^\+?\d{7,15}$/.test(phone.replace(/[\s().-]/g, ""))) {
+      setError("Enter a valid phone number with 7 to 15 digits.");
+      return;
+    }
     setBusy(true);
     setError("");
     setNotice("");
@@ -97,10 +101,11 @@ export function Profile() {
       : user?.role?.replaceAll("_", " ") || "Zawana account";
 
   return (
-    <Page title="Profile" eyebrow="Your account">
+    <Page title={user?.role === "member" ? "Profile" : "Edit profile"} eyebrow="Your account">
+      {['admin','coach','badminton_fo'].includes(user?.role || '') && <Link to="/settings" className="mb-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-zawana-blue underline underline-offset-4">← Back to Security & Settings</Link>}
       <PwaInstall/>
       <p className="mb-7 max-w-xl text-sm leading-relaxed text-zawana-500">
-        A little about you. Keep your details up to date for your next visit.
+        Keep your personal details and profile photo up to date.
       </p>
       <form
         onSubmit={save}
@@ -282,16 +287,14 @@ export function Profile() {
                 )}
               </span>
               <div className="flex items-center gap-2">
-                {changed && (
                   <Button
                     type="button"
                     variant="ghost"
-                    disabled={busy}
+                    disabled={busy || !changed}
                     onClick={discard}
                   >
-                    Discard
+                    {user?.role === "member" ? "Discard" : "Cancel"}
                   </Button>
-                )}
                 <Button
                   type="submit"
                   loading={busy}

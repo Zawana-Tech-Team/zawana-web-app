@@ -956,7 +956,17 @@ app.patch(
       if (!/^\+?\d{7,15}$/.test(body.phone))
         return res.status(400).json({ message: "Enter a valid phone number." });
     }
-    const updated = await prisma.user.update({ where: { id: req.user!.id }, data: body });
+    const updated = await prisma.$transaction(async tx => {
+      const user = await tx.user.update({ where: { id: req.user!.id }, data: body });
+      if (user.role === "coach") {
+        await tx.coach.updateMany({ where: { userId: user.id }, data: {
+          ...(body.name !== undefined ? { name: user.name } : {}),
+          ...(body.phone !== undefined ? { phone: user.phone || "" } : {}),
+        } });
+        if (body.name !== undefined) await tx.schedule.updateMany({ where: { coach: { is: { userId: user.id } } }, data: { person: user.name } });
+      }
+      return user;
+    });
     res.json(toSafeAppUser(updated));
   })
 );
@@ -966,7 +976,11 @@ app.post(
   asyncRoute(async (req: AuthRequest, res) => {
     const body = z.object({ image: z.string().min(1) }).parse(req.body);
     const avatar = await saveProfileImage(body.image, "profiles");
-    const updated = await prisma.user.update({ where: { id: req.user!.id }, data: { avatar } });
+    const updated = await prisma.$transaction(async tx => {
+      const user = await tx.user.update({ where: { id: req.user!.id }, data: { avatar } });
+      if (user.role === "coach") await tx.coach.updateMany({ where: { userId: user.id }, data: { imageUrl: avatar } });
+      return user;
+    });
     res.json({ avatar: updated.avatar });
   })
 );

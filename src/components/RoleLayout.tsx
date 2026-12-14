@@ -396,7 +396,7 @@ export default function RoleLayout({
             <div className="border-t border-zawana-border pt-4">
               <div className="mb-3 flex items-center gap-3 px-2 py-1">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-zawana-gold-soft text-xs font-bold text-zawana-accent">
-                  {initials(user?.name)}
+                  {user?.avatar ? <img src={user.avatar} alt="" className="h-9 w-9 rounded-xl object-cover" /> : initials(user?.name)}
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">
@@ -459,7 +459,7 @@ export default function RoleLayout({
           <div className="border-t border-zawana-border p-4">
             <div className="mb-3 flex items-center gap-3 px-1">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-zawana-gold-soft text-xs font-bold text-zawana-accent">
-                {initials(user?.name)}
+                {user?.avatar ? <img src={user.avatar} alt="" className="h-9 w-9 rounded-xl object-cover" /> : initials(user?.name)}
               </span>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">
@@ -507,7 +507,7 @@ export default function RoleLayout({
               <NotificationBell /><OperationalActionHealth/>
               <div className="hidden items-center gap-2 border-l border-zawana-border pl-3 sm:flex">
                 <span className="grid h-9 w-9 place-items-center rounded-xl bg-zawana-gold-soft text-xs font-bold text-zawana-accent">
-                  {initials(user?.name)}
+                  {user?.avatar ? <img src={user.avatar} alt="" className="h-9 w-9 rounded-xl object-cover" /> : initials(user?.name)}
                 </span>
                 <div className="max-w-40">
                   <p className="truncate text-xs font-semibold">{user?.name}</p>

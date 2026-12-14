@@ -66,6 +66,7 @@ const AdminManagement = lazy(() =>
 const PrivateCourse = lazy(() =>
   import('./pages/PrivateCourse').then(module => ({ default: module.PrivateCourse }))
 );
+const CoachCustomerDetails = lazy(() => import('./pages/CoachCustomerDetails'));
 const CoachFinance = lazy(() => import('./pages/CoachFinance'));
 const CoachCalendar = lazy(() =>
   import('./pages/CoachCalendar').then(module => ({ default: module.CoachCalendar }))
@@ -149,6 +150,13 @@ function PaymentRoute() {
   if (!user) return <Navigate to="/login" replace />;
   // The API enforces attempt ownership and authorized front-office access.
   return <Guard role={user.role}><PaymentStatus home={homeByRole[user.role]} /></Guard>;
+}
+
+function AccountProfile() {
+  const { user, loading } = useAuth();
+  if (loading) return <RouteLoading />;
+  if (!user) return <Navigate to="/login" replace />;
+  return <Guard role={user.role}><Profile /></Guard>;
 }
 
 function AccountSettings() {
@@ -386,9 +394,7 @@ export default function App() {
       <Route
         path="/profile"
         element={
-          <Guard role="member">
-            <Profile />
-          </Guard>
+          <AccountProfile />
         }
       />
       <Route path="/settings" element={<AccountSettings />} />
@@ -551,6 +557,7 @@ export default function App() {
       ].map(path => operational('cafe_fo', path))}
 
       {/* Professional portals */}
+      <Route path="/coach/clients/:customerId" element={<Guard role="coach"><CoachCustomerDetails /></Guard>} />
       <Route path="/coach/finance" element={<Guard role="coach"><CoachFinance /></Guard>} />
       <Route
         path="/coach/schedule"

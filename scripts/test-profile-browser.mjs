@@ -42,7 +42,7 @@ const ready = async url => {
 };
 try {
   execFileSync(join(root, 'backend/node_modules/.bin/prisma'), ['migrate', 'deploy'], { cwd: join(root, 'backend'), env, stdio: 'pipe' });
-  execFileSync(join(root, 'backend/node_modules/.bin/tsx'), ['tests/court-browser-fixture.ts'], { cwd: join(root, 'backend'), env, stdio: 'pipe' });
+  execFileSync(join(root, 'backend/node_modules/.bin/tsx'), ['tests/portal-profile-browser-fixture.ts'], { cwd: join(root, 'backend'), env, stdio: 'pipe' });
   const data = JSON.parse(readFileSync(fixture, 'utf8'));
   start(join(root, 'backend/node_modules/.bin/tsx'), ['src/server.ts'], join(root, 'backend'));
   start(join(root, 'node_modules/.bin/vite'), ['--host', '127.0.0.1', '--port', String(uiPort), '--strictPort'], root);
@@ -51,7 +51,7 @@ try {
     method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {})
   });
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-  browser = await chromium.launch({ headless: true, ...(existsSync(chrome) ? { executablePath: chrome } : {}) });
+  browser = await chromium.launch({ headless: true, ...(existsSync(chrome) ? { channel: 'chrome' } : {}) });
   const context = await createRegressionContext(browser, { viewport: { width: 1366, height: 1000 }, reducedMotion: 'reduce' });
   await context.addInitScript(token => localStorage.setItem('zawana_access_token', token), data.token);
   const page = await context.newPage();
@@ -91,13 +91,59 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Mobile layout overflows');
   await page.getByRole('link', { name: /Security & settings.*Manage how you sign in/ }).click();
   await page.waitForURL('**/settings');
+  for (const actor of data.profiles) {
+    const staffContext=await createRegressionContext(browser,{viewport:{width:390,height:844},reducedMotion:'reduce'});
+    await staffContext.addInitScript(token=>localStorage.setItem('zawana_access_token',token),actor.token);
+    const staff=await staffContext.newPage();staff.on('pageerror',error=>errors.push(error.message));
+    await staff.goto(`${ui}/settings`);
+    await staff.getByRole('heading',{name:'Profile management',exact:true}).waitFor();
+    assert.equal(await staff.locator('.workspace-sidebar a[href="/profile"]').count(),0);
+    await staff.getByRole('link',{name:'Edit profile',exact:true}).click();
+    await staff.waitForURL('**/profile');
+    await staff.getByRole('heading',{name:'Edit profile',exact:true}).waitFor();
+    assert.equal(await staff.getByRole('textbox',{name:'Full name',exact:true}).inputValue(),actor.name);
+    await staff.getByRole('textbox',{name:'Full name',exact:true}).fill('Cancel this change');
+    await staff.getByRole('button',{name:'Cancel',exact:true}).click();
+    assert.equal(await staff.getByRole('textbox',{name:'Full name',exact:true}).inputValue(),actor.name);
+    await staff.getByRole('textbox',{name:'Phone number',exact:true}).fill('invalid');
+    await staff.getByRole('button',{name:'Save changes',exact:true}).click();
+    await staff.getByRole('alert').filter({hasText:'Enter a valid phone number'}).waitFor();
+    await staff.getByRole('textbox',{name:'Full name',exact:true}).fill(`Updated ${actor.role}`);
+    await staff.getByRole('textbox',{name:'Phone number',exact:true}).fill('+95 9123456789');
+    await staff.getByRole('button',{name:'Save changes',exact:true}).click();
+    await staff.getByRole('status').filter({hasText:'Your profile was saved.'}).waitFor();
+    await staff.reload();await staff.getByRole('heading',{name:'Personal details',exact:true}).waitFor();
+    assert.equal(await staff.getByRole('textbox',{name:'Full name',exact:true}).inputValue(),`Updated ${actor.role}`);
+    assert.equal(await staff.getByRole('textbox',{name:'Phone number',exact:true}).inputValue(),'+959123456789');
+    for (const width of [320,390,768,1440]) {await staff.setViewportSize({width,height:900});assert.ok(await staff.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${actor.role} profile overflows at ${width}`);}
+    const restricted=await request('/profile',{token:actor.token,method:'PATCH',body:{role:'owner',email:'takeover@profile.test'}});assert.equal(restricted.status,400);
+    assert.equal((await(await request('/profile',{token:actor.token})).json()).role,actor.role);
+    if(actor.role==='coach'){
+      const coaches=await(await request('/coaches',{token:data.profiles.find(profile=>profile.role==='admin').token})).json();
+      const linked=(coaches.data||coaches).find(coach=>coach.userId===actor.id);assert.equal(linked.name,'Updated coach');assert.equal(linked.phone,'+959123456789');
+    }
+    await staff.getByLabel('Upload profile photo',{exact:true}).setInputFiles({name:'photo.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l1sAAAAASUVORK5CYII=','base64')});
+    await staff.getByRole('button',{name:'Undo photo change',exact:true}).waitFor();await staff.getByRole('button',{name:'Save changes',exact:true}).click();await staff.getByRole('status').filter({hasText:'Your profile was saved.'}).waitFor();
+    const saved=await(await request('/profile',{token:actor.token})).json();assert.ok(saved.avatar);
+    uploadedFiles.push(saved.avatar);
+    await staff.setViewportSize({width:390,height:844});await staff.getByRole('button',{name:'Open navigation',exact:true}).click();
+    const drawer=staff.getByRole('dialog',{name:'Mobile navigation',exact:true});
+    assert.equal(await drawer.getByRole('link',{name:/Edit profile/}).count(),0);
+    await drawer.getByRole('link',{name:'Security & settings',exact:true}).waitFor();
+    await staff.getByRole('button',{name:'Close menu',exact:true}).click();
+    await staff.getByRole('link',{name:'← Back to Security & Settings',exact:true}).click();
+    await staff.waitForURL('**/settings');await staff.getByRole('link',{name:'Edit profile',exact:true}).click();
+    await staff.screenshot({path:join(artifacts,`${actor.role}-profile.png`),fullPage:true});
+    await staffContext.close();
+  }
   assert.deepEqual(errors, []);
-  console.log('PASS Member navigation hides Gym Training; profile edit, discard, save persistence, email lock, photo preview/undo, file validation, security navigation and mobile layout');
+  console.log('PASS Member, Admin, Coach and Badminton FO profiles: initial values, cancel, save persistence, photo upload, contact validation, email lock, restricted-field rejection, coach profile synchronization, navigation and responsive layouts');
 } catch (error) {
   console.error(logs.slice(-5000));
   throw error;
 } finally {
   await browser?.close();
   for (const child of children) child.kill('SIGTERM');
+  for(const avatar of uploadedFiles){const name=new URL(avatar,ui).pathname.split('/').pop();if(name&&/^[a-zA-Z0-9._-]+$/.test(name))rmSync(join(root,'backend/uploads/profiles',name),{force:true});}
   rmSync(temp, { recursive: true, force: true });
 }
