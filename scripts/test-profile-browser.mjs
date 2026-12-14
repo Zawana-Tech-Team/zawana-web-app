@@ -136,6 +136,20 @@ try {
     await staff.screenshot({path:join(artifacts,`${actor.role}-profile.png`),fullPage:true});
     await staffContext.close();
   }
+  // Coach and FO use the same layout component: switching accounts must still
+  // discard the previous profile workspace instead of reusing its draft.
+  const switchContext=await createRegressionContext(browser,{viewport:{width:390,height:844},reducedMotion:'reduce'});
+  await switchContext.addInitScript(token=>{if(!localStorage.getItem('zawana_access_token'))localStorage.setItem('zawana_access_token',token);},data.profiles.find(actor=>actor.role==='coach').token);
+  const original=await switchContext.newPage(),switcher=await switchContext.newPage();
+  original.on('pageerror',error=>errors.push(error.message));
+  await original.goto(`${ui}/profile`);await original.getByRole('textbox',{name:'Full name',exact:true}).fill('Draft for the previous coach');
+  await switcher.goto(`${ui}/settings`);
+  await switcher.evaluate(token=>localStorage.setItem('zawana_access_token',token),data.profiles.find(actor=>actor.role==='badminton_fo').token);
+  await original.waitForFunction(()=>document.querySelector('input[autocomplete="name"]')?.value==='Updated badminton_fo');
+  assert.equal(new URL(original.url()).pathname,'/profile');
+  assert.ok(await original.locator('.workspace-sidebar a[href="/badminton-fo"]').count()>0);
+  assert.equal(await original.getByRole('textbox',{name:'Full name',exact:true}).inputValue(),'Updated badminton_fo');
+  await switchContext.close();
   assert.deepEqual(errors, []);
   console.log('PASS Member, Admin, Coach and Badminton FO profiles: initial values, cancel, save persistence, photo upload, contact validation, email lock, restricted-field rejection, coach profile synchronization, navigation and responsive layouts');
 } catch (error) {
