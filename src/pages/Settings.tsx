@@ -1,7 +1,7 @@
 import { PwaInstall } from '../components/pwa/PwaInstall';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
+import { UserRound, ArrowUpRight } from 'lucide-react';
 import { Button, Card, Page } from '../components/UI';
 import { useAuth } from '../context/AuthContext';
 import { get, setToken } from '../api';
@@ -85,25 +85,26 @@ export function Settings() {
     }
   };
 
-  return <Page title="Settings" eyebrow="Account and preferences">
+  return <Page title={["admin","coach","badminton_fo"].includes(user?.role || "") ? "Security & settings" : "Settings"} eyebrow="Account and preferences">
     <div aria-busy={busy || undefined}>
     <PwaInstall/>
     <div className="grid max-w-4xl gap-5">
-      <Card className="p-6">
-        <div className="flex items-start gap-4">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-zawana-accent/15">
-            <ShieldCheck />
-          </span>
-          <div>
-            <h2 className="text-lg font-black">Account</h2>
-            <p className="mt-1 text-sm text-zawana-500">
-              {user?.email} · {user?.role?.replaceAll('_', ' ')}
-            </p>
-            <Link
-              className="mt-3 inline-block text-sm font-bold text-zawana-accent"
-              to="/profile"
-            >Edit your profile</Link>
+      <Card className="p-5 sm:p-6">
+        <div className="flex flex-col items-stretch justify-between gap-5 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-1 items-start gap-4">
+            <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-zawana-blue text-white">
+              {user?.avatar ? <img src={user.avatar} alt="" className="h-full w-full object-cover" /> : <UserRound size={24} />}
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold">Profile management</h2>
+              <p className="mt-1 break-words text-sm font-medium">{user?.name}</p>
+              <p className="mt-1 break-all text-xs text-zawana-500">{user?.email}</p>
+              <p className="mt-3 max-w-lg text-sm leading-relaxed text-zawana-500">Update your photo, name and contact number.</p>
+            </div>
           </div>
+          <Link to="/profile" className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-zawana-gold bg-zawana-gold px-4 py-2.5 text-sm font-semibold text-zawana-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zawana-blue sm:w-auto">
+            Edit profile <ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
         </div>
       </Card>
       {authMode === 'firebase' &&

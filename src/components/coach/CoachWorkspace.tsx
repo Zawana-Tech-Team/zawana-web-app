@@ -1,39 +1,58 @@
 import { useOperationalActions } from '../../context/OperationalActionsContext';
-import { ActionRequiredIndicator, PendingActionCounter } from '../operational-actions/OperationalActionUI';
-import { useEffect, useState } from 'react';
+import { ActionRequiredIndicator } from '../operational-actions/OperationalActionUI';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, ClipboardList, ArrowUpRight, Users } from 'lucide-react';
+import { CalendarDays, Clock3, CheckCircle2, Users, Wallet } from 'lucide-react';
 import { get } from '../../api';
 import { useBookingRevision } from '../../hooks/useBookingRevision';
-import { bookingClock, bookingStart } from '../../utils/bookingTime';
+import { useBookingClock } from '../../hooks/useBookingClock';
+import { bookingStart } from '../../utils/bookingTime';
 import { shiftDateKey } from '../../utils/bookingDates';
 import { Button, Card } from '../UI';
+import { PortalSummaryCards } from '../portal/PortalSummaryCards';
 import { BookingStatusBadge } from '../BookingStatusBadge';
+import { calendarEvents, key, at, monday, clock, type CalendarData, type Booking } from './calendarModel';
 import './coach-workspace.css';
 
-type Session={id:string;title:string;date:string;time:string;status:string;user?:{name:string};court?:{name:string};location:string};
-type Data={sessions:Session[]};
-export function CoachWorkspace(){
- const { counts } = useOperationalActions();
- const revision=useBookingRevision(),date=bookingClock().date;
- const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0);
- useEffect(()=>{
-  let live=true;
-  void get<{bookings:Session[]}>(`/coach/calendar?start=${date}&end=${shiftDateKey(date,7)}`).then(calendar=>{
-   if(live){setData({sessions:[...calendar.bookings].sort((a,b)=>a.date.localeCompare(b.date)||bookingStart(a.time)-bookingStart(b.time))});setError('');}
-  }).catch(()=>{if(live)setError('Your schedule could not refresh. Check your connection and retry.');});
-  return()=>{live=false;};
- },[revision,date,retry]);
- const sessions=data?.sessions||[],today=sessions.filter(row=>row.date===date),upcoming=sessions.filter(row=>row.date>date&&row.status==='CONFIRMED').slice(0,5);
- const list=(items:Session[])=>items.map(row=><li key={row.id} className="coach-session"><div><strong>{row.time}</strong><p>{row.user?.name||'Member'} · {row.title}</p><small>{row.date} · {row.court?.name||row.location}</small></div><span><BookingStatusBadge status={row.status}/><ActionRequiredIndicator bookingId={row.id}/></span></li>);
- return <div className="coach-workspace">
-  {error&&<p role="alert" className="coach-workspace-error">{error}<Button variant="secondary" onClick={()=>setRetry(value=>value+1)}>Retry</Button></p>}
-  {!data&&!error&&<p role="status">Loading your schedule and requests…</p>}
-  <Card className="coach-workspace-today"><header><div><p className="coach-workspace-eyebrow">{new Date(`${date}T12:00:00`).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}</p><h2>Today’s schedule</h2></div><Link to="/coach/schedule">Open calendar <ArrowUpRight size={16} aria-hidden="true"/></Link></header>
-   {data&&(today.length?<ul>{list(today)}</ul>:<p className="coach-workspace-empty">No sessions today. Your upcoming sessions appear below.</p>)}
-  </Card>
-  <section className="coach-workspace-requests" aria-label="Pending coaching requests"><div><ClipboardList size={23} strokeWidth={1.5} aria-hidden="true"/><div><h2>{counts.coachRequests?'Needs your review':'You’re up to date'}<PendingActionCounter count={counts.coachRequests} label="Coach requests"/></h2><p>{counts.coachRequests?'Review new bookings and replacement proposals.':'No coaching requests need a response.'}</p></div></div>{counts.coachRequests>0&&<Link to="/coach/bookings"><Button>Review requests</Button></Link>}</section>
-  <Card className="coach-workspace-upcoming"><header><h2>Next seven days</h2><CalendarDays size={21} strokeWidth={1.5} aria-hidden="true"/></header>{data&&(upcoming.length?<ul>{list(upcoming)}</ul>:<p className="coach-workspace-empty">No upcoming confirmed sessions. Approved bookings will appear here.</p>)}</Card>
-  <nav className="coach-workspace-links" aria-label="Coach shortcuts"><Link to="/coach/clients"><Users size={18} aria-hidden="true"/>Your customers</Link></nav>
- </div>;
+export function CoachWorkspace() {
+  const { counts, loading: actionsLoading, error: actionsError } = useOperationalActions();
+  const revision = useBookingRevision(), now = useBookingClock(), date = now.date;
+  const weekStart = key(monday(at(date))), weekEnd = shiftDateKey(weekStart, 6);
+  const [data, setData] = useState<CalendarData | null>(null);
+  const [error, setError] = useState(''), [retry, setRetry] = useState(0);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let live = true;
+    setLoading(true);
+    void get<CalendarData>(`/coach/calendar?start=${weekStart}&end=${shiftDateKey(date, 7)}`)
+      .then(calendar => { if (live) { setData(calendar); setError(''); } })
+      .catch(() => { if (live) setError('Your schedule could not refresh. Check your connection and retry.'); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [revision, date, weekStart, retry]);
+  const events = useMemo(() => data ? calendarEvents(data) : [], [data]);
+  const todayEvents = events.filter(row => row.date === date && !['cancelled', 'blocked', 'off-duty'].includes(row.tone));
+  const scheduled = todayEvents.filter(row => row.tone !== 'pending');
+  const next = todayEvents.find(row => row.end > now.minute);
+  const sessions = [...(data?.bookings || [])].sort((a,b) => a.date.localeCompare(b.date) || bookingStart(a.time) - bookingStart(b.time));
+  const upcoming = sessions.filter(row => row.date > date && row.status === 'CONFIRMED').slice(0,5);
+  const available = !!data && !error && !loading;
+  const list = (items: Booking[]) => items.map(row => <li key={row.id} className="coach-session">
+    <div><strong>{row.time}</strong><p>{row.user?.name || 'Member'} · {row.title}</p><small>{row.date} · {row.court?.name || row.location}</small></div>
+    <span><BookingStatusBadge status={row.status}/><ActionRequiredIndicator bookingId={row.id}/></span>
+  </li>);
+  return <div className="coach-workspace">
+    {error && <p role="alert" className="coach-workspace-error">{error}<Button variant="secondary" onClick={() => setRetry(value => value+1)}>Retry</Button></p>}
+    {!data && !error && <p role="status">Loading your schedule and requests…</p>}
+    <section className="coach-dashboard-summary" aria-label="Coaching summary" aria-busy={loading}>
+      <PortalSummaryCards label="Your coaching overview" metrics={[
+        {label:"Today's sessions",value:available ? `${todayEvents.length} sessions` : '—',icon:Clock3,tone:'primary',note:available ? `${(scheduled.reduce((sum,row) => sum+row.end-row.start,0)/60).toLocaleString()} scheduled hours` : 'Your coaching schedule',action:{href:'/coach/schedule?view=day&date=today',label:"View today's schedule"}},
+        {label:'Confirmed this week',value:available ? `${events.filter(row => row.date >= weekStart && row.date <= weekEnd && row.tone === 'booked').length} sessions` : '—',icon:CheckCircle2,note:'This calendar week · Yangon time'},
+        {label:'Pending requests',value:actionsLoading || actionsError ? '—' : `${counts.coachRequests} awaiting action`,icon:CalendarDays,tone:'warning',note:<Link to="/coach/bookings">Review requests</Link>},
+        {label:'Next up',value:<span className="coach-summary-next">{available ? next ? `${clock(next.start)} · ${next.title}` : 'Room for your next session' : '—'}</span>,icon:CalendarDays,note:available ? next?.subtitle || 'Your upcoming activities appear here.' : 'Your next activity today'},
+      ]}/>
+    </section>
+    <Card className="coach-workspace-upcoming"><header><h2>Next seven days</h2><CalendarDays size={21} strokeWidth={1.5} aria-hidden="true"/></header>{data && (upcoming.length ? <ul>{list(upcoming)}</ul> : <p className="coach-workspace-empty">No upcoming confirmed sessions. Approved bookings will appear here.</p>)}</Card>
+    <nav className="coach-workspace-links" aria-label="Coach shortcuts"><Link to="/coach/clients"><Users size={18} aria-hidden="true"/>Your customers</Link><Link to="/coach/finance"><Wallet size={18} aria-hidden="true"/>Private-course finance</Link></nav>
+  </div>;
 }

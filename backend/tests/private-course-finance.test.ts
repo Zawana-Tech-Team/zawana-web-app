@@ -488,6 +488,13 @@ test("staff private course booking, finance and cash custody", async (t) => {
       assert.equal(finance.summary.cashHeld, 30000);
       assert.equal(finance.summary.received, 20000);
       assert.equal(finance.summary.revenue, 150000);
+      const revenue=await request(`${base}/package-revenue?coachId=untrusted`,"GET",undefined,coachSession.accessToken);
+      assert.equal(revenue.status,200);
+      assert.equal(revenue.value.packages.reduce((total:number,row:{revenue:number})=>total+row.revenue,0),150000);
+      assert.equal((await request(`${base}/package-revenue`,"GET",undefined,otherCoachToken)).value.packages.length,0);
+      assert.equal((await request(`${base}/package-revenue?from=2026-99-99`,"GET",undefined,coachSession.accessToken)).status,400);
+      assert.equal((await request(`${base}/package-revenue`)).status,403);
+
       assert.equal(finance.summary.personallyCollected, 50000);
       assert.equal(await db.transaction.count(), count);
     },

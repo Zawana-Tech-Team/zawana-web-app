@@ -66,6 +66,8 @@ const AdminManagement = lazy(() =>
 const PrivateCourse = lazy(() =>
   import('./pages/PrivateCourse').then(module => ({ default: module.PrivateCourse }))
 );
+const CoachCustomerDetails = lazy(() => import('./pages/CoachCustomerDetails'));
+const CoachFinance = lazy(() => import('./pages/CoachFinance'));
 const CoachCalendar = lazy(() =>
   import('./pages/CoachCalendar').then(module => ({ default: module.CoachCalendar }))
 );
@@ -150,6 +152,13 @@ function PaymentRoute() {
   return <Guard role={user.role}><PaymentStatus home={homeByRole[user.role]} /></Guard>;
 }
 
+function AccountProfile() {
+  const { user, loading } = useAuth();
+  if (loading) return <RouteLoading />;
+  if (!user) return <Navigate to="/login" replace />;
+  return <Guard role={user.role}><Profile /></Guard>;
+}
+
 function AccountSettings() {
   const { user, loading } = useAuth();
   if (loading) return <div className="p-8 text-sm text-zawana-500">Loading account…</div>;
@@ -184,7 +193,7 @@ export default function App() {
     <ScrollToTop />
     <><PackageReauthentication /><Routes>
       <Route path="/admin/course-finance" element={<Guard role="admin"><RemovedCourseFinance role="admin" /></Guard>} />
-      <Route path="/coach/course-finance" element={<Guard role="coach"><RemovedCourseFinance role="coach" /></Guard>} />
+      <Route path="/coach/course-finance" element={<Guard role="coach"><Navigate to="/coach/finance" replace /></Guard>} />
       <Route path="/badminton-fo/course-finance" element={<Guard role="badminton_fo"><RemovedCourseFinance role="badminton_fo" /></Guard>} />
 
       <Route path="/check-in" element={<QrCheckIn />} />
@@ -385,9 +394,7 @@ export default function App() {
       <Route
         path="/profile"
         element={
-          <Guard role="member">
-            <Profile />
-          </Guard>
+          <AccountProfile />
         }
       />
       <Route path="/settings" element={<AccountSettings />} />
@@ -550,6 +557,8 @@ export default function App() {
       ].map(path => operational('cafe_fo', path))}
 
       {/* Professional portals */}
+      <Route path="/coach/clients/:customerId" element={<Guard role="coach"><CoachCustomerDetails /></Guard>} />
+      <Route path="/coach/finance" element={<Guard role="coach"><CoachFinance /></Guard>} />
       <Route
         path="/coach/schedule"
         element={

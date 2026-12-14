@@ -50,10 +50,20 @@ try {
    assert.ok(booking.id);const initialReceipts=await db.transaction.findMany({orderBy:{id:'asc'}});
    const coach=await open(data.coachToken,'/coach/notifications');
    const notice=await db.notification.findFirstOrThrow({where:{entityId:booking.id,title:'New private course request'}});
+   await db.notification.update({where:{id:notice.id},data:{link:'/coach/schedule'}});
+   for(const width of [1440,390]){
+    await coach.setViewportSize({width,height:900});await coach.goto(`${ui}/coach/notifications`);
+    const linkedNotice=coach.locator(`[data-notification-id="${notice.id}"]`);
+    await linkedNotice.getByRole('link',{name:'Review request',exact:true}).click();
+    await coach.waitForURL(`**/coach/bookings?booking=${booking.id}`);
+    await coach.locator('.coach-booking-row[data-linked="true"]').waitFor();
+   }
+   await until(async()=>await db.notificationRead.count({where:{notificationId:notice.id}})===1);
+   await coach.goto(`${ui}/coach/bookings?booking=missing-record`);await coach.getByText('This booking is unavailable or is no longer assigned to you. Use Show all bookings to continue.',{exact:true}).waitFor();
    await coach.goto(`${ui}/coach`);await coach.getByRole('link',{name:'Review requests',exact:true}).waitFor();
    for(const width of [1440,768,390,320]){await coach.setViewportSize({width,height:900});assert.ok(await coach.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await coach.screenshot({path:join(artifacts,`coach-dashboard-${width}.png`),fullPage:true});}
-   await coach.goto(`${ui}/coach/schedule`);await coach.getByRole('heading',{name:'My calendar',exact:true}).waitFor();await coach.getByLabel('Calendar date',{exact:true}).fill(data.date);
-   for(const view of ['Day','Week','Month']){await coach.getByRole('group',{name:'Calendar view',exact:true}).getByRole('button',{name:view,exact:true}).click();assert.ok(await coach.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await coach.screenshot({path:join(artifacts,`coach-calendar-${view}-320.png`),fullPage:true});}
+   await coach.goto(`${ui}/coach/schedule`);await coach.getByRole('heading',{name:'Coach schedule & availability',exact:true}).waitFor();await coach.getByLabel('Calendar date',{exact:true}).fill(data.date);
+   for(const view of ['Day','Week','Month']){await coach.getByRole('group',{name:'Calendar view',exact:true}).getByRole('button',{name:`${view} view`,exact:true}).click();assert.ok(await coach.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await coach.screenshot({path:join(artifacts,`coach-calendar-${view}-320.png`),fullPage:true});}
    await coach.goto(`${ui}/coach/bookings?booking=${booking.id}`);await coach.locator('.coach-booking-row').waitFor();
    for(const width of [1440,768,390,320]){await coach.setViewportSize({width,height:900});assert.ok(await coach.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await coach.screenshot({path:join(artifacts,`coach-bookings-${width}.png`),fullPage:true});}
    await coach.goto(`${ui}/coach/notifications`);

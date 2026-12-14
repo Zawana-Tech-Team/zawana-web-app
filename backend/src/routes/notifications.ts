@@ -1,3 +1,4 @@
+import { notificationDestination } from '../services/notificationDestination.js';
 import { notificationStream } from '../services/notificationStream.js';
 import { deliverRefundNotifications } from '../services/bookingRefunds.js';
 import { Router } from 'express';
@@ -32,7 +33,7 @@ export function createNotificationRouter(db: PrismaClient = prisma, authenticate
     const items=rows.map((row,index)=>{
       const {recipientReads,...original}=row;
       const read=recipientReads.length>0||(row.userId===req.user!.id&&row.read);
-      return {...original,read,readAt:recipientReads[0]?.readAt||null,actionAvailable:lifecycle[index].activeInInbox,expiresAt:lifecycle[index].expiresAt};
+      return {...original,link:notificationDestination(original,req.user!.role),read,readAt:recipientReads[0]?.readAt||null,actionAvailable:lifecycle[index].activeInInbox,expiresAt:lifecycle[index].expiresAt};
     });
     res.setHeader('Cache-Control','no-store');
     res.json(query.page?{data:items,pagination:{page:query.page,limit:query.limit,total,totalPages:Math.ceil(total/query.limit)},unreadCount}:items);

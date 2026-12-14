@@ -189,8 +189,13 @@ try {
   assert.equal(await page.getByLabel('Full name', { exact: true }).inputValue(), 'Unsaved profile name');
 
   await second.evaluate(token => localStorage.setItem('zawana_access_token', token), data.foToken);
-  await until(async () => page.url().includes('/badminton-fo'), 'role switch resets workspace');
-  assert.equal(await page.getByLabel('Full name', { exact: true }).count(), 0);
+  // Profile is now a shared, authorized route. The account boundary must
+  // replace the member editor with the FO's own profile and portal navigation.
+  await page.getByRole('heading', { name: 'Edit profile', exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Full name', { exact: true }).inputValue(), 'Desk Cashier');
+  assert.equal(await page.getByRole('textbox', { name: 'Email address', exact: true }).inputValue(), 'cashier@example.test');
+  assert.ok(await page.locator('.workspace-sidebar a[href="/badminton-fo"]').count() > 0);
+  assert.equal(new URL(page.url()).pathname, '/profile');
   await second.evaluate(() => localStorage.removeItem('zawana_access_token'));
   await page.getByRole('heading', { name: 'Sign in to Zawana' }).waitFor();
   await second.close();

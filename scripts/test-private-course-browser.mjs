@@ -106,14 +106,14 @@ try {
   assert.deepEqual(errors, []);
   console.log('PASS Mobile layout, reduced motion and coach conflicts disable overlapping sessions on other courts');
 
-  // Finance routes remain API contracts; their removed screens redirect to booking history.
+  // FO finance retains booking history; coaches now have a read-only package revenue screen.
   const staffContext = await createRegressionContext(browser, { viewport: { width: 1440, height: 1000 } });
   await staffContext.addInitScript(token => localStorage.setItem('zawana_access_token', token), data.staffToken);
   const staffPage = await staffContext.newPage();
   const coachContext = await createRegressionContext(browser, { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   await coachContext.addInitScript(token => localStorage.setItem('zawana_access_token', token), data.coachToken);
   const coachPage = await coachContext.newPage();
-  for (const [screen,path,target] of [[staffPage,'/badminton-fo/course-finance','/badminton-fo/bookings'],[coachPage,'/coach/course-finance','/coach/bookings']]) {
+  for (const [screen,path,target] of [[staffPage,'/badminton-fo/course-finance','/badminton-fo/bookings'],[coachPage,'/coach/course-finance','/coach/finance']]) {
     screen.on('pageerror', error => errors.push(error.message));
     await screen.goto(ui+path);await screen.waitForURL(url=>url.pathname===target);
     assert.equal(await screen.locator('a[href*="course-finance"]').count(),0);
