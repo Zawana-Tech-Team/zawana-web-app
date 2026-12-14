@@ -495,7 +495,6 @@ test("staff private course booking, finance and cash custody", async (t) => {
       assert.equal((await request(`${base}/package-revenue?from=2026-99-99`,"GET",undefined,coachSession.accessToken)).status,400);
       assert.equal((await request(`${base}/package-revenue`)).status,403);
 
-      assert.equal(finance.packages.reduce((total:number,row:{revenue:number})=>total+row.revenue,0),150000);
       assert.equal(finance.summary.personallyCollected, 50000);
       assert.equal(await db.transaction.count(), count);
     },

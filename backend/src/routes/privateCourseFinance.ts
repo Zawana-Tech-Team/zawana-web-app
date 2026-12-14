@@ -506,7 +506,6 @@ export function createPrivateCourseFinanceRouter(db: PrismaClient, expire: () =>
         rows,
         settlements,
         actors,
-        packages: privateCourseRevenue(rows),
         summary: {
           revenue: sum(
             (b) =>

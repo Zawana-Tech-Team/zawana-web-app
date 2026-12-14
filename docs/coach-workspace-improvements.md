@@ -16,7 +16,7 @@ Paid sales include each paid/refunded booking once. Completed refunds reduce net
 
 - `GET /api/coach/customers?q=&page=&limit=` requires the coach role. Customer ownership and nested session reads are constrained by the authenticated user's coach profile, not query parameters. Only contact/display fields are selected; there are no account credentials, Firebase identifiers, clinical records or unrelated coach sessions in the response. Counts are filtered before pagination, with literal wildcard handling and validated paging.
 - `GET /api/staff/private-courses/package-revenue?from=&to=` uses the existing Admin/Badminton FO/Coach finance permissions. Coaches see only their own assigned bookings regardless of supplied coach IDs. It selects only the booking/payment fields needed for aggregation; it does not expose customer details. Dates are validated as calendar dates.
-- Both endpoints are uncached reads through the existing authenticated API. No schema migration, new payment operation, permission expansion, automatic mutation replay or persistence of customer/finance data was added. Existing finance responses also expose the additive package breakdown for authorized consumers.
+- Both endpoints are uncached reads through the existing authenticated API. No schema migration, new payment operation, permission expansion, automatic mutation replay or persistence of customer/finance data was added.
 
 ## Verification
 
