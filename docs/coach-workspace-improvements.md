@@ -2,7 +2,7 @@
 
 ## Experience
 
-- On phones up to 600 px, My calendar uses one bounded frame for its compact summary, view/date controls and schedule. The initial day view stays intact. Activity filtering becomes a dropdown; the status guide expands on request. Weekly slot selection, date navigation, unavailable-time editing and booking links retain their existing behavior. Larger screens retain the existing calendar grids.
+- On phones up to 600 px, My calendar uses one bounded frame for its compact summary, view/date controls and schedule. The initial day view stays intact. Activity filtering becomes a dropdown; the status guide expands on request. Weekly slot selection, date navigation, unavailable-time editing and booking links retain their existing behavior. On mobile, Week view shows a seven-day selector and one full-width day timetable, with activity/selection indicators and no sideways scrolling. Changing days preserves selected time slots. Larger screens retain the full seven-column week grid.
 - Customers now show actual phone/email details, call/email actions, assigned session counts and the latest session belonging to the signed-in coach. Search is case-insensitive across name/email/phone. Unique customer counts and pagination cover all assigned customers rather than only the first 100 bookings. Missing or invalid contact information has no invented contact link; internal `.invalid` walk-in aliases are not offered as email addresses.
 - Private-course finance is available from the coach navigation and dashboard, at `/coach/finance`. `/coach/course-finance` redirects there. It shows **total recorded paid revenue per package**, as requested, rather than personal pay or commission. Filter by session date, or use All dates.
 
@@ -32,6 +32,7 @@ Paid sales include each paid/refunded booking once. Completed refunds reduce net
 Screenshots use isolated QA data:
 
 - [Mobile calendar](previews/coach-calendar-mobile.png)
+- [Mobile week view](previews/coach-week-mobile.png)
 - [Customer contact card](previews/coach-customers-mobile.png)
 - [Package revenue](previews/coach-finance-mobile.png)
 

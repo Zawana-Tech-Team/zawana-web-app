@@ -428,7 +428,7 @@ export function CoachCalendar() {
               >
                 <ChevronLeft size={18} />
               </Button>
-              <h2><span className="coach-calendar-label-full">{label}</span><span className="coach-calendar-label-short">{view === "day" ? date.toLocaleDateString("en-GB", {day:"numeric",month:"short",year:"numeric"}) : label}</span></h2>
+              <h2><span className="coach-calendar-label-full">{label}</span><span className="coach-calendar-label-short">{view === "day" ? date.toLocaleDateString("en-GB", {day:"numeric",month:"short",year:"numeric"}) : view === "week" ? `${week[0].toLocaleDateString("en-GB",{day:"numeric",month:"short"})} – ${week[6].toLocaleDateString("en-GB",{day:"numeric",month:"short"})}` : label}</span></h2>
               <Button
                 variant="ghost"
                 aria-label="Next"
@@ -604,6 +604,18 @@ export function CoachCalendar() {
           </Card>
         ) : (
           <Card className="coach-week">
+            <div className="coach-week-days" role="group" aria-label="Choose a day in this week">
+              {week.map(day=>{
+                const ds=key(day),count=visible.filter(event=>event.date===ds).length;
+                const selection=selected.filter(slot=>slot.date===ds).length;
+                return <button key={ds} type="button" aria-pressed={ds===key(date)}
+                  aria-label={`Show ${day.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}, ${count} activities${selection?`, ${selection} selected slots`:''}`}
+                  data-today={ds===now.date||undefined} data-has-selection={selection>0||undefined}
+                  onClick={()=>setDate(day)}>
+                  <span>{day.toLocaleDateString("en-GB",{weekday:"short"})}</span><b>{day.getDate()}</b><i aria-hidden="true" data-busy={count>0||undefined}/>
+                </button>;
+              })}
+            </div>
             <div
               className="coach-week-scroll"
               role="region"
@@ -611,6 +623,7 @@ export function CoachCalendar() {
               tabIndex={0}
             >
               <div className="coach-week-inner">
+                <div className="coach-week-selected-heading"><span>MMT</span><strong>{date.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short",year:"numeric"})}</strong></div>
                 <div className="coach-week-heading">
                   <span>MMT</span>
                   {week.map((d) => (
@@ -638,7 +651,7 @@ export function CoachCalendar() {
                   {week.map((d) => {
                     const ds = key(d);
                     return (
-                      <div className="coach-day-column" key={ds}>
+                      <div className="coach-day-column" key={ds} data-selected-day={ds===key(date)||undefined}>
                         {Array.from({ length: OPERATING_SLOT_COUNT }, (_, i) => {
                           const start = 360 + i * 60,
                             available = selectable(ds, start);
@@ -663,11 +676,8 @@ export function CoachCalendar() {
                               className="coach-timetable-event"
                               data-tone={e.tone}
                               style={{
-                                top: ((e.start - 360) / 60) * 96,
-                                height: Math.max(
-                                  40,
-                                  ((e.end - e.start) / 60) * 96 - 4,
-                                ),
+                                top: `calc(${(e.start - 360) / 60} * var(--coach-hour-height, 96px))`,
+                                height: `max(40px, calc(${(e.end - e.start) / 60} * var(--coach-hour-height, 96px) - 4px))`,
                               }}
                             >
                               {eventLink(e)}
@@ -685,7 +695,7 @@ export function CoachCalendar() {
                             <div
                               aria-label="Current time"
                               className="coach-now-line"
-                              style={{ top: ((now.minute - 360) / 60) * 96 }}
+                              style={{ top: `calc(${(now.minute - 360) / 60} * var(--coach-hour-height, 96px))` }}
                             />
                           )}
                       </div>

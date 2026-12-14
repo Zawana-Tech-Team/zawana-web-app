@@ -63,6 +63,31 @@ try {
     await page.screenshot({path:join(artifacts,`coach-calendar-${width}.png`),fullPage:true});
   }
   await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'Week view',exact:true}).click();
+  const weekDays=page.getByRole('group',{name:'Choose a day in this week',exact:true});
+  await weekDays.waitFor();assert.equal(await weekDays.getByRole('button').count(),7);
+  for(const width of [320,390,600]){
+    await page.setViewportSize({width,height:844});
+    assert.equal(await page.locator('.coach-day-column:visible').count(),1);
+    assert.ok(await page.locator('.coach-week-inner').evaluate(element=>element.scrollWidth<=element.clientWidth),'Mobile week must not need horizontal scrolling');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.locator('.coach-week-scroll').evaluate(element=>{element.scrollTop=192});
+    await page.locator('.coach-day-column:visible .coach-timetable-event[data-tone="booked"]').first().getByRole('link').click({trial:true});
+    await page.screenshot({path:join(artifacts,`coach-week-${width}.png`),fullPage:true});
+  }
+  const selectedDayIndex=await weekDays.getByRole('button').evaluateAll(buttons=>buttons.findIndex(button=>button.getAttribute('aria-pressed')==='true'));
+  const earlySlot=`${data.dates[0]}, 06:00–07:00, available`;
+  await page.getByRole('button',{name:earlySlot,exact:true}).click();
+  await weekDays.locator('button[aria-pressed="false"]').first().click();
+  assert.equal(await page.getByRole('button',{name:'Week view',exact:true}).getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('.coach-day-column:visible').count(),1);
+  await page.getByText('1 slots selected',{exact:true}).waitFor();
+  await weekDays.getByRole('button').nth(selectedDayIndex).click();
+  assert.equal(await page.getByRole('button',{name:earlySlot,exact:true}).getAttribute('aria-pressed'),'true');
+  await page.getByRole('button',{name:`${data.dates[0]}, 07:00–08:00, available`,exact:true}).click();
+  await page.getByText('2 slots selected',{exact:true}).waitFor();await page.locator('.coach-selection').getByRole('button',{name:'Clear',exact:true}).click();
+  await page.setViewportSize({width:1440,height:900});assert.equal(await page.locator('.coach-day-column:visible').count(),7);
+  await page.setViewportSize({width:390,height:844});
   await page.goto(`${ui}/coach/clients`);const customers=page.getByRole('region',{name:'Your customers',exact:true});
   await customers.getByRole('link',{name:'Call Contact Customer',exact:true}).waitFor();
   assert.equal(await customers.getByRole('link',{name:'Call Contact Customer',exact:true}).getAttribute('href'),'tel:+959123456789');
@@ -79,6 +104,6 @@ try {
   await page.getByLabel('Revenue from date',{exact:true}).fill(data.dates[1]);await revenue.getByRole('heading',{name:'No private-course revenue yet',exact:true}).waitFor();await revenue.getByRole('button',{name:'All dates',exact:true}).click();await revenue.locator('.coach-finance-total').first().getByText('130,000 MMK',{exact:true}).waitFor();
   for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:join(artifacts,`coach-finance-${width}.png`),fullPage:true});}
   await page.goto(`${ui}/coach/course-finance`);await page.waitForURL('**/coach/finance');await revenue.locator('.coach-finance-total').first().getByText('130,000 MMK',{exact:true}).waitFor();
-  assert.deepEqual(errors,[]);console.log(JSON.stringify({ok:true,checks:['single compact mobile calendar frame and retained activity filters','coach-only customer contacts, case-insensitive search, pagination and retry','no invented walk-in contact links or other-coach session disclosure','paid package revenue, full refunds, pending and simulated exclusions','session date filters, legacy finance link and responsive layouts'],artifacts}));
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({ok:true,checks:['single compact mobile calendar frame and retained activity filters','mobile week uses one full-width day with seven-day navigation, retained slot selections and no sideways scroll; desktop keeps seven columns','coach-only customer contacts, case-insensitive search, pagination and retry','no invented walk-in contact links or other-coach session disclosure','paid package revenue, full refunds, pending and simulated exclusions','session date filters, legacy finance link and responsive layouts'],artifacts}));
 } catch(error){console.error(error);console.error(logs.slice(-4000));process.exitCode=1;}
 finally{await browser?.close();children.forEach(child=>child.kill('SIGTERM'));}
