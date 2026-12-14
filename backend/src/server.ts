@@ -1,3 +1,4 @@
+import { createCoachCustomersRouter } from "./routes/coachCustomers.js";
 import { recordManualBadmintonVisit } from './services/badmintonManualCheckIn.js';
 import { assertCoachAvailable } from './services/coachAvailability.js';
 import { createCoachAvailabilityRouter } from './routes/coachAvailability.js';
@@ -122,6 +123,7 @@ app.use(
 );
 app.use('/api/admin/dashboard',createAdminDashboardRouter(prisma));
 app.use('/api/badminton/check-in-students',createBadmintonCheckInRosterRouter(prisma));
+app.use("/api/coach/customers", createCoachCustomersRouter(prisma));
 app.use("/api/coach/availability", createCoachAvailabilityRouter(prisma, expirePrivateCourseReservations));
 app.use("/api/staff/private-courses", createPrivateCourseFinanceRouter(prisma, expirePrivateCourseReservations));
 app.use('/api/holidays', createHolidayRouter(prisma));

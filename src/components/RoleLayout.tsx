@@ -197,6 +197,7 @@ const configs: Record<Exclude<UserRole, "member">, RoleConfig> = {
       { to: "/coach/schedule", label: "My calendar", icon: CalendarDays },
       { to: "/coach/bookings", label: "Bookings & requests", icon: ClipboardList },
       { to: "/coach/clients", label: "Customers", icon: Users },
+      { to: "/coach/finance", label: "Private-course finance", icon: BarChart3 },
     ],
   },
 };

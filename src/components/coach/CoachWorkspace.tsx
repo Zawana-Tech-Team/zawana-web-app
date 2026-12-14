@@ -2,7 +2,7 @@ import { useOperationalActions } from '../../context/OperationalActionsContext';
 import { ActionRequiredIndicator, PendingActionCounter } from '../operational-actions/OperationalActionUI';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, ClipboardList, ArrowUpRight, Users } from 'lucide-react';
+import { CalendarDays, ClipboardList, ArrowUpRight, Users, Wallet } from 'lucide-react';
 import { get } from '../../api';
 import { useBookingRevision } from '../../hooks/useBookingRevision';
 import { bookingClock, bookingStart } from '../../utils/bookingTime';
@@ -34,6 +34,6 @@ export function CoachWorkspace(){
   </Card>
   <section className="coach-workspace-requests" aria-label="Pending coaching requests"><div><ClipboardList size={23} strokeWidth={1.5} aria-hidden="true"/><div><h2>{counts.coachRequests?'Needs your review':'You’re up to date'}<PendingActionCounter count={counts.coachRequests} label="Coach requests"/></h2><p>{counts.coachRequests?'Review new bookings and replacement proposals.':'No coaching requests need a response.'}</p></div></div>{counts.coachRequests>0&&<Link to="/coach/bookings"><Button>Review requests</Button></Link>}</section>
   <Card className="coach-workspace-upcoming"><header><h2>Next seven days</h2><CalendarDays size={21} strokeWidth={1.5} aria-hidden="true"/></header>{data&&(upcoming.length?<ul>{list(upcoming)}</ul>:<p className="coach-workspace-empty">No upcoming confirmed sessions. Approved bookings will appear here.</p>)}</Card>
-  <nav className="coach-workspace-links" aria-label="Coach shortcuts"><Link to="/coach/clients"><Users size={18} aria-hidden="true"/>Your customers</Link></nav>
+  <nav className="coach-workspace-links" aria-label="Coach shortcuts"><Link to="/coach/clients"><Users size={18} aria-hidden="true"/>Your customers</Link><Link to="/coach/finance"><Wallet size={18} aria-hidden="true"/>Private-course finance</Link></nav>
  </div>;
 }

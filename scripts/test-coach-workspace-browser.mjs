@@ -1,0 +1,84 @@
+import { createRegressionContext } from './browser-context.mjs';
+import assert from 'node:assert/strict';
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, mkdirSync, existsSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { createServer } from 'node:net';
+
+const require = createRequire(new URL('../tooling/gym/package.json', import.meta.url));
+const { chromium } = require('playwright');
+const root = resolve(new URL('..', import.meta.url).pathname);
+const temp = mkdtempSync(join(tmpdir(), 'zawana-private-browser-'));
+const artifacts = process.env.PRIVATE_QA_ARTIFACT_DIR || join(temp, 'artifacts');
+mkdirSync(artifacts, { recursive: true });
+const freePort = async () => {
+  const server = createServer();
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  await new Promise(resolve => server.close(resolve));
+  return port;
+};
+const apiPort = await freePort(), uiPort = await freePort();
+const ui = `http://127.0.0.1:${uiPort}`, api = `http://127.0.0.1:${apiPort}/api`;
+const fixture = join(temp, 'fixture.json'), database = join(temp, 'qa.db');
+writeFileSync(database, '');
+const env = { ...process.env, DATABASE_URL: `file:${database}`, NODE_ENV: 'test', AUTH_MODE: 'database', JWT_SECRET: 'content-qa-session-key-more-than-thirty-two-characters', PORT: String(apiPort), CLIENT_URL: ui, PUBLIC_API_URL: `http://127.0.0.1:${apiPort}`, VITE_API_URL: api, VITE_AUTH_MODE: 'database', PRIVATE_QA_FIXTURE_PATH: fixture };
+const children = [], errors = [], uploadedFiles = [];
+let logs = '', browser;
+const start = (bin, args, cwd) => {
+  const child = spawn(bin, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  child.stdout.on('data', data => logs += data); child.stderr.on('data', data => logs += data);
+  children.push(child);
+};
+const ready = async url => {
+  for (let i = 0; i < 120; i++) {
+    if (children.some(child => child.exitCode !== null)) throw new Error(logs);
+    if (await fetch(url).then(response => response.ok).catch(() => false)) return;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw new Error(`Server did not become ready: ${logs}`);
+};
+try {
+  execFileSync(join(root, 'backend/node_modules/.bin/prisma'), ['migrate', 'deploy'], { cwd: join(root, 'backend'), env, stdio: 'pipe' });
+  execFileSync(join(root, 'backend/node_modules/.bin/tsx'), ['tests/coach-workspace-browser-fixture.ts'], { cwd: join(root, 'backend'), env, stdio: 'pipe' });
+  const data = JSON.parse(readFileSync(fixture, 'utf8'));
+  start(join(root, 'backend/node_modules/.bin/tsx'), ['src/server.ts'], join(root, 'backend'));
+  start(join(root, 'node_modules/.bin/vite'), ['--host', '127.0.0.1', '--port', String(uiPort), '--strictPort'], root);
+  await Promise.all([ready(`${api}/health`), ready(ui)]);
+  const chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  browser=await chromium.launch({headless:true,...(existsSync(chrome)?{executablePath:chrome}:{})});
+  const context=await createRegressionContext(browser,{viewport:{width:390,height:844},reducedMotion:'reduce'});
+  await context.addInitScript(token=>localStorage.setItem('zawana_access_token',token),data.coachToken);
+  const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(`${ui}/coach/schedule`);await page.getByRole('button',{name:'Today',exact:true}).click();
+  await page.getByLabel('Calendar date',{exact:true}).fill(data.dates[0]);
+  const frame=page.getByRole('region',{name:'Calendar workspace',exact:true});
+  await frame.getByRole('link').filter({hasText:'Contact Customer'}).first().waitFor();
+  for(const width of [320,390,600,768,1440]){
+    await page.setViewportSize({width,height:844});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`No document overflow at ${width}`);
+    if(width<=600){const box=await frame.boundingBox();assert.ok(box.height<=565);await page.getByLabel('Calendar activity',{exact:true}).selectOption('blocked');await frame.getByRole('heading',{name:'No activities scheduled',exact:true}).waitFor();await page.getByLabel('Calendar activity',{exact:true}).selectOption('all');}
+    await page.screenshot({path:join(artifacts,`coach-calendar-${width}.png`),fullPage:true});
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(`${ui}/coach/clients`);const customers=page.getByRole('region',{name:'Your customers',exact:true});
+  await customers.getByRole('link',{name:'Call Contact Customer',exact:true}).waitFor();
+  assert.equal(await customers.getByRole('link',{name:'Call Contact Customer',exact:true}).getAttribute('href'),'tel:+959123456789');
+  assert.equal(await customers.getByRole('link',{name:'Email Contact Customer',exact:true}).getAttribute('href'),'mailto:member%40court.test');
+  await page.getByRole('navigation',{name:'Customer pages',exact:true}).getByRole('button',{name:'Next',exact:true}).click();await page.getByText('21–25 of 25 customers',{exact:true}).waitFor();
+  const search=page.getByRole('textbox',{name:'Search customers',exact:true});await search.fill('CONTACT');await customers.getByRole('link',{name:'Call Contact Customer',exact:true}).waitFor();
+  assert.equal(await customers.getByText('Other coach private appointment',{exact:true}).count(),0);
+  await search.fill('Walk-in');await customers.getByRole('heading',{name:'Walk-in Customer',exact:true}).waitFor();assert.equal(await customers.getByRole('link',{name:/Call|Email/}).count(),0);await customers.getByText('No phone available',{exact:true}).waitFor();
+  await page.route('**/api/coach/customers?*',route=>route.fulfill({status:503,json:{message:'Fixture outage'}}));await search.fill('Contact');await customers.getByRole('button',{name:'Retry customers',exact:true}).waitFor();await page.unroute('**/api/coach/customers?*');await customers.getByRole('button',{name:'Retry customers',exact:true}).click();await customers.getByRole('link',{name:'Call Contact Customer',exact:true}).waitFor();
+  await page.screenshot({path:join(artifacts,'coach-customers-mobile.png'),fullPage:true});
+  await page.goto(`${ui}/coach/finance`);const revenue=page.getByRole('region',{name:'Private-course package revenue',exact:true});
+  await revenue.locator('.coach-finance-total').first().getByText('130,000 MMK',{exact:true}).waitFor();
+  assert.equal(await revenue.locator('.coach-finance-package').count(),2);assert.equal(await revenue.getByText('99,000 MMK',{exact:true}).count(),0);
+  await page.getByLabel('Revenue from date',{exact:true}).fill(data.dates[1]);await revenue.getByRole('heading',{name:'No private-course revenue yet',exact:true}).waitFor();await revenue.getByRole('button',{name:'All dates',exact:true}).click();await revenue.locator('.coach-finance-total').first().getByText('130,000 MMK',{exact:true}).waitFor();
+  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:join(artifacts,`coach-finance-${width}.png`),fullPage:true});}
+  await page.goto(`${ui}/coach/course-finance`);await page.waitForURL('**/coach/finance');await revenue.locator('.coach-finance-total').first().getByText('130,000 MMK',{exact:true}).waitFor();
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({ok:true,checks:['single compact mobile calendar frame and retained activity filters','coach-only customer contacts, case-insensitive search, pagination and retry','no invented walk-in contact links or other-coach session disclosure','paid package revenue, full refunds, pending and simulated exclusions','session date filters, legacy finance link and responsive layouts'],artifacts}));
+} catch(error){console.error(error);console.error(logs.slice(-4000));process.exitCode=1;}
+finally{await browser?.close();children.forEach(child=>child.kill('SIGTERM'));}

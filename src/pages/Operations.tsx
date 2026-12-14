@@ -1,3 +1,4 @@
+import { CoachCustomers } from "../components/coach/CoachCustomers";
 import { StaffBookingWorkspace } from '../components/court-desk/StaffBookingWorkspace';
 import { StaffBookingView, staffBookingView } from '../components/court-desk/staffBookingPresentation';
 import { POS } from '../components/store/StorePOS';
@@ -467,7 +468,7 @@ export default function OperationsPage({ role }: { role: UserRole }) {
 
   if (isCoach && view === 'clients')
     return <Page title={title} eyebrow="Coach Portal">
-      <CoachClients />
+      <CoachCustomers />
     </Page>;
 
   if (isCoach && view === 'availability')
@@ -3252,32 +3253,6 @@ function Professional({ role }: { role: UserRole }) {
   </div>
 }
 
-function CoachClients() {
-  const [rows, setRows] = useState<any[]>([]);
-  useEffect(() => {
-    get<any[]>('/bookings')
-      .then(setRows)
-      .catch(() => setRows([]))
-  }, []);
-  const clients = [
-    ...new Map(rows.filter(b => b.user).map(b => [b.user.id, { ...b.user, last: b }])).values()
-  ];
-  return <Table headers={['Member account', 'Email', 'Latest session', 'Date', 'Booking status']}>
-    {clients.map((c: any) =>
-      <tr key={c.id}>
-        <Cell>
-          <b>{c.name}</b>
-        </Cell>
-        <Cell>{c.email}</Cell>
-        <Cell>{c.last.title}</Cell>
-        <Cell>{c.last.date}</Cell>
-        <Cell>
-          <Badge>{String(c.last.status).replaceAll('_', ' ')}</Badge>
-        </Cell>
-      </tr>
-    )}
-  </Table>
-}
 
 function ProfileCard({ name, role }: { name: string; role: string }) {
   return <Card className="p-7">

@@ -66,6 +66,7 @@ const AdminManagement = lazy(() =>
 const PrivateCourse = lazy(() =>
   import('./pages/PrivateCourse').then(module => ({ default: module.PrivateCourse }))
 );
+const CoachFinance = lazy(() => import('./pages/CoachFinance'));
 const CoachCalendar = lazy(() =>
   import('./pages/CoachCalendar').then(module => ({ default: module.CoachCalendar }))
 );
@@ -184,7 +185,7 @@ export default function App() {
     <ScrollToTop />
     <><PackageReauthentication /><Routes>
       <Route path="/admin/course-finance" element={<Guard role="admin"><RemovedCourseFinance role="admin" /></Guard>} />
-      <Route path="/coach/course-finance" element={<Guard role="coach"><RemovedCourseFinance role="coach" /></Guard>} />
+      <Route path="/coach/course-finance" element={<Guard role="coach"><Navigate to="/coach/finance" replace /></Guard>} />
       <Route path="/badminton-fo/course-finance" element={<Guard role="badminton_fo"><RemovedCourseFinance role="badminton_fo" /></Guard>} />
 
       <Route path="/check-in" element={<QrCheckIn />} />
@@ -550,6 +551,7 @@ export default function App() {
       ].map(path => operational('cafe_fo', path))}
 
       {/* Professional portals */}
+      <Route path="/coach/finance" element={<Guard role="coach"><CoachFinance /></Guard>} />
       <Route
         path="/coach/schedule"
         element={

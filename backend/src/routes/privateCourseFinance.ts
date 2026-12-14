@@ -1,3 +1,5 @@
+import { isDateKey } from "../utils/dateKeys.js";
+import { privateCourseRevenue } from "../services/privateCourseRevenue.js";
 import { refundDetails, completeRefund, refundInput } from '../services/bookingRefunds.js';
 import { paymentMethodMatches } from '../services/transactionPresentation.js';
 import { Router } from "express";
@@ -344,6 +346,12 @@ export function createPrivateCourseFinanceRouter(db: PrismaClient, expire: () =>
       );
     }),
   );
+  r.get("/package-revenue", asyncRoute(async (req: AuthRequest, res) => {
+    const input=z.object({from:z.string().refine(isDateKey).optional(),to:z.string().refine(isDateKey).optional()}).parse(req.query);
+    if(input.from&&input.to&&input.from>input.to)throw fail(400,"Start date must be before end date.");
+    const bookings=await db.booking.findMany({where:{...bookingScope(req.user!),...(input.from||input.to?{date:{gte:input.from,lte:input.to}}:{})},select:{title:true,meta:true,price:true,status:true,paymentStatus:true,privateCoursePayment:{select:{amount:true,paymentSource:true}},refundRecord:{select:{amount:true,status:true}}},orderBy:[{createdAt:'desc'},{id:'desc'}]});
+    res.json({packages:privateCourseRevenue(bookings.map(({privateCoursePayment,...booking})=>({...booking,payment:privateCoursePayment,source:privateCoursePayment?.paymentSource||'LEGACY_UNKNOWN'})))});
+  }));
   r.get(
     "/finance",
     asyncRoute(async (req: AuthRequest, res) => {
@@ -498,6 +506,7 @@ export function createPrivateCourseFinanceRouter(db: PrismaClient, expire: () =>
         rows,
         settlements,
         actors,
+        packages: privateCourseRevenue(rows),
         summary: {
           revenue: sum(
             (b) =>

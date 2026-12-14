@@ -167,6 +167,10 @@ jobs:
         run: pnpm run test:coach-availability:browser
         env:
           PRIVATE_QA_ARTIFACT_DIR: artifacts/coach-availability
+      - name: Coach mobile calendar, customer contacts and package revenue
+        run: node scripts/test-coach-workspace-browser.mjs
+        env:
+          PRIVATE_QA_ARTIFACT_DIR: artifacts/coach-workspace
       - name: Photography homepage and responsive behavior
         run: pnpm run test:cinematic:browser
         env:
@@ -187,6 +191,7 @@ jobs:
             artifacts/pwa
             artifacts/pwa-webkit
             artifacts/coach-availability
+            artifacts/coach-workspace
             artifacts/photography
             artifacts/public-content
             artifacts/attendance-records

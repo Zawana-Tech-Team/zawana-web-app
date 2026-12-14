@@ -330,7 +330,7 @@ export function CoachCalendar() {
             year: "numeric",
           });
   return (
-    <Page title="Coach schedule & availability" eyebrow="My coaching workspace">
+    <Page title="Coach schedule & availability" eyebrow="My coaching workspace" showTrail={false}>
       <div className="coach-calendar">
         <div className="coach-calendar-heading">
           <p>Plan your coaching week. Protect time for everything else.</p>
@@ -347,6 +347,7 @@ export function CoachCalendar() {
             </Button>
           </p>
         )}
+        <section className="coach-calendar-frame" aria-label="Calendar workspace">
         <div className="coach-overview" aria-busy={loading}>
           <Card>
             <Clock3 size={20} />
@@ -427,7 +428,7 @@ export function CoachCalendar() {
               >
                 <ChevronLeft size={18} />
               </Button>
-              <h2>{label}</h2>
+              <h2><span className="coach-calendar-label-full">{label}</span><span className="coach-calendar-label-short">{view === "day" ? date.toLocaleDateString("en-GB", {day:"numeric",month:"short",year:"numeric"}) : label}</span></h2>
               <Button
                 variant="ghost"
                 aria-label="Next"
@@ -435,6 +436,7 @@ export function CoachCalendar() {
               >
                 <ChevronRight size={18} />
               </Button>
+              <label className="coach-calendar-date-picker" title="Choose calendar date"><CalendarDays size={16} aria-hidden="true"/>
               <input
                 type="date"
                 aria-label="Calendar date"
@@ -445,7 +447,7 @@ export function CoachCalendar() {
                     setSelected([]);
                   }
                 }}
-              />
+              /></label>
             </div>
           </div>
           <div
@@ -469,6 +471,12 @@ export function CoachCalendar() {
               </button>
             ))}
           </div>
+          <label className="coach-mobile-filter">Activities
+            <select aria-label="Calendar activity" value={filter} onChange={event=>setFilter(event.target.value)}>
+              <option value="all">All sessions</option><option value="private">Private courses</option><option value="pending">Pending requests</option><option value="blocked">Blocked time</option>
+            </select>
+          </label>
+          <details className="coach-calendar-status-guide"><summary>Status guide · Yangon time</summary>
           <div className="coach-calendar-legend">
             {legend.map(([status, label]) => (
               <span key={status}>
@@ -481,6 +489,7 @@ export function CoachCalendar() {
               Yangon time
             </span>
           </div>
+          </details>
         </Card>
         {selected.length > 0 && (
           <div className="coach-selection" role="status">
@@ -687,6 +696,7 @@ export function CoachCalendar() {
             </div>
           </Card>
         )}
+        </section>
         {dialog && (
           <AvailabilityDialog
             date={key(date)}
