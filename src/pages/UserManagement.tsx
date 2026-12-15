@@ -22,6 +22,7 @@ type AppointmentActivity={id:string;type:string;date:string;time:string;status:s
 type Activity={bookings:BookingActivity[];badmintonEnrollments:PackageActivity[];transactions:PaymentActivity[];appointments:AppointmentActivity[]};
 type Form={name:string;email:string;phone:string;role:string;active:boolean;password:string;coachDepartment:string};
 const PAGE_SIZE=10;
+const validPhone=(value:string)=>/^09[0-9]{7,9}$/.test(value.trim());
 const roles=['member','coach','doctor','admin','owner','gym_fo','clinic_fo','badminton_fo','store_fo','cafe_fo'];
 const roleLabel=(value:string)=>({gym_fo:'Gym front office',clinic_fo:'Clinic front office',badminton_fo:'Badminton front office',store_fo:'Store front office',cafe_fo:'Cafe front office'} as Record<string,string>)[value]||value.replaceAll('_',' ').replace(/\b\w/g,letter=>letter.toUpperCase());
 const emailReleased=(account:Account)=>account.email===`deleted-${account.id}@accounts.invalid`;
@@ -80,11 +81,13 @@ export default function UserManagement(){
  const view=(account:Account)=>{setSelected(account);setActivity(null);setActivityError('');setMode('view');setOpenMenu('');};
  const refreshAfterSave=async()=>{try{await load();}catch{setListError('The account was saved, but the list could not refresh. Retry to load the updated accounts.');}};
  const save=async()=>{
-  if(lock.current||imageBusy||!['create','edit'].includes(mode||''))return;lock.current=true;setBusy(true);setFormError('');
+  if(lock.current||imageBusy||!['create','edit'].includes(mode||''))return;
+  if(!validPhone(form.phone)){setFormError('Enter a phone number starting with 09, using 9–11 digits only.');return;}
+  lock.current=true;setBusy(true);setFormError('');
   try{
    const creating=mode==='create';let saved:Account;
    if(creating){saved=await post<Account>('/users',{name:form.name.trim(),email:form.email.trim(),phone:form.phone.trim(),role:form.role,password:form.password,...(form.role==='coach'?{coachDepartment:form.coachDepartment}:{})});}
-   else{if(!selected)return;const changes={name:form.name.trim(),phone:form.phone.trim(),role:form.role,...(form.role==='coach'?{coachDepartment:form.coachDepartment}:{}),...(form.active!==selected.active?{active:form.active}:{}),...(passwordOpen&&form.password?{password:form.password}:{})};saved=await patch<Account>(`/users/${encodeURIComponent(selected.id)}`,changes);}
+   else{if(!selected)return;const changes={name:form.name.trim(),...(form.email.trim().toLowerCase()!==selected.email?.toLowerCase()?{email:form.email.trim().toLowerCase()}:{}),phone:form.phone.trim(),role:form.role,...(form.role==='coach'?{coachDepartment:form.coachDepartment}:{}),...(form.active!==selected.active?{active:form.active}:{}),...(passwordOpen&&form.password?{password:form.password}:{})};saved=await patch<Account>(`/users/${encodeURIComponent(selected.id)}`,changes);}
    let imageFailed=false;
    if(form.role==='coach'&&(creating?!!coachImage:imageDirty)){
     try{let coachId=saved.coachId||selected?.coachProfile?.id;if(!coachId){const coaches=await get<{id:string;userId:string|null}[]>('/coaches');coachId=coaches.find(coach=>coach.userId===saved.id)?.id;}if(!coachId)throw new Error('Coach profile unavailable');await patch(`/coaches/${encodeURIComponent(coachId)}`,{imageUrl:coachImage});}catch{imageFailed=true;}
@@ -111,7 +114,7 @@ export default function UserManagement(){
    <button role="menuitem" disabled={busy||account.id===user?.id} className="desk-context-menu__destructive" onClick={event=>remove(account,event.currentTarget)}>Delete account</button>
   </CourtActionMenu>
  </>}</div>;
- const invalid=form.name.trim().length<2||(mode==='create'&&(!form.email.trim()||form.password.length<8))||(passwordOpen&&!!form.password&&form.password.length<8);
+ const invalid=form.name.trim().length<2||!validPhone(form.phone)||!form.email.trim()||(mode==='create'&&(!form.email.trim()||form.password.length<8))||(passwordOpen&&!!form.password&&form.password.length<8);
  const blocked=busy||imageBusy;
  return <Page title="Users" eyebrow="Account management" actions={<Button disabled={busy} onClick={create}><Plus size={16} aria-hidden="true"/>Create account</Button>}><div className="users-page">
   {notice&&<Toast message={notice} onClose={()=>setNotice('')}/>}
@@ -123,8 +126,8 @@ export default function UserManagement(){
   {(mode==='create'||mode==='edit')&&<DeskDialog title={mode==='create'?'Create account':'Edit account'} eyebrow={mode==='edit'?selected?.name:undefined} onClose={close} busy={blocked} className="users-dialog" closeLabel="Close account form" actions={<Button type="submit" form="user-account-form" loading={busy} disabled={blocked||invalid}>{mode==='create'?'Create account':'Save changes'}</Button>}>
    <form id="user-account-form" onSubmit={event=>{event.preventDefault();void save();}}><fieldset disabled={blocked} className="users-form">
     <label>Name<input required minLength={2} autoComplete="name" value={form.name} onChange={event=>setForm(current=>({...current,name:event.target.value}))}/></label>
-    <label>Email<input required type="email" autoComplete="email" disabled={mode==='edit'} value={form.email} onChange={event=>setForm(current=>({...current,email:event.target.value}))}/></label>
-    <label>Phone <span className="users-optional">Optional</span><input type="tel" autoComplete="tel" value={form.phone} onChange={event=>setForm(current=>({...current,phone:event.target.value}))}/></label>
+    <label>Email<input aria-label="Email" required type="email" autoComplete="email" value={form.email} onChange={event=>setForm(current=>({...current,email:event.target.value}))}/>{mode==='edit'&&<span className="users-field-note">Changes the sign-in email and signs the user out. They may need to verify the new address.</span>}</label>
+    <label>Phone <span aria-hidden="true">*</span><input aria-label="Phone" required type="tel" inputMode="numeric" pattern="09[0-9]{7,9}" minLength={9} maxLength={11} autoComplete="tel-national" placeholder="09xxxxxxxxx" aria-describedby="admin-phone-help" value={form.phone} onChange={event=>setForm(current=>({...current,phone:event.target.value}))}/><span id="admin-phone-help" className="users-field-note">Start with 09. Use 9–11 digits, without spaces.</span></label>
     <label>Role<Select aria-label="Role" value={form.role} onChange={event=>setForm(current=>({...current,role:event.target.value}))}>{roles.map(value=><option key={value} value={value}>{roleLabel(value)}</option>)}</Select></label>
     {form.role==='coach'&&<label>Coach department<Select aria-label="Coach department" value={form.coachDepartment} onChange={event=>setForm(current=>({...current,coachDepartment:event.target.value}))}><option>Badminton</option><option>Gym</option></Select></label>}
     {(mode==='create'||passwordOpen)?<label className="users-form-wide">{mode==='create'?'Temporary password':'New password (optional)'}<div className="users-password"><input aria-label={mode==='create'?'Temporary password':'New password (optional)'} type={showPassword?'text':'password'} required={mode==='create'} minLength={8} autoComplete="new-password" value={form.password} onChange={event=>setForm(current=>({...current,password:event.target.value}))}/><button type="button" aria-label={showPassword?'Hide password':'Show password'} onClick={()=>setShowPassword(value=>!value)}>{showPassword?<EyeOff size={16} aria-hidden="true"/>:<Eye size={16} aria-hidden="true"/>}</button></div><span className="users-field-note">{mode==='create'?'At least 8 characters.':'Leave blank to keep the current password.'}</span></label>:<button type="button" className="users-password-link users-form-wide" onClick={()=>setPasswordOpen(true)}><LockKeyhole size={14} aria-hidden="true"/>Set a new password</button>}

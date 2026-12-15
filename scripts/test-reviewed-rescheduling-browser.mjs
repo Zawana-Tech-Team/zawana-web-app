@@ -23,8 +23,9 @@ const fixture = join(temp, 'fixture.json'), database = join(temp, 'qa.db');
 writeFileSync(database, '');
 const env = { ...process.env, DATABASE_URL: `file:${database.replaceAll('\\', '/')}`, NODE_ENV: 'test', AUTH_MODE: 'database', JWT_SECRET: 'court-desk-isolated-test-secret-more-than-thirty-two-characters', PORT: String(apiPort), CLIENT_URL: ui, PUBLIC_API_URL: `http://127.0.0.1:${apiPort}`, VITE_AUTH_MODE: 'database', VITE_API_URL: api, COURT_DESK_FIXTURE: fixture };
 const children = [], errors = [];
+let serverLogs='';
 let browser;
-const start = (args, cwd) => { const child = spawn(process.execPath, args, { cwd, env, stdio: 'ignore' }); children.push(child); };
+const start = (args, cwd) => { const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore','pipe','pipe'] }); child.stdout.on('data',value=>{serverLogs+=value;});child.stderr.on('data',value=>{serverLogs+=value;});children.push(child); };
 const ready = async url => { for (let i = 0; i < 160; i++) { if (children.some(c => c.exitCode !== null)) throw new Error('A QA server exited'); if (await fetch(url).then(r => r.ok).catch(() => false)) return; await new Promise(r => setTimeout(r, 125)); } throw new Error('QA server did not start'); };
 try {
   execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy'], { cwd: join(root, 'backend'), env, stdio: 'pipe' });
@@ -207,4 +208,4 @@ try {
     await memberContext.close();await coachContext.close();assert.deepEqual(errors,[]);
     console.log(JSON.stringify({ok:true,checks:['arbitrary courts, times, dates and retained floor selections','atomic multi-session rentals','same-name rental batch selection, individual destinations and paid surcharge','mobile move preview','explicit weekly scope, single occurrence and future series','weekly menu has three scoped actions','FO soft removal, cancel/failure behavior, history/payment preservation and immediate availability','FO private invitation without direct move','customer proposal, coach rejection and approval','original payment preserved','FO history and existing staff reschedule links use reviewed flow'],artifacts},null,2));
   }finally{await db.$disconnect();}
-}finally{await browser?.close();children.forEach(child=>child.kill());}
+}catch(error){console.error(serverLogs.slice(-10000));throw error;}finally{writeFileSync(join(artifacts,'rescheduling-server.log'),serverLogs);await browser?.close();children.forEach(child=>child.kill());}
