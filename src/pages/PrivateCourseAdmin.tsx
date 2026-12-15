@@ -311,7 +311,7 @@ export function PrivateCourseAdmin() {
               )}
             </section>
             {editorOpen && (
-              <DeskDialog title={editing ? 'Edit private course' : 'Create private course'} heading={editing ? 'Edit course' : 'New course'} onClose={() => setEditorOpen(false)} busy={busy || imageReading} className="private-course-editor" actions={<Button type="submit" form="private-course-editor-form" disabled={busy||imageReading||form.title.trim().length<3||!Number.isInteger(form.duration)||form.duration<30||form.duration>180||!Number.isInteger(form.price)||form.price<0||form.coachIds.length===0} loading={busy}>{editing?'Save changes':'Create course'}</Button>}>
+              <DeskDialog title={editing ? 'Edit private course' : 'Create private course'} heading={editing ? 'Edit course' : 'New course'} onClose={() => setEditorOpen(false)} busy={busy || imageReading} className="private-course-editor" actions={<Button type="submit" form="private-course-editor-form" disabled={busy||imageReading||form.title.trim().length<3||!Number.isInteger(form.duration)||form.duration<30||form.duration>900||!Number.isInteger(form.price)||form.price<0||form.coachIds.length===0} loading={busy}>{editing?'Save changes':'Create course'}</Button>}>
               <form id="private-course-editor-form" onSubmit={event=>{event.preventDefault();void save();}}><fieldset disabled={busy || imageReading}>
                   <div className="private-course-fields space-y-4">
                     <label className="block text-xs font-bold">
@@ -358,7 +358,7 @@ export function PrivateCourseAdmin() {
                           type="number"
                           required
                           min={30}
-                          max={180}
+                          max={900}
                           step={30}
                           value={form.duration}
                           onChange={(e) =>

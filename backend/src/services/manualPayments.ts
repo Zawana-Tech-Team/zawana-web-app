@@ -1,3 +1,4 @@
+import { badmintonExpiry } from './badmintonValidity.js';
 import { badmintonPaymentAudit, assertBadmintonReceiptAvailable } from './badmintonSale.js';
 import { createHash } from 'node:crypto';
 import type { PrismaClient, Role, TransactionBusiness } from '@prisma/client';
@@ -52,17 +53,17 @@ export async function confirmManualPayment(db: PrismaClient, actor: PaymentActor
       return { enrollment: updated, transaction, message: 'Manual payment confirmed and package activated.' };
     } else if (type === 'badminton_package') {
       await tx.$executeRaw`UPDATE "BadmintonPackagePurchase" SET "id"="id" WHERE "id"=${id}`;
-      const b = await tx.badmintonPackagePurchase.findUnique({ where: { id }, include: { user: true, package: true } });
+      const b = await tx.badmintonPackagePurchase.findUnique({ where: { id }, include: { user: true, package: true, beneficiary: true } });
       if (!b) throw fail(404, 'Package purchase not found.');
       permit(b.userId, ['badminton_fo']);
       const paid = await previous(); if (paid?.status === 'paid' && b.status === 'PAID') return { transaction: paid, message: 'Manual payment already confirmed.' };
       if (!['PENDING', 'AWAITING_PAYMENT'].includes(b.status)) throw fail(409, 'This package request is no longer payable.');
       userId = b.userId; customer = b.user.name; amount = b.price; item = `Package · ${b.packageName} · ${b.code}`;
       apply = async () => {
-        const start = today(), end = new Date(`${start}T12:00:00Z`); end.setUTCDate(end.getUTCDate() + Math.max(0, b.package.validity - 1));
+        const start = today();
         await tx.badmintonPackagePurchase.update({ where: { id }, data: { status: 'PAID', paymentMethod: method, paidAt: new Date() } });
-        await tx.badmintonEnrollment.create({ data: { studentId: b.userId, userId: b.userId, studentName: customer, phone: b.user.phone || '', packageId: b.packageId, packageName: b.packageName, categoryCode: await packageCategory(tx, b.packageId), sessionsTotal: b.package.sessions, sessionsRemaining: b.package.sessions, startDate: start, expiryDate: end.toISOString().slice(0, 10), purchaseId: id } });
-        await tx.user.update({ where: { id: b.userId }, data: { membership: b.packageName } });
+        await tx.badmintonEnrollment.create({ data: { studentId: b.beneficiaryId || b.userId, beneficiaryId: b.beneficiaryId, userId: b.userId, studentName: b.beneficiary?.name || customer, phone: b.user.phone || '', packageId: b.packageId, packageName: b.packageName, categoryCode: await packageCategory(tx, b.packageId), sessionsTotal: b.package.sessions, sessionsRemaining: b.package.sessions, startDate: start, expiryDate: badmintonExpiry(start, b.package.validity, b.package.validityUnit), purchaseId: id } });
+        if(!b.beneficiaryId)await tx.user.update({ where: { id: b.userId }, data: { membership: b.packageName } });
       };
     } else if (type === 'cafe_order') {
       await tx.$executeRaw`UPDATE "CafeOrder" SET "id"="id" WHERE "id"=${id}`;

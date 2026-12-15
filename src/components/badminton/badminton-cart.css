@@ -1,0 +1,37 @@
+.premium-dialog-panel.desk-dialog.badminton-cart-dialog { max-height: calc(100dvh - 128px); }
+.badminton-cart { color: #14243c; }
+.badminton-cart fieldset { display: grid; gap: 16px; border: 0; min-width: 0; padding: 0; }
+.badminton-cart label { display: grid; gap: 6px; font-size: 13px; font-weight: 500; }
+.badminton-cart input,.badminton-cart select { width: 100%; min-width: 0; border: 1px solid #dce1e8; border-radius: 8px; padding: 10px; background: white; color: #14243c; }
+.badminton-cart-review { list-style: none; padding: 0; margin: 0; }
+.badminton-cart-review li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid #e7eaf0; font-size: 13px; }
+.badminton-cart-review li>div { flex: 1; min-width: 0; }
+.badminton-cart-review p { color: #64748b; margin-top: 4px; }
+.beneficiary-record { padding: 16px 0; border-bottom: 1px solid #e7eaf0; }
+
+.beneficiary-page { padding: 22px; background: #fff; border: 1px solid #e1e5ec; border-radius: 12px; color: #14243c; }
+.beneficiary-page p { color: #526176; line-height: 1.6; overflow-wrap: anywhere; }
+.beneficiary-page section>h2 { margin-bottom: 10px; font-size: 14px; }
+.beneficiary-record h3 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+@media(max-width:480px) { .beneficiary-page { padding: 16px; } }
+
+.badminton-cart-package { display: flex; align-items: start; justify-content: space-between; gap: 16px; padding: 0 0 16px; margin-bottom: 20px; border-bottom: 1px solid #e7eaf0; }
+.badminton-cart-package h3 { font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
+.badminton-cart-package p,.badminton-cart-purchaser { margin-top: 4px; font-size: 12px; color: #64748b; }
+.badminton-cart-package>span { flex-shrink: 0; font-size: 13px; font-weight: 600; text-align: right; }
+.badminton-cart-package small { display: block; font-size: 11px; font-weight: 400; color: #64748b; }
+.badminton-cart-attendee { display: grid; gap: 12px; min-width: 0; }
+.badminton-cart-attendee+ .badminton-cart-attendee { padding-top: 16px; border-top: 1px solid #e7eaf0; }
+.badminton-cart-attendee>header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.badminton-cart-attendee h3 { font-size: 12px; font-weight: 600; }
+.badminton-cart-attendee-fields { display: grid; grid-template-columns: minmax(0,1fr) 72px; gap: 12px; align-items: start; }
+.badminton-cart-quantity input { text-align: center; }
+.badminton-cart-edit-name { justify-self: start; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.badminton-cart-add-person { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 44px; font-size: 12px; font-weight: 600; color: #14243c; }
+.badminton-cart-add-person:disabled { opacity: .45; }
+.badminton-cart-review li:first-child { padding-top: 0; }
+.badminton-cart-review li:last-child { border-bottom: 0; padding-bottom: 0; }
+
+.beneficiary-purchaser { display: grid; gap: 3px; margin: 8px 0; font-size: 13px; }
+.beneficiary-purchaser dt { color: #64748b; font-size: 11px; }
+.beneficiary-purchaser dd { color: #14243c; font-weight: 600; overflow-wrap: anywhere; }

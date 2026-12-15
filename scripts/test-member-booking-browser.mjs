@@ -59,11 +59,11 @@ try {
     await member.getByRole('heading',{name:'Private course',exact:true}).waitFor();
     assert.equal(await member.getByRole('navigation',{name:'Booking services',exact:true}).count(),0);
     const courseChoice = member.getByRole('button', { name: 'Select Private Fundamentals', exact: true });
+    await member.getByRole('button', { name: 'Select coach Coach Lin', exact: true }).click();
     await courseChoice.click();
     assert.equal(await member.getByText('Secondary course description for review.', { exact: true }).isVisible(), false);
     await member.getByText('About Private Fundamentals', { exact: true }).click();
     await member.getByText('Secondary course description for review.', { exact: true }).waitFor();
-    await member.getByRole('button', { name: 'Select coach Coach Lin', exact: true }).click();
     assert.equal(await member.getByRole('button', { name: 'Request private course', exact: true }).count(), 0);
     await member.getByRole('button', { name: 'Choose a date', exact: true }).click();
     await member.getByRole('button', { name: label(data.date), exact: true }).click();

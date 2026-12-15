@@ -1,3 +1,4 @@
+import { PrivateCourseSlots, type CourseSlot } from '../PrivateCourseSlots';
 import { DeskCustomerCombobox, type DeskCustomerSelection } from './DeskCustomerCombobox';
 import { useBookingRevision } from '../../hooks/useBookingRevision';
 import { useEffect, useRef, useState } from 'react';
@@ -15,6 +16,7 @@ export function DeskPrivateCourseDialog({ court, date, initialTime, onClose, onC
 }) {
   const [courses, setCourses] = useState<Course[]>([]), [coachId, setCoachId] = useState(''), [courseId, setCourseId] = useState('');
   const [customer, setCustomer] = useState<DeskCustomerSelection | null>(null);
+  const [segments,setSegments]=useState<CourseSlot[]>([]);
   const [slots, setSlots] = useState<Slot[]>([]), [time, setTime] = useState(''), [loading, setLoading] = useState(false);
   const [payment, setPayment] = useState(emptyDeskPayment), [saving, setSaving] = useState(false), [error, setError] = useState('');
   const submitLock = useRef(false);
@@ -27,16 +29,16 @@ export function DeskPrivateCourseDialog({ court, date, initialTime, onClose, onC
     if (!course || !coachId) return;
     let live = true; setLoading(true);
     const search = new URLSearchParams({ courseId: course.id, coachId, courtId: court.id, date, durationMinutes: String(course.duration) });
-    void get<{ slots: Slot[] }>(`/private-courses/availability?${search}`).then(data => {
+    void get<{ slots: Slot[];segments:CourseSlot[] }>(`/private-courses/availability?${search}`).then(data => {
       if (!live) return;
-      setSlots(data.slots);
+      setSlots(data.slots);setSegments(data.segments);
       const initial = data.slots.find(slot => slot.time.split(' — ')[0] === initialTime.split(' — ')[0]);
-      setTime(initial?.available ? initial.time : '');
-      setError(initial?.available ? '' : 'The selected time is unavailable for this coach and package. Choose another coach or package, or return to the calendar to choose a new slot.');
+      setTime('');
+      setError(initial?.available ? '' : 'That start time cannot cover the full session. Select consecutive available slots below.');
     }).catch(error => { if (live) { setError(error.message); setTime(''); setSlots([]); } }).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [course, coachId, court.id, date, initialTime, bookingRevision]);
-  const resetAvailability = () => { setSlots([]); setTime(''); setLoading(true); setError(''); setPayment(emptyDeskPayment()); };
+  const resetAvailability = () => { setSlots([]);setSegments([]); setTime(''); setLoading(true); setError(''); setPayment(emptyDeskPayment()); };
   const submit = async () => {
     if (submitLock.current || !course || !customer || !deskPaymentReady(payment) || !slots.some(slot => slot.time === time && slot.available)) return;
     const payload = { ...customer, coachId, courseId, courtId: court.id, date, time, expectedPrice: course.price, payment };
@@ -48,16 +50,17 @@ export function DeskPrivateCourseDialog({ court, date, initialTime, onClose, onC
     finally { submitLock.current = false; setSaving(false); }
   };
   return <DeskDialog title="Desk private course" heading="Coach booking" eyebrow="Private course" size="compact" onClose={onClose} busy={saving}
-    steps={<DeskSteps labels={['Coach & package','Member & payment']} current={course&&time?1:0}/>}
+    steps={<DeskSteps labels={['Coach & package','Member & payment']} current={course&&slots.some(slot=>slot.time===time&&slot.available)?1:0}/>}
     summary={<><p>Package total</p><strong>{course?`${course.price.toLocaleString()} MMK`:'Choose a package'}</strong></>}
-    actions={<Button loading={saving} disabled={saving||loading||!customer||!time||!deskPaymentReady(payment)} onClick={()=>void submit()}>Record & request coach</Button>} bodyClassName="space-y-4">
-      <div className="desk-selection"><span><small>Court</small><strong>{court.name}</strong></span><span><small>Date</small><strong>{date}</strong></span><span><small>Time</small><strong>{time || initialTime || 'Selected in calendar'}</strong></span></div>
+    actions={<Button loading={saving} disabled={saving||loading||!customer||!slots.some(slot=>slot.time===time&&slot.available)||!deskPaymentReady(payment)} onClick={()=>void submit()}>Record & request coach</Button>} bodyClassName="space-y-4">
+      <div className="desk-selection"><span><small>Court</small><strong>{court.name}</strong></span><span><small>Date</small><strong>{date}</strong></span><span><small>{time?'Selected time':'Calendar start'}</small><strong>{time || initialTime.split(' — ')[0] || 'Choose slots below'}</strong></span></div>
       {error && <p className="desk-load-error" role="alert">{error}</p>}
       <fieldset disabled={saving} className="desk-private-fields">
         <label>Coach<Select value={coachId} onChange={event => { setCoachId(event.target.value); setCourseId(''); resetAvailability(); }}><option value="">Choose coach</option>{coaches.map(coach => <option key={coach.id} value={coach.id}>{coach.name}</option>)}</Select></label>
         <label>Package<Select value={courseId} disabled={!coachId} onChange={event => { setCourseId(event.target.value); resetAvailability(); }}><option value="">Choose package</option>{courses.filter(course => course.coaches.some(coach => coach.id === coachId)).map(course => <option key={course.id} value={course.id}>{course.title} · {course.duration} min · {course.price.toLocaleString()} MMK</option>)}</Select></label>
+        {course&&<PrivateCourseSlots required={course.duration} value={time} onChange={setTime} segments={segments} loading={loading}/>}
         {course && loading && <p role="status" className="text-xs text-zawana-500">Checking the selected time for this package…</p>}
-        {course&&time&&<div className="space-y-4"><p className="desk-section-label">Member & payment</p><DeskCustomerCombobox disabled={saving} onChange={value => { setCustomer(value); setPayment(emptyDeskPayment()); }}/>
+        {course&&slots.some(slot=>slot.time===time&&slot.available)&&<div className="space-y-4"><p className="desk-section-label">Member & payment</p><DeskCustomerCombobox disabled={saving} onChange={value => { setCustomer(value); setPayment(emptyDeskPayment()); }}/>
         <DeskPaymentFields value={payment} onChange={setPayment} disabled={saving} /></div>}
       </fieldset>
       <p className="desk-recurrence">Payment is recorded now. The assigned coach must confirm before the session is approved.</p>

@@ -1,3 +1,5 @@
+import { replacementSlots } from '../src/services/rescheduleAvailability.js';
+import { formatRange } from '../src/services/courtPolicy.js';
 import { fileURLToPath } from "node:url";
 import bcrypt from 'bcryptjs';
 import test from "node:test";
@@ -226,6 +228,24 @@ test("badminton private courses: independent availability, concurrency, acceptan
         ([k, v]) => [k, String(v)],
       ),
     );
+  await t.test("60/120/180/240 and partial-hour courses reserve their full continuous span, including reschedules", async () => {
+    for (const duration of [60, 90, 120, 180, 240]) {
+      await db.privateCourse.update({where:{id:course.id},data:{duration}});
+      const time = formatRange(480,480+duration);
+      const available = await request(availabilityPath({durationMinutes:duration}));
+      const selected = available.value.slots.find((slot:any)=>slot.startMinute===480);
+      assert.equal(selected.endMinute-selected.startMinute,duration);assert.equal(selected.available,true);
+      const replacements = await db.$transaction(tx=>replacementSlots(tx,{id:'new-duration-test',time,kind:'private_course',coachId:coachProfile.id},keyDate,court.id));
+      assert.equal(replacements.slots.find(slot=>slot.time===time)?.available,true);
+      const conflict = await db.booking.create({data:{code:randomUUID(),userId:user.id,kind:'court',title:'Last part occupied',courtId:court.id,date:keyDate,time:formatRange(480+duration-15,480+duration),price:1,location:'QA',status:'CONFIRMED'}});
+      assert.equal((await request(availabilityPath({durationMinutes:duration}))).value.slots.find((slot:any)=>slot.startMinute===480).available,false);
+      if(duration>60){const segments=(await request(availabilityPath({durationMinutes:duration}))).value.segments;assert.equal(segments.find((slot:any)=>slot.startMinute===480&&slot.endMinute===540).available,true,'The first hour remains independently selectable');assert.equal(segments.find((slot:any)=>slot.endMinute===480+duration).available,false,'The occupied final segment is not selectable');}
+      assert.equal((await db.$transaction(tx=>replacementSlots(tx,{id:'new-duration-test',time,kind:'private_course',coachId:coachProfile.id},keyDate,court.id))).slots.find(slot=>slot.time===time)?.available,false);
+      await db.booking.delete({where:{id:conflict.id}});
+      if(duration>60)assert.equal((await request('/member/private-courses','POST',{...input,time:formatRange(480,540)})).status,409);
+    }
+    await db.privateCourse.update({where:{id:course.id},data:{duration:90}});
+  });
   await t.test("auth, duration, and response privacy", async () => {
     assert.equal(
       (await request(availabilityPath(), "GET", undefined, "")).status,

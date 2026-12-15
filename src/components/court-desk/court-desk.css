@@ -267,7 +267,6 @@
 @media (max-width: 639px) { .desk-toolbar__tools { width: 100%; justify-content: space-between; } .desk-toolbar__tools > label { flex: 1; min-width: 0; } }
 .desk-dialog .desk-contact-compact h3 { font-size: 15px; }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  .court-timetable__slot[data-state='elapsed'] > span { opacity: 0; }
   .court-timetable__event > strong { font-size: 11px; }
   .court-timetable__event > .desk-event-time-compact { font-size: 10px; }
 }
@@ -307,3 +306,15 @@
 .court-timetable__heading[data-floor='2nd floor'] { border-top: 3px solid var(--color-court-green); }
 .court-timetable__heading[data-floor='2nd floor'] > span { color: var(--color-court-green); }
 .court-timetable__heading[data-floor='2nd floor'][aria-pressed='true'] { background: var(--color-court-green-soft); color: var(--color-court-green); border-color: var(--color-court-green-border); }
+
+/* Time presentation never removes a reservation or changes its payment/booking status. */
+.court-timetable__slot[data-state='elapsed']:disabled { background: #edf0f3; color: #667385; }
+.court-timetable__slot[data-state='elapsed'][aria-pressed='true'] { background: #edf0f3; box-shadow: inset 0 0 0 1px #a9b2bf; }
+.court-timetable__event[data-time-state='elapsed']:not([data-kind='blocked']) { background-image: linear-gradient(rgba(100,116,139,.18),rgba(100,116,139,.18)); border-left-color: #8290a4; color: #26374d; }
+.court-timetable__event>.desk-event-phase { display: inline-flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 650; line-height: 1.2; }
+.desk-event-phase--ongoing::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: #92790f; flex-shrink: 0; }
+.desk-event-phase--elapsed { color: #526176; }
+.desk-legend [data-kind='elapsed']::before { background: #edf0f3; border-color: #b4bdca; }
+.desk-legend [data-kind='past-booked']::before { background: linear-gradient(rgba(100,116,139,.18),rgba(100,116,139,.18)),var(--desk-rental); border-color: #8290a4; }
+.desk-legend [data-kind='private']::before { background: #f1eef7; border-color: #88779d; }
+.desk-legend [data-kind='ongoing']::before { background: var(--desk-rental); border: 2px solid #92790f; }

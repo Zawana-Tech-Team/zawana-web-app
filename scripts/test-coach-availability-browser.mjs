@@ -178,15 +178,8 @@ try {
   const memberPage = await memberContext.newPage();
   memberPage.on("pageerror", (error) => errors.push(error.message));
   await memberPage.goto(`${ui}/private-course`);
-  await memberPage
-    .getByRole("button", { name: `Select ${data.course.title}`, exact: true })
-    .click();
-  await memberPage
-    .getByRole("button", {
-      name: `Select coach ${data.coach.name}`,
-      exact: true,
-    })
-    .click();
+  await memberPage.getByRole('button',{name:`Select coach ${data.coach.name}`,exact:true}).click();
+  await memberPage.getByRole('button',{name:`Select ${data.course.title}`,exact:true}).click();
   await memberPage
     .getByRole("button", { name: "Choose a date", exact: true })
     .click();
@@ -205,7 +198,7 @@ try {
     .first()
     .click();
   const blockedSlot = memberPage.getByRole("button", {
-    name: "Court 1, 2:00 PM — 3:30 PM, Coach unavailable",
+    name: "Court 1, 2:00 PM — 3:00 PM, Coach unavailable",
     exact: true,
   });
   await blockedSlot.waitFor();
@@ -244,8 +237,8 @@ try {
   await blockedContext.addInitScript(token=>localStorage.setItem('zawana_access_token',token),data.token);
   const datePage=await blockedContext.newPage();
   await datePage.goto(`${ui}/private-course`);
-  await datePage.getByRole('button',{name:`Select ${data.course.title}`,exact:true}).click();
   await datePage.getByRole('button',{name:`Select coach ${data.coach.name}`,exact:true}).click();
+  await datePage.getByRole('button',{name:`Select ${data.course.title}`,exact:true}).click();
   await datePage.getByRole('button',{name:'Choose a date',exact:true}).click();
   const offDayLabel=new Date(`${data.dates[1]}T12:00:00`).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
   await datePage.getByRole('group',{name:'Session dates',exact:true}).getByText('Unavailable',{exact:true}).first().waitFor();

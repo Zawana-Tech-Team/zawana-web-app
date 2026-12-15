@@ -10,8 +10,8 @@ const latest = (dates: (string | null | undefined)[]) => dates.filter((date): da
 /** Read only. Classify globally, then filter categories/count unique customers, then paginate. */
 export async function badmintonCheckInRoster(db: PrismaClient, filters: Filters, date = today()) {
   const [enrollments, purchases, categories, visits, corrections] = await Promise.all([
-    db.badmintonEnrollment.findMany({ include: { renewal: { select: { startDate: true } }, user: { select: { id: true, name: true, phone: true, active: true, deletedAt: true } } }, orderBy: [{ expiryDate: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }] }),
-    db.badmintonPackagePurchase.findMany({ where: { enrollment: { is: null }, status: { in: ['PENDING', 'AWAITING_PAYMENT', 'PAID'] } }, include: { user: { select: { id: true, name: true, phone: true, active: true, deletedAt: true } }, package: { include: { category: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] }),
+    db.badmintonEnrollment.findMany({ include: { beneficiary: {select:{name:true}}, renewal: { select: { startDate: true } }, user: { select: { id: true, name: true, phone: true, active: true, deletedAt: true } } }, orderBy: [{ expiryDate: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }] }),
+    db.badmintonPackagePurchase.findMany({ where: { enrollment: { is: null }, status: { in: ['PENDING', 'AWAITING_PAYMENT', 'PAID'] } }, include: { beneficiary: true, user: { select: { id: true, name: true, phone: true, active: true, deletedAt: true } }, package: { include: { category: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] }),
     db.badmintonPackageCategory.findMany({ orderBy: [{ name: 'asc' }, { id: 'asc' }] }),
     db.badmintonCheckIn.groupBy({ by: ['enrollmentId', 'status', 'sessionsUsed'], where: { OR: [{ sessionsUsed: { gt: 0 } }, { status: { in: ['present', 'late'] } }] }, _max: { date: true } }),
     db.attendanceModification.findMany({ where: { bookingId: { startsWith: 'package:' } }, select: { previous: true, current: true, createdAt: true } }),
@@ -34,20 +34,21 @@ export async function badmintonCheckInRoster(db: PrismaClient, filters: Filters,
   }
   const names = new Map(categories.filter(row => row.code).map(row => [row.code!, row.name]));
   type Entry = { id: string; kind: 'enrollment' | 'purchase'; purchaseId: string | null; packageName: string; categoryCode: string | null; categoryName: string; sessionsRemaining: number; expiryDate: string | null; startDate: string | null; eligible: boolean; checkedInToday: boolean; inactiveReason: BadmintonInactiveReason | null; canActivate: boolean; canRenew: boolean; activationAmount: number | null };
-  type Student = { id: string; name: string; phone: string; packages: Entry[]; status: 'active' | 'inactive'; lastActiveDate: string | null; neverActivated: boolean; lastAttendanceDate: string | null; daysSinceExpiration: number | null };
-  type Group = { account: { name: string; phone: string | null }; rows: typeof enrollments; pending: typeof purchases };
+  type Student = { id: string; name: string; phone: string; purchaserName: string | null; packages: Entry[]; status: 'active' | 'inactive'; lastActiveDate: string | null; neverActivated: boolean; lastAttendanceDate: string | null; daysSinceExpiration: number | null };
+  type Group = { account: { name: string; phone: string | null }; purchaserName: string | null; rows: typeof enrollments; pending: typeof purchases };
   const groups = new Map<string, Group>();
   for (const row of enrollments) {
     const account = row.user || legacy.get(row.studentId);
     if (account && (!account.active || account.deletedAt)) continue;
-    const id = row.userId || row.studentId;
-    if (!groups.has(id)) groups.set(id, { account: account || { name: row.studentName, phone: row.phone }, rows: [], pending: [] });
+    const id = row.beneficiaryId || row.userId || row.studentId;
+    if (!groups.has(id)) groups.set(id, { account: row.beneficiaryId ? { name: row.beneficiary?.name || row.studentName, phone: row.phone } : account || { name: row.studentName, phone: row.phone }, purchaserName: account?.name || null, rows: [], pending: [] });
     groups.get(id)!.rows.push(row);
   }
   for (const purchase of purchases) {
     if (!purchase.user.active || purchase.user.deletedAt) continue;
-    if (!groups.has(purchase.userId)) groups.set(purchase.userId, { account: purchase.user, rows: [], pending: [] });
-    groups.get(purchase.userId)!.pending.push(purchase);
+    const id = purchase.beneficiaryId || purchase.userId;
+    if (!groups.has(id)) groups.set(id, { account: purchase.beneficiary ? { name: purchase.beneficiary.name, phone: purchase.user.phone } : purchase.user, purchaserName: purchase.user.name, rows: [], pending: [] });
+    groups.get(id)!.pending.push(purchase);
   }
   const students: Student[] = [];
   for (const [id, group] of groups) {
@@ -70,14 +71,14 @@ export async function badmintonCheckInRoster(db: PrismaClient, filters: Filters,
       eligible: usableBadmintonPackage(row, date) && !!row.categoryCode, checkedInToday: checkedCategories.has(row.categoryCode), inactiveReason: usableBadmintonPackage(row, date) ? null : badmintonInactiveReason(row, date), canActivate: false, activationAmount: null, canRenew: !!row.categoryCode && ['Expired', 'No Remaining Sessions'].includes(badmintonInactiveReason(row, date)) }));
     if (status === 'inactive') for (const purchase of group.pending) entries.push({ id: `purchase:${purchase.id}`, kind: 'purchase', purchaseId: purchase.id, packageName: purchase.packageName, categoryCode: purchase.package.category?.code || null, categoryName: purchase.package.category?.name || 'Category needs review', sessionsRemaining: purchase.package.sessions, expiryDate: null, startDate: null, eligible: false, checkedInToday: false, inactiveReason: 'Not Activated', canActivate: ['PENDING', 'AWAITING_PAYMENT'].includes(purchase.status), canRenew: false, activationAmount: purchase.price });
     if (!entries.length) continue;
-    students.push({ id, name: group.account.name, phone: group.account.phone || '', status, packages: entries, neverActivated: historical.length === 0, lastActiveDate: status === 'inactive' ? lastActiveDate : null,
+    students.push({ id, name: group.account.name, purchaserName: group.purchaserName, phone: group.account.phone || '', status, packages: entries, neverActivated: historical.length === 0, lastActiveDate: status === 'inactive' ? lastActiveDate : null,
       lastAttendanceDate: latest(group.rows.map(row => lastAttendance.get(row.id))), daysSinceExpiration: status === 'inactive' && lastExpiredDate ? daysBetween(lastExpiredDate, date) : null });
   }
   // Categories are global so the selected option survives a primary-status switch.
   const categoryNames = new Map(categories.filter(row => row.code).map(row => [row.code!, row.name]));
   for (const student of students) for (const entry of student.packages) if (!categoryNames.has(entry.categoryCode || 'unclassified')) categoryNames.set(entry.categoryCode || 'unclassified', entry.categoryName);
   const term = filters.q.trim().toLowerCase();
-  const searched = students.filter(student => (!term || `${student.name} ${student.phone}`.toLowerCase().includes(term)) && (student.status === 'active' || !filters.expiredDays || (student.daysSinceExpiration || 0) >= filters.expiredDays));
+  const searched = students.filter(student => (!term || `${student.name} ${student.phone} ${student.purchaserName || ''}`.toLowerCase().includes(term)) && (student.status === 'active' || !filters.expiredDays || (student.daysSinceExpiration || 0) >= filters.expiredDays));
   const matching = searched.map(student => ({ ...student, packages: student.packages.filter(entry => !filters.category || (entry.categoryCode || 'unclassified') === filters.category) })).filter(student => student.packages.length);
   const totalActiveStudents = matching.filter(row => row.status === 'active').length, totalInactiveStudents = matching.filter(row => row.status === 'inactive').length;
   const status = filters.status || 'active', subset = matching.filter(row => row.status === status);

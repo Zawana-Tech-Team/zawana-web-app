@@ -1,3 +1,4 @@
+import { BadmintonCart } from './BadmintonCart';
 import { PackagePaymentFields } from './PackagePaymentFields';
 import { useAuth } from '../../context/AuthContext';
 import { money, OpsModal } from "../operations/OperationsPrimitives";
@@ -16,6 +17,7 @@ export function findStudentEnrollment(enrollments: { studentId: string }[], id: 
 
 export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (s: string) => void; activationOnly?: boolean }) {
   const { user } = useAuth();
+  const [cart,setCart]=useState(false);
   const [employeeName, setEmployeeName] = useState(user?.name || ''), [transactionId, setTransactionId] = useState('');
   useEffect(() => { if (user?.name) setEmployeeName(user.name); }, [user?.id, user?.name]);
   const actionLock = useRef(false), checkInKey = useRef('');
@@ -269,7 +271,7 @@ export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (
               .filter(p => p.status === 'active' && p.category?.active && p.category?.code)
               .map(p =>
                 <option key={p.id} value={p.id}>
-                  {p.category?.name || 'Category needs review'} · {p.title} · {p.sessions} sessions · {p.validity} days · {money(p.price)}
+                  {p.category?.name || 'Category needs review'} · {p.title} · {p.sessions} sessions · {p.validity} {p.validityUnit==='MONTHS'?'months':'days'} · {money(p.price)}
                 </option>
               )}
           </Select>
@@ -335,7 +337,7 @@ export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (
         </div>
   </>;
 
-  if (activationOnly) return <div className="mx-auto max-w-6xl">
+  if (activationOnly) return <div className="mx-auto max-w-6xl">{cart&&<BadmintonCart initialPackageId={packageId||undefined} initialPurchaserId={customerType==='member'?purchaseStudentId||undefined:undefined} onClose={()=>setCart(false)} onPurchased={()=>{setCart(false);notify('Packages activated for their beneficiaries.');void load();}}/>}
     <div className="mb-7 max-w-xl">
       <p className="text-xs font-semibold uppercase tracking-[.18em] text-zawana-500">Package activation</p>
       <h2 className="mt-2 text-3xl font-semibold tracking-tight text-zawana-950">A fresh start, in a few steps.</h2>
@@ -344,7 +346,7 @@ export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0 space-y-5">
         <Card className="p-5 sm:p-7">
-          <div className="mb-5 flex items-center gap-3"><span className="grid h-7 w-7 place-items-center rounded-full border border-zawana-border text-xs font-semibold text-zawana-500">1</span><h3 className="text-base font-semibold">Customer</h3></div>
+          <div className="mb-5 flex items-center gap-3"><span className="grid h-7 w-7 place-items-center rounded-full border border-zawana-border text-xs font-semibold text-zawana-500">1</span><h3 className="text-base font-semibold">Customer</h3></div><button className="mb-4 text-sm font-medium underline underline-offset-4" onClick={()=>setCart(true)}>Multiple people or packages</button>
           <div className="mb-5 inline-flex rounded-xl bg-zawana-950/[.04] p-1" role="group" aria-label="Customer type">
             {(['member', 'walkin'] as const).map(type => <button key={type} disabled={busy} aria-pressed={customerType === type} onClick={() => { setCustomerType(type); setActionError('') }} className={`min-h-10 rounded-lg px-5 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zawana-gold ${customerType === type ? 'bg-white font-semibold text-zawana-950 shadow-sm' : 'text-zawana-500 hover:text-zawana-950'}`}>{type === 'member' ? 'Member account' : 'Walk-in'}</button>)}
           </div>
@@ -377,7 +379,7 @@ export function BadmintonCheckIn({ notify, activationOnly = false }: { notify: (
           <div className="grid gap-3 sm:grid-cols-2" role="group" aria-label="Badminton package">
             {packages.filter(p => p.status === 'active' && p.category?.active && p.category?.code).map(p => <button key={p.id} disabled={busy} aria-pressed={packageId === p.id} aria-label={`Select ${p.title}`} onClick={() => { setPackageId(p.id); setActionError('') }} className={`relative min-w-0 rounded-2xl border p-5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zawana-gold ${packageId === p.id ? 'border-zawana-950 bg-zawana-950/[.025] ring-1 ring-zawana-950' : 'border-zawana-border hover:border-zawana-500/50'}`}>
               <span className="flex items-start justify-between gap-3"><span className="text-sm font-semibold">{p.title}</span><span aria-hidden="true" className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${packageId === p.id ? 'border-zawana-950 bg-zawana-950 text-white' : 'border-zawana-border'}`}>{packageId === p.id && <Check size={12} />}</span></span>
-              <span className="mt-2 block text-xs text-zawana-500">{p.category?.name || 'Category needs review'} · {p.sessions} sessions <span className="mx-1">·</span> {p.validity} days</span>
+              <span className="mt-2 block text-xs text-zawana-500">{p.category?.name || 'Category needs review'} · {p.sessions} sessions <span className="mx-1">·</span> {p.validity} {p.validityUnit==='MONTHS'?'months':'days'}</span>
               <span className="mt-5 block text-lg font-semibold tracking-tight">{money(p.price)}</span>
             </button>)}
           </div>

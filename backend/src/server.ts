@@ -1,3 +1,5 @@
+import { badmintonExpiry } from './services/badmintonValidity.js';
+import { createBadmintonBeneficiariesRouter } from './routes/badmintonBeneficiaries.js';
 import { createCoachCustomersRouter } from "./routes/coachCustomers.js";
 import { recordManualBadmintonVisit } from './services/badmintonManualCheckIn.js';
 import { assertCoachAvailable } from './services/coachAvailability.js';
@@ -122,6 +124,7 @@ app.use(
   })
 );
 app.use('/api/admin/dashboard',createAdminDashboardRouter(prisma));
+app.use('/api/badminton/beneficiaries', createBadmintonBeneficiariesRouter(prisma));
 app.use('/api/badminton/check-in-students',createBadmintonCheckInRosterRouter(prisma));
 app.use("/api/coach/customers", createCoachCustomersRouter(prisma));
 app.use("/api/coach/availability", createCoachAvailabilityRouter(prisma, expirePrivateCourseReservations));
@@ -2135,11 +2138,6 @@ app.post(
   )
 );
 // Badminton package ownership + check-in
-function addDaysIso(start: string, days: number) {
-  const d = new Date(`${start}T00:00:00`);
-  d.setDate(d.getDate() + Math.max(0, days - 1));
-  return d.toISOString().slice(0, 10);
-}
 
 async function refreshEnrollmentStatus(enrollment: any) {
  if(!['active','inactive'].includes(enrollment.status)||(enrollment.status==='active'&&(enrollment.expiryDate<today()||enrollment.sessionsRemaining<=0))){await prisma.badmintonEnrollment.update({where:{id:enrollment.id},data:{status:'inactive'}});enrollment.status='inactive';}
@@ -2226,7 +2224,7 @@ app.post(
     const start = b.walkIn?.startDate || today();
     if (start < today())
       return res.status(400).json({ message: "Package start date cannot be in the past." });
-    const expiry = addDaysIso(start, pkg.validity),
+    const expiry = badmintonExpiry(start, pkg.validity, pkg.validityUnit),
       staff = req.user!;
     const enrollment = await prisma.$transaction(async tx => {
       await assertBadmintonReceiptAvailable(tx, b);
@@ -2363,15 +2361,19 @@ app.post('/api/member/badminton-enrollments/:id/renew',auth,roles('member'),asyn
  const input=memberRenewalInput.parse(req.body),id=String(req.params.id);
  res.json(await renewBadmintonPackage(prisma,req.user!,id,{revision:input.revision,requestKey:operationId(req.user!.id,input.requestKey),requestHash:fingerprint(['MEMBER_PACKAGE_RENEWAL',id,input]),paymentMethod:'Manual (simulated)',discountPercent:0}));
 }));
+app.get('/api/badminton/enrollments/:id/renewal',auth,roles('admin','badminton_fo'),asyncRoute(async(req:AuthRequest,res)=>{
+ res.setHeader('Cache-Control','no-store');res.json(await quoteBadmintonRenewal(prisma,req.user!,String(req.params.id),z.string().min(1).optional().parse(req.query.packageId)));
+}));
 app.post('/api/badminton/enrollments/:id/renew',auth,roles('admin','badminton_fo'),paymentOperation(prisma),asyncRoute(async(req:AuthRequest,res)=>{
- const input=z.object({packageId:z.string().min(1),...badmintonSaleFields}).parse(req.body),operation=operationMetadata(res);
+ const input=z.object({packageId:z.string().min(1),revision:z.string().min(1).optional(),...badmintonSaleFields}).parse(req.body),operation=operationMetadata(res);
  res.json(await renewBadmintonPackage(prisma,req.user!,String(req.params.id),{...input,requestKey:operation.requestKey,requestHash:operation.requestHash}));
 }));
 app.get('/api/badminton/enrollments/:id/payments', auth, roles('admin', 'badminton_fo'), asyncRoute(async (req, res) => {
   const enrollment = await prisma.badmintonEnrollment.findUnique({ where: { id: String(req.params.id) } });
   if (!enrollment) return res.status(404).json({ message: 'Package not found.' });
   res.setHeader('Cache-Control', 'no-store');
-  res.json(await prisma.transaction.findMany({ where: { OR: [{ resourceType: 'badminton_enrollment', resourceId: enrollment.id }, ...(enrollment.purchaseId ? [{ resourceType: 'badminton_package', resourceId: enrollment.purchaseId }] : [])] }, orderBy: { createdAt: 'desc' } }));
+  const purchase = enrollment.purchaseId ? await prisma.badmintonPackagePurchase.findUnique({ where: { id: enrollment.purchaseId } }) : null;
+  res.json(await prisma.transaction.findMany({ where: { OR: [...(purchase?.orderId ? [{ resourceType: 'badminton_order', resourceId: purchase.orderId }] : []), { resourceType: 'badminton_enrollment', resourceId: enrollment.id }, ...(enrollment.purchaseId ? [{ resourceType: 'badminton_package', resourceId: enrollment.purchaseId }] : [])] }, orderBy: { createdAt: 'desc' } }));
 }));
 app.get(
   "/api/badminton/enrollments/:id/check-ins",
@@ -3066,12 +3068,12 @@ app.get(
     ]);
     const active =
       enrollments.find(
-        e => e.status === "active" && e.startDate <= today() && e.expiryDate >= today() && Number(e.sessionsRemaining) > 0
+        e => !e.beneficiaryId && e.status === "active" && e.startDate <= today() && e.expiryDate >= today() && Number(e.sessionsRemaining) > 0
       ) || null;
     const requestScope={customerId:req.user!.id,requestedById:{not:req.user!.id},activeKey:{not:null},status:'PENDING_CUSTOMER',expiresAt:{gt:new Date()}};
     const [requestCount,nextRequest]=await Promise.all([prisma.bookingRescheduleRequest.count({where:requestScope}),prisma.bookingRescheduleRequest.findFirst({where:requestScope,orderBy:{createdAt:'asc'},select:{id:true,batchId:true}})]);
     const checkIns = await prisma.badmintonCheckIn.findMany({
-      where: { enrollment: { OR: [{ userId: req.user!.id }, { userId: null, studentId: req.user!.id }] } },
+      where: { enrollment: { beneficiaryId:null, OR: [{ userId: req.user!.id }, { userId: null, studentId: req.user!.id }] } },
       orderBy: [{ date: 'desc' }, { time: 'desc' }], take: 100,
     });
     const bookings = [
@@ -3150,7 +3152,7 @@ app.post(
       .object({
         title: z.string().min(3),
         description: z.string().default(""),
-        duration: z.number().int().min(30).max(180).default(60),
+        duration: z.number().int().min(30).max(900).default(60),
         price: z.number().int().nonnegative(),
         status: z.enum(["active", "inactive"]).default("active"),
         category: z.string().default("Private Training"),
@@ -3218,7 +3220,7 @@ app.patch(
       .object({
         title: z.string().min(3).optional(),
         description: z.string().optional(),
-        duration: z.number().int().min(30).max(180).optional(),
+        duration: z.number().int().min(30).max(900).optional(),
         price: z.number().int().nonnegative().optional(),
         status: z.enum(["active", "inactive"]).optional(),
         category: z.string().optional(),

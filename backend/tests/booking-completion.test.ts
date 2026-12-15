@@ -5,6 +5,8 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PrismaClient, type BookingStatus, type PaymentStatus } from '@prisma/client';
+import { courtCalendarStatuses } from '../src/services/courtCalendar.js';
+import { occupyingStatuses } from '../src/services/courtBooking.js';
 import { completeElapsedBookings } from '../src/services/bookingCompletion.js';
 
 test('elapsed court and private sessions complete automatically without financial or attendance changes',async()=>{
@@ -41,5 +43,9 @@ test('elapsed court and private sessions complete automatically without financia
   assert.equal(await db.bookingChangeHistory.count({where:{action:'SYSTEM_AUTO_COMPLETED'}}),3);
   assert.deepEqual(await db.transaction.findMany(),receipts);assert.deepEqual(await db.bookingAttendance.findMany(),attendance);
   assert.equal(await db.bookingRefund.count(),0);
+  const historical = await db.booking.findMany({where:{kind:'court',status:{in:courtCalendarStatuses}}});
+  for(const row of [ended,unpaid,ongoing])assert.ok(historical.some(item=>item.id===row.id));
+  for(const status of ['COMPLETED','completed','EXPIRED','CANCELLED'] as BookingStatus[])assert.equal(occupyingStatuses.includes(status),false);
+  assert.ok(!historical.some(row=>['CANCELLED','cancelled','EXPIRED','COACH_DECLINED'].includes(row.status)));
  }finally{await db.$disconnect();rmSync(dir,{recursive:true,force:true});}
 });

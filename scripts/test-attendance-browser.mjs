@@ -43,7 +43,7 @@ try {
     const path = role === 'member' ? '/attendance' : `/${role === 'badminton_fo' ? 'badminton-fo' : role}/attendance`;
     await page.goto(ui + path);
     if(role==='member'){
-      await page.getByRole('heading',{name:'Check-in history',exact:true}).waitFor();await page.getByRole('region',{name:'Selected day check-ins',exact:true}).getByRole('heading',{name:'Ten court visits',exact:true}).waitFor();
+      await page.getByRole('heading',{name:'Check-in history',exact:true}).waitFor();await page.getByRole('region',{name:'Selected day check-ins',exact:true}).getByRole('heading',{name:'Aye Student',exact:true}).waitFor();
       assert.equal(await page.getByText('People present',{exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Check in student',exact:true}).count(),0);
       for(const width of [1440,768,390]){await page.setViewportSize({width,height:1000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:join(temp,`member-history-${width}.png`),fullPage:true});}
     }else{
@@ -304,8 +304,9 @@ try {
     console.error({ url: scan.url(), body: await scan.locator('body').innerText(), errors, artifacts: temp }); throw error;
   });
   const memberVisits=scan.getByRole('region',{name:'Selected day check-ins',exact:true});
-  await memberVisits.getByRole('heading',{name:'Ten court visits',exact:true}).waitFor();
-  await memberVisits.getByRole('heading',{name:'Foundation twelve',exact:true}).waitFor();
+  await memberVisits.getByRole('heading',{name:'QR Scan Member',exact:true}).first().waitFor();
+  await memberVisits.getByText('Ten court visits',{exact:true}).waitFor();
+  await memberVisits.getByText('Foundation twelve',{exact:true}).waitFor();
   assert.equal(await scan.getByRole('button',{name:'Filters',exact:true}).count(),0);
   await scan.locator('.member-attendance-calendar-layout').screenshot({path:join(temp,'attendance-calendar-package-mobile.png')});
   await memberVisits.screenshot({path:join(temp,'attendance-records-mobile.png')});

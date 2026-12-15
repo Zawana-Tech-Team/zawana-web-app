@@ -1,3 +1,4 @@
+import type { PackagePurchaser } from '../types/badminton';
 import { categoryLabel } from './BadmintonCategoryField';
 import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
@@ -7,14 +8,14 @@ import { StaffDialog } from './StaffDialog';
 import { Button, Toast } from './UI';
 import { AttendanceStatus } from './AttendanceStatus';
 export type AttendanceRow = {
-  id: string; personId: string; memberId: string; kind: 'package';
+  purchaserName?: string | null; id: string; personId: string; memberId: string; kind: 'package';
   weeklyClass: { blockIds: string[]; title: string; categoryCode: string; date: string; start: string; end: string; courts: { id: string; name: string; floor: string | null }[] } | null; name: string; avatar: string | null; contact: string | null; membership: string | null;
   categoryCode: string | null; source: string | null; sessionsDeducted: number | null;
   title: string; coach: string | null; coachId: string | null; date: string; time: string; location: string; enrolledAt: string; checkedInAt: string | null; recordedBy: string | null;
   status: 'present' | 'absent' | 'late' | 'excused' | 'pending'; notes: string | null; canCheckIn: boolean; canCorrect: boolean; packageId: string | null;
-  package: { id: string; name: string; type: string; purchaseDate: string | null; activationDate: string; expiryDate: string; total: number; used: number; remaining: number; status: string } | null;
+  package: { purchasedBy?:PackagePurchaser|null;id: string; name: string; type: string; purchaseDate: string | null; activationDate: string; expiryDate: string; total: number; used: number; remaining: number; status: string } | null;
 };
-type Detail = { activePackages: { id: string; packageName: string; categoryCode: string | null; sessionsTotal: number; sessionsRemaining: number; expiryDate: string }[]; history: AttendanceRow[]; modifications: { id: string; bookingId: string; actorId: string; reason: string; createdAt: string; previous: string; current: string }[];
+type Detail = { activePackages: { purchasedBy?:PackagePurchaser|null;id: string; packageName: string; categoryCode: string | null; sessionsTotal: number; sessionsRemaining: number; expiryDate: string }[]; history: AttendanceRow[]; modifications: { id: string; bookingId: string; actorId: string; reason: string; createdAt: string; previous: string; current: string }[];
   summary: { attended: number; missed: number; late: number; excused: number; recordedVisits: number; sessionsUsed: number; weeklyClassVisits: number } };
 export function AttendanceDetail({ record, onClose, onChanged }: { record: AttendanceRow; onClose: () => void; onChanged: () => void }) {
   const { user } = useAuth();
@@ -71,7 +72,7 @@ export function AttendanceDetail({ record, onClose, onChanged }: { record: Atten
             {!current.weeklyClass&&record.location&&<div className="z-fact"><dt>Location</dt><dd>{record.location}</dd></div>}
           </dl></section>
           <section><h3 className="z-section-title">Package information</h3>{p ? <>
-            <p className="mt-4 text-sm">{p.name}</p><p className="z-caption">{categoryLabel(current.categoryCode)}</p><span className={`z-status z-status--${p.status} mt-2`}>{p.status}</span>
+            <p className="mt-4 text-sm">{p.name}</p><dl className="z-detail-list"><div className="z-fact"><dt>Purchased By</dt><dd>{p.purchasedBy?.name||'Not recorded'}</dd></div></dl><p className="z-caption">{categoryLabel(current.categoryCode)}</p><span className={`z-status z-status--${p.status} mt-2`}>{p.status}</span>
             <div className="z-package-balance"><span>{p.used} of {p.total} used</span><span>{p.remaining} remaining</span></div>
             <progress className="z-package-meter" aria-label="Package sessions used" value={Math.min(Math.max(p.used, 0), Math.max(p.total, 1))} max={Math.max(p.total, 1)} />
             <dl className="z-detail-list"><div className="z-fact"><dt>Sessions this visit</dt><dd>{current.sessionsDeducted ?? 'Not recorded'} · {current.source || 'Legacy'}</dd></div><div className="z-fact"><dt>Valid until</dt><dd>{day(p.expiryDate)}</dd></div></dl>
@@ -79,7 +80,7 @@ export function AttendanceDetail({ record, onClose, onChanged }: { record: Atten
           </> : <p className="z-muted mt-4">Package information is unavailable for this check-in.</p>}
           </section>
         </div>
-        {otherPackages.length>0&&<details className="z-section attendance-extra-details"><summary>Other active packages · {otherPackages.length}</summary><div className="mt-3 grid gap-3 sm:grid-cols-2">{otherPackages.map(pkg=><article key={pkg.id} className="rounded-xl border p-4"><h4 className="text-sm font-semibold">{pkg.packageName}</h4><p className="mt-1 text-xs">{categoryLabel(pkg.categoryCode)} · {pkg.sessionsRemaining} of {pkg.sessionsTotal} sessions remaining</p><p className="mt-1 text-xs">Expires {pkg.expiryDate}</p></article>)}</div></details>}
+        {otherPackages.length>0&&<details className="z-section attendance-extra-details"><summary>Other active packages · {otherPackages.length}</summary><div className="mt-3 grid gap-3 sm:grid-cols-2">{otherPackages.map(pkg=><article key={pkg.id} className="rounded-xl border p-4"><h4 className="text-sm font-semibold">{pkg.packageName}</h4><p className="mt-1 text-xs">Purchased By: {pkg.purchasedBy?.name||'Not recorded'}</p><p className="mt-1 text-xs">{categoryLabel(pkg.categoryCode)} · {pkg.sessionsRemaining} of {pkg.sessionsTotal} sessions remaining</p><p className="mt-1 text-xs">Expires {pkg.expiryDate}</p></article>)}</div></details>}
       </>}
       {view === 'edit' && <section className="z-section z-form">
         <div><h3 className="z-section-title">Correct attendance</h3><p className="z-caption mt-1">{record.package?.name||record.title} · {day(record.date)} · {record.time}</p></div>

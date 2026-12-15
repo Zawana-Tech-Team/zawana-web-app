@@ -1,7 +1,8 @@
 import { RECONNECTED } from '../pwa/protocol';
 export const BADMINTON_ROSTER_CHANGED = 'zawana-badminton-roster-changed';
 export function badmintonRosterMutation(path: string, method: string) {
-  return ['POST', 'PATCH', 'PUT', 'DELETE'].includes(method.toUpperCase()) && /^\/(?:payments|badminton\/(?:enrollments|check-ins|package-purchases)|member\/(?:badminton-packages|badminton-enrollments)|attendance\/packages)(?:\/|$)/.test(path);
+  if(path==='/badminton/beneficiaries/quote')return false;
+  return ['POST', 'PATCH', 'PUT', 'DELETE'].includes(method.toUpperCase()) && /^\/(?:payments|badminton\/(?:enrollments|check-ins|package-purchases|beneficiaries)|member\/(?:badminton-packages|badminton-enrollments)|attendance\/packages)(?:\/|$)/.test(path);
 }
 /** Revalidate reads across tabs and after recovery. Never stores or replays an action. */
 export function observeBadmintonRoster(refresh: () => void) {

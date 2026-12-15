@@ -144,7 +144,7 @@ for (const provider of ['sqlite', 'postgresql'] as const) test(`category check-i
       for (const user of [assigned, stranger]) { await enroll(user, 'SOCIAL'); assert.equal((await request(user, '/check-in/scan', { token: qr.token })).status, 201); }
       const coachView = (await request(coach, `/check-in/qr/${qr.id}`)).data;
       assert.equal(coachView.checkInCount, 2); assert.equal(coachView.recentCheckIns.length, 2);
-      const assignedVisit = await db.badmintonQrRedemption.findUniqueOrThrow({ where: { qrId_memberId: { qrId: qr.id, memberId: assigned.id } } });
+      const assignedVisit = await db.badmintonQrRedemption.findUniqueOrThrow({ where: { qrId_memberId_beneficiaryKey: { qrId: qr.id, memberId: assigned.id, beneficiaryKey: '' } } });
       assert.ok(coachView.recentCheckIns.some((row: any) => row.id === assignedVisit.attendanceId));
       assert.deepEqual(coachView.recentCheckIns, (await request(fo, `/check-in/qr/${qr.id}`)).data.recentCheckIns);
       assert.equal((await request(fo, `/check-in/qr/${qr.id}`)).data.recentCheckIns.length, 2);

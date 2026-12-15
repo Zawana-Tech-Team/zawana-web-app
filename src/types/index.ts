@@ -192,6 +192,7 @@ export type BadmintonPackage = {
   price: number;
   sessions: number;
   validity: number;
+  validityUnit?: string;
   description: string;
   status: 'active' | 'inactive' | 'coming_soon';
   categoryId?: string | null;
