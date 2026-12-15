@@ -1,0 +1,138 @@
+{
+  "results": [
+    {
+      "path": "/apps/web",
+      "width": 320,
+      "result": "passed"
+    },
+    {
+      "path": "/apps/mobile",
+      "width": 320,
+      "result": "passed"
+    },
+    {
+      "path": "/privacy",
+      "width": 320,
+      "result": "passed"
+    },
+    {
+      "path": "/terms",
+      "width": 320,
+      "result": "passed"
+    },
+    {
+      "path": "/",
+      "width": 320,
+      "result": "passed"
+    },
+    {
+      "path": "/apps/web",
+      "width": 390,
+      "result": "passed"
+    },
+    {
+      "path": "/apps/mobile",
+      "width": 390,
+      "result": "passed"
+    },
+    {
+      "path": "/privacy",
+      "width": 390,
+      "result": "passed"
+    },
+    {
+      "path": "/terms",
+      "width": 390,
+      "result": "passed"
+    },
+    {
+      "path": "/",
+      "width": 390,
+      "result": "passed"
+    },
+    {
+      "path": "/apps/web",
+      "width": 768,
+      "result": "passed"
+    },
+    {
+      "path": "/apps/mobile",
+      "width": 768,
+      "result": "passed"
+    },
+    {
+      "path": "/privacy",
+      "width": 768,
+      "result": "passed"
+    },
+    {
+      "path": "/terms",
+      "width": 768,
+      "result": "passed"
+    },
+    {
+      "path": "/",
+      "width": 768,
+      "result": "passed"
+    },
+    {
+      "path": "/apps/web",
+      "width": 1100,
+      "result": "passed"
+    },
+    {
+      "path": "/apps/mobile",
+      "width": 1100,
+      "result": "passed"
+    },
+    {
+      "path": "/privacy",
+      "width": 1100,
+      "result": "passed"
+    },
+    {
+      "path": "/terms",
+      "width": 1100,
+      "result": "passed"
+    },
+    {
+      "path": "/",
+      "width": 1100,
+      "result": "passed"
+    },
+    {
+      "path": "/apps/web",
+      "width": 1440,
+      "result": "passed"
+    },
+    {
+      "path": "/apps/mobile",
+      "width": 1440,
+      "result": "passed"
+    },
+    {
+      "path": "/privacy",
+      "width": 1440,
+      "result": "passed"
+    },
+    {
+      "path": "/terms",
+      "width": 1440,
+      "result": "passed"
+    },
+    {
+      "path": "/",
+      "width": 1440,
+      "result": "passed"
+    }
+  ],
+  "featureSelections": 40,
+  "featureImages": "decoded successfully",
+  "keyboardAndMotion": "passed",
+  "memberFlow": "passed",
+  "memberOnlyAdvertising": "passed",
+  "aliases": "passed",
+  "platformNavigation": "passed",
+  "sourceParity": "passed",
+  "runtimeErrors": []
+}

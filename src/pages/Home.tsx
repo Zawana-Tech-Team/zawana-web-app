@@ -10,6 +10,7 @@ import { FacilityShowcase } from '../components/home/FacilityShowcase';
 import { ServiceDestinations } from '../components/cinematic/ServiceDestinations';
 import { MembershipExperience } from '../components/home/MembershipExperience';
 import { CommunitySection } from '../components/home/CommunitySection';
+import { AppExperience } from '../components/home/AppExperience';
 import '../components/home/landing.css';
 import '../components/cinematic/cinematic.css';
 import '../components/home/photography.css';
@@ -42,6 +43,7 @@ export function Home() {
           <ServiceDestinations />
           <FacilityShowcase />
           <MembershipExperience />
+          <AppExperience />
           <CommunitySection />
           <ClosingSection />
         </main>

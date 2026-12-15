@@ -12,6 +12,7 @@ const links = [
   ['#ecosystem', 'Experiences'],
   ['#membership', 'Membership'],
   ['#community', 'Community'],
+  ['/apps', 'The Apps'],
   ['/achievements', 'Achievements'],
   ['/coaches', 'Coaches']
 ];
