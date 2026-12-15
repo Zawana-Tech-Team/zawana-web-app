@@ -422,6 +422,7 @@ export function PublicFooter({ lightSurface = false }: { lightSurface?: boolean 
               <Link to="/achievements">Achievements</Link>
               <Link to="/coaches">Badminton coaches</Link>
               <Link to="/contact">Contact ZAWANA</Link>
+              <Link to="/apps">Web & mobile apps</Link>
             </nav>
             <nav aria-label="ZAWANA services">
               <span className="public-small">MAKE YOUR MOVE</span>
@@ -448,6 +449,9 @@ export function PublicFooter({ lightSurface = false }: { lightSurface?: boolean 
           <div className="footer-bottom">
             <span>© {new Date().getFullYear()} THE ZAWANA</span>
             <span>YANGON, MYANMAR</span>
+            <Link to="/support">Support</Link>
+            <Link to="/privacy">Privacy Policy</Link>
+            <Link to="/terms">Terms of Service</Link>
             <a href="#public-main">
               Back to top <ArrowUpRight size={14} aria-hidden="true" />
             </a>

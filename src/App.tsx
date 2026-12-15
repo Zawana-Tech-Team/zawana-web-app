@@ -14,6 +14,9 @@ import { classes, courts } from './data';
 
 const Generic = lazy(() => import('./pages/Generic').then(module => ({ default: module.Generic })));
 const Home = lazy(() => import('./pages/Home').then(module => ({ default: module.Home })));
+const Apps = lazy(() => import('./pages/Apps').then(module => ({ default: module.Apps })));
+const Legal = lazy(() => import('./pages/Legal').then(module => ({ default: module.Legal })));
+const Support = lazy(() => import('./pages/Support').then(module => ({ default: module.Support })));
 const Achievements = lazy(() => import('./pages/Achievements').then(module => ({ default: module.Achievements })));
 const AchievementArticle = lazy(() => import('./pages/Achievements').then(module => ({ default: module.AchievementArticle })));
 const Coaches = lazy(() => import('./pages/Coaches').then(module => ({ default: module.Coaches })));
@@ -205,6 +208,14 @@ export default function App() {
       ] as const).map(([role, path]) => <Route key={path} path={path} element={<Guard role={role}><CourtReschedule /></Guard>} />)}
       {(['member', 'coach', 'admin', 'badminton_fo'] as const).map(role => <Route key={`attendance-${role}`} path={role === 'member' ? '/attendance' : `/${role === 'badminton_fo' ? 'badminton-fo' : role}/attendance`} element={<Guard role={role}><Attendance /></Guard>} />)}
       <Route path="/" element={<Home />} />
+      <Route path="/apps" element={<Apps />} />
+      <Route path="/apps/web" element={<Apps />} />
+      <Route path="/apps/mobile" element={<Apps />} />
+      <Route path="/privacy" element={<Legal kind="privacy" />} />
+      <Route path="/terms" element={<Legal kind="terms" />} />
+      <Route path="/support" element={<Support />} />
+      <Route path="/privacy-policy" element={<Navigate to="/privacy" replace />} />
+      <Route path="/terms-and-conditions" element={<Navigate to="/terms" replace />} />
       <Route
         path="/facilities"
         element={
