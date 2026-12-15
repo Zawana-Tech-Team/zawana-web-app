@@ -26,7 +26,8 @@ const fixture = join(temp, 'fixture.json'), database = join(temp, 'qa.db');
 writeFileSync(database, '');
 const env = { ...process.env, DATABASE_URL: `file:${database}`, NODE_ENV: 'test', AUTH_MODE: 'database', JWT_SECRET: 'content-qa-session-key-more-than-thirty-two-characters', PORT: String(apiPort), CLIENT_URL: ui, PUBLIC_API_URL: `http://127.0.0.1:${apiPort}`, VITE_API_URL: api, VITE_AUTH_MODE: 'database', PRIVATE_QA_FIXTURE_PATH: fixture };
 const children = [], errors = [], uploadedFiles = [];
-let logs = '', browser;
+let logs = '', browser, activePage;
+const customerResponses = [];
 const start = (bin, args, cwd) => {
   const child = spawn(bin, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   child.stdout.on('data', data => logs += data); child.stderr.on('data', data => logs += data);
@@ -51,7 +52,8 @@ try {
   browser=await chromium.launch({headless:true,...(existsSync(chrome)?{channel:'chrome'}:{})});
   const context=await createRegressionContext(browser,{viewport:{width:390,height:844},reducedMotion:'reduce'});
   await context.addInitScript(token=>localStorage.setItem('zawana_access_token',token),data.coachToken);
-  const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
+  const page=await context.newPage();activePage=page;page.on('pageerror',error=>errors.push(error.message));
+  page.on('response',response=>{const url=new URL(response.url());if(url.pathname==='/api/coach/customers')customerResponses.push({query:url.search,status:response.status()});});
   const dashboardRequest=page.waitForResponse(response=>response.url().includes('/api/coach/calendar?')&&response.request().method()==='GET');
   await page.goto(`${ui}/coach`);
   const dashboardResponse=await dashboardRequest, dashboardData=await dashboardResponse.json();
@@ -126,7 +128,15 @@ try {
   assert.equal(await customers.getByRole('link',{name:'Call Contact Customer',exact:true}).getAttribute('href'),'tel:+959123456789');
   assert.equal(await customers.getByRole('link',{name:'Email Contact Customer',exact:true}).getAttribute('href'),'mailto:member%40court.test');
   await page.getByRole('navigation',{name:'Customer pages',exact:true}).getByRole('button',{name:'Next',exact:true}).click();await page.getByText('21–25 of 25 customers',{exact:true}).waitFor();
-  const search=page.getByRole('textbox',{name:'Search customers',exact:true});await search.fill('CONTACT');await customers.getByRole('link',{name:'Contact Customer',exact:true}).waitFor();
+  const search=page.getByRole('textbox',{name:'Search customers',exact:true});
+  const [searched]=await Promise.all([
+    page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/coach/customers'&&url.searchParams.get('q')==='CONTACT'&&url.searchParams.get('page')==='1';}),
+    search.fill('CONTACT'),
+  ]);
+  assert.equal(searched.status(),200,'Searching from page two requests the first matching page');
+  const matches=await searched.json();assert.equal(matches.pagination.total,1);assert.equal(matches.data[0].name,'Contact Customer');
+  await customers.getByRole('link',{name:'Contact Customer',exact:true}).waitFor();
+  await page.getByRole('navigation',{name:'Customer pages',exact:true}).getByText('1–1 of 1 customers',{exact:true}).waitFor();
   assert.equal(await customers.getByText('Other coach private appointment',{exact:true}).count(),0);
   await search.fill('Walk-in');await customers.getByRole('link',{name:'Walk-in Customer',exact:true}).waitFor();await customers.getByLabel('Actions for Walk-in Customer',{exact:true}).click();assert.equal(await customers.getByRole('link',{name:/Call|Email/}).count(),0);await customers.getByText('No phone available',{exact:true}).waitFor();
   await page.route('**/api/coach/customers?*',route=>route.fulfill({status:503,json:{message:'Fixture outage'}}));await search.fill('Contact');await customers.getByRole('button',{name:'Retry customers',exact:true}).waitFor();await page.unroute('**/api/coach/customers?*');await customers.getByRole('button',{name:'Retry customers',exact:true}).click();await customers.getByRole('link',{name:'Contact Customer',exact:true}).waitFor();
@@ -160,5 +170,12 @@ try {
   for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:join(artifacts,`coach-finance-${width}.png`),fullPage:true});}
   await page.goto(`${ui}/coach/course-finance`);await page.waitForURL('**/coach/finance');await revenue.locator('.coach-finance-total').first().getByText('130,000 MMK',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);console.log(JSON.stringify({ok:true,checks:['single compact mobile calendar frame and retained activity filters','mobile week uses one full-width day with seven-day navigation, retained slot selections and no sideways scroll; desktop keeps seven columns','coach-only customer contacts, case-insensitive search, pagination and retry','no invented walk-in contact links or other-coach session disclosure','paid package revenue, full refunds, pending and simulated exclusions','session date filters, legacy finance link and responsive layouts'],artifacts}));
-} catch(error){console.error(error);console.error(logs.slice(-4000));process.exitCode=1;}
+} catch(error){
+  console.error(error);console.error({customerResponses:customerResponses.slice(-12)});
+  if(activePage&&!activePage.isClosed()){
+    await activePage.screenshot({path:join(artifacts,'coach-workspace-failure.png'),fullPage:true}).catch(()=>{});
+    console.error((await activePage.locator('body').innerText().catch(()=>'' )).slice(-5000));
+  }
+  console.error(logs.slice(-4000));process.exitCode=1;
+}
 finally{await browser?.close();children.forEach(child=>child.kill('SIGTERM'));}
