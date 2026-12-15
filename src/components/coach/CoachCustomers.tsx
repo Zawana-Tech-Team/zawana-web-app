@@ -18,7 +18,7 @@ export function CoachCustomers(){
   void get<Result>(`/coach/customers?${params}`).then(result=>{if(live){setData(result);setError('')}}).catch(()=>{if(live)setError('Your customers could not be loaded. Please retry.');}).finally(()=>{if(live)setLoading(false)});
  },query?250:0);return()=>{live=false;clearTimeout(timer)};},[query,page,revision,retry]);
  return <section className="coach-customers" aria-label="Your customers" aria-busy={loading}>
-  <div className="coach-customers-toolbar"><p>Customer records for sessions assigned to you.</p><label><Search size={17} aria-hidden="true"/><input aria-label="Search customers" placeholder="Name, phone or email" value={query} onChange={event=>{setQuery(event.target.value);setPage(1)}}/></label></div>
+  <div className="coach-customers-toolbar"><p>Customer records for sessions assigned to you.</p><label><Search size={17} aria-hidden="true"/><input aria-label="Search customers" placeholder="Name, phone or email" value={query} onInput={event=>{setQuery(event.currentTarget.value);setPage(1)}}/></label></div>
   {error?<p role="alert">{error} <Button variant="secondary" onClick={()=>setRetry(value=>value+1)}>Retry customers</Button></p>:loading?<p role="status">Loading customers…</p>:data?.data.length?<div className="coach-records" role="table" aria-label="Customer records">
    <div className="coach-record-heading" role="row">{['Customer','Active courses','Sessions','Last trained','Status','Actions'].map(label=><span role="columnheader" key={label}>{label}</span>)}</div>
    {data.data.map(customer=>{

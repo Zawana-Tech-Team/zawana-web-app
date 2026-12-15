@@ -133,10 +133,12 @@ try {
     page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/coach/customers'&&url.searchParams.get('q')==='CONTACT'&&url.searchParams.get('page')==='1';}),
     search.fill('CONTACT'),
   ]);
+  assert.equal(await search.inputValue(),'CONTACT','Search input retains the entered value');
   assert.equal(searched.status(),200,'Searching from page two requests the first matching page');
   const matches=await searched.json();assert.equal(matches.pagination.total,1);assert.equal(matches.data[0].name,'Contact Customer');
   await customers.getByRole('link',{name:'Contact Customer',exact:true}).waitFor();
   await page.getByRole('navigation',{name:'Customer pages',exact:true}).getByText('1–1 of 1 customers',{exact:true}).waitFor();
+  const [refreshed]=await Promise.all([page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/coach/customers'&&url.searchParams.get('q')==='CONTACT';}),page.evaluate(()=>window.dispatchEvent(new Event('zawana-bookings-changed')))]);assert.equal(refreshed.status(),200);assert.equal(await search.inputValue(),'CONTACT');await customers.getByRole('link',{name:'Contact Customer',exact:true}).waitFor();
   assert.equal(await customers.getByText('Other coach private appointment',{exact:true}).count(),0);
   await search.fill('Walk-in');await customers.getByRole('link',{name:'Walk-in Customer',exact:true}).waitFor();await customers.getByLabel('Actions for Walk-in Customer',{exact:true}).click();assert.equal(await customers.getByRole('link',{name:/Call|Email/}).count(),0);await customers.getByText('No phone available',{exact:true}).waitFor();
   await page.route('**/api/coach/customers?*',route=>route.fulfill({status:503,json:{message:'Fixture outage'}}));await search.fill('Contact');await customers.getByRole('button',{name:'Retry customers',exact:true}).waitFor();await page.unroute('**/api/coach/customers?*');await customers.getByRole('button',{name:'Retry customers',exact:true}).click();await customers.getByRole('link',{name:'Contact Customer',exact:true}).waitFor();
