@@ -127,7 +127,11 @@ try {
   await customers.getByRole('link',{name:'Contact Customer',exact:true}).waitFor();await customers.getByLabel('Actions for Contact Customer',{exact:true}).click();
   assert.equal(await customers.getByRole('link',{name:'Call Contact Customer',exact:true}).getAttribute('href'),'tel:+959123456789');
   assert.equal(await customers.getByRole('link',{name:'Email Contact Customer',exact:true}).getAttribute('href'),'mailto:member%40court.test');
-  await page.getByRole('navigation',{name:'Customer pages',exact:true}).getByRole('button',{name:'Next',exact:true}).click();await page.getByText('21–25 of 25 customers',{exact:true}).waitFor();
+  const [secondPage]=await Promise.all([
+    page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/coach/customers'&&url.searchParams.get('q')===''&&url.searchParams.get('page')==='2';}),
+    page.getByRole('navigation',{name:'Customer pages',exact:true}).getByRole('button',{name:'Next',exact:true}).click(),
+  ]);
+  assert.equal(secondPage.status(),200);await customers.locator('xpath=self::*[@aria-busy="false"]').waitFor();await page.getByText('21–25 of 25 customers',{exact:true}).waitFor();assert.equal(await customers.getByRole('link',{name:'Contact Customer',exact:true}).count(),0);
   const search=page.getByRole('textbox',{name:'Search customers',exact:true});
   const [searched]=await Promise.all([
     page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/coach/customers'&&url.searchParams.get('q')==='CONTACT'&&url.searchParams.get('page')==='1';}),
