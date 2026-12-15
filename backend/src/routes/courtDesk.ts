@@ -1,7 +1,8 @@
 import { newDeskCustomerInput } from '../services/deskCustomer.js';
 import { isValidCustomerPhone } from '../domain/customerPhone.js';
 import { isDateKey } from '../utils/dateKeys.js';
-import { occupyingStatuses } from '../services/courtBooking.js';
+import { range } from '../services/courtPolicy.js';
+import { courtCalendarStatuses } from '../services/courtCalendar.js';
 import { reserveDeskWeekly, reserveWeeklySelections } from '../services/deskWeekly.js';
 import { recordCourtRentalPayment } from "../services/courtRentalPayment.js";
 import { Router } from 'express';
@@ -22,11 +23,12 @@ export function createCourtDeskRouter(db: PrismaClient, expire: () => Promise<vo
   router.get('/rentals', asyncRoute(async (req, res) => {
     const date = String(req.query.date || '');
     if (!isDateKey(date)) throw bookingFailure(400, 'Choose a valid booking date.');
-    const rows = await db.booking.findMany({ where: { date, kind: 'court', status: { in: occupyingStatuses } }, include: { court: true, user: { select: { id: true, name: true, role: true } } }, orderBy: { id: 'asc' } });
+    const rows = await db.booking.findMany({ where: { date, kind: 'court', status: { in: courtCalendarStatuses } }, include: { court: true, user: { select: { id: true, name: true, role: true } } }, orderBy: { id: 'asc' } });
     res.json(rows.map(row => {
       let meta: { customerName?: string; source?: string } = {};
       try { meta = JSON.parse(row.meta || '{}'); } catch { /* Keep legacy records readable. */ }
-      return { id: row.id, courtId: row.courtId, customer: meta.customerName || row.user.name, customerAccountId: row.user.role === 'member' && meta.source !== 'walk_in' ? row.user.id : null, customerName: meta.customerName || (row.user.role === 'member' ? row.user.name : null), court: row.court?.name || row.title, date: row.date, time: row.time, session: 60, price: row.price, paymentStatus: row.paymentStatus, status: row.status };
+      const duration = range(row.time);
+      return { id: row.id, courtId: row.courtId, customer: meta.customerName || row.user.name, customerAccountId: row.user.role === 'member' && meta.source !== 'walk_in' ? row.user.id : null, customerName: meta.customerName || (row.user.role === 'member' ? row.user.name : null), court: row.court?.name || row.title, date: row.date, time: row.time, session: duration ? duration.end - duration.start : 0, price: row.price, paymentStatus: row.paymentStatus, status: row.status };
     }));
   }));
   router.post('/weekly', asyncRoute(async (req: AuthRequest, res) => {

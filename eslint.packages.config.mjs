@@ -5,5 +5,5 @@ export default [{ignores:['dist/**','backend/dist/**','**/node_modules/**']},{..
  'src/pages/Dashboard.tsx','src/utils/bookingTime.ts',
  'backend/src/routes/{packageManagement,holidays,courtDesk}.ts',
  'backend/src/services/{badmintonCategory,blockSchedule,deskWeekly}.ts',
- 'backend/tests/{package-management,package-security}.test.ts',
+ 'backend/tests/{package-management,package-security,badminton-beneficiaries}.test.ts',
 ]}];

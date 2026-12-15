@@ -12,7 +12,7 @@ import { credentialHash, newCredential } from '../services/authSession.js';
 import { changeError } from '../services/courtChanges.js';
 import { createBadmintonVisit } from '../services/badmintonAttendance.js';
 import { categoryCodeInput, checkInTransaction, selectCategoryEnrollment } from '../services/badmintonCategory.js';
-const scanInput = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict();
+const scanInput = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/), beneficiaryId: z.string().min(1).optional() }).strict();
 function encryptionKey() {
   const secret = process.env.QR_TOKEN_ENCRYPTION_KEY || process.env.JWT_SECRET || '';
   if (secret.length < 32) throw changeError('QR_CONFIGURATION', 'QR encryption requires a stable server key.', 503);
@@ -40,7 +40,7 @@ async function describe(db: Db, qr: BadmintonEntryQr) {
     recentCheckIns: recent.map(row => ({ id: row.attendanceId, redeemedAt: row.redeemedAt, memberName: row.attendance.enrollment.studentName, packageName: row.attendance.enrollment.packageName })) };
 }
 const alreadyRedeemed = () => changeError('QR_ALREADY_REDEEMED', 'You have already checked in using this QR code.');
-async function validateQr(tx: Prisma.TransactionClient, token: string, memberId: string, lock: boolean) {
+async function validateQr(tx: Prisma.TransactionClient, token: string, memberId: string, lock: boolean, beneficiaryKey = '') {
   if (lock) {
     const changed = await tx.user.updateMany({ where: { id: memberId, active: true, deletedAt: null, role: 'member' }, data: { active: true } });
     if (!changed.count) throw changeError('MEMBER_UNAVAILABLE', 'This member is unavailable for check-in.');
@@ -55,7 +55,7 @@ async function validateQr(tx: Prisma.TransactionClient, token: string, memberId:
   if (!await canManageCategoryQr(tx, qr.createdById)) throw changeError('QR_ISSUER_INACTIVE', 'The QR issuer is no longer authorized. Please request a new QR code.');
   const category = categoryCodeInput.safeParse(qr.categoryCode);
   if (!category.success) throw changeError('QR_INVALID', 'This QR code has no valid category.');
-  if (await tx.badmintonQrRedemption.findUnique({ where: { qrId_memberId: { qrId: qr.id, memberId } } })) throw alreadyRedeemed();
+  if (await tx.badmintonQrRedemption.findUnique({ where: { qrId_memberId_beneficiaryKey: { qrId: qr.id, memberId, beneficiaryKey } } })) throw alreadyRedeemed();
   return { qr, categoryCode: category.data };
 }
 export function createQrCheckInRouter(db: PrismaClient = prisma, authenticate = auth) {
@@ -111,23 +111,23 @@ export function createQrCheckInRouter(db: PrismaClient = prisma, authenticate = 
     res.json({ revoked: true });
   }));
   router.post('/preview', roles('member'), asyncRoute(async (req: AuthRequest, res) => {
-    const { token } = scanInput.parse(req.body);
+    const { token, beneficiaryId } = scanInput.parse(req.body);
     res.json(await db.$transaction(async tx => {
-      const { qr, categoryCode } = await validateQr(tx, token, req.user!.id, false);
-      const enrollment = await selectCategoryEnrollment(tx, req.user!.id, categoryCode);
-      return { qrId: qr.id, categoryCode, enrollment: { id: enrollment.id, packageName: enrollment.packageName, sessionsRemaining: enrollment.sessionsRemaining, expiryDate: enrollment.expiryDate }, sessionsDeducted: 1, expectedRemaining: enrollment.sessionsRemaining - 1 };
+      const { qr, categoryCode } = await validateQr(tx, token, req.user!.id, false, beneficiaryId);
+      const enrollment = await selectCategoryEnrollment(tx, req.user!.id, categoryCode, false, beneficiaryId);
+      return { qrId: qr.id, categoryCode, enrollment: { id: enrollment.id, studentName: enrollment.studentName, packageName: enrollment.packageName, sessionsRemaining: enrollment.sessionsRemaining, expiryDate: enrollment.expiryDate }, sessionsDeducted: 1, expectedRemaining: enrollment.sessionsRemaining - 1 };
     }));
   }));
   router.post('/scan', roles('member'), asyncRoute(async (req: AuthRequest, res) => {
-    const { token } = scanInput.parse(req.body);
+    const { token, beneficiaryId } = scanInput.parse(req.body);
     const result = await checkInTransaction(db, async tx => {
-      const { qr, categoryCode } = await validateQr(tx, token, req.user!.id, true);
-      const selected = await selectCategoryEnrollment(tx, req.user!.id, categoryCode);
+      const { qr, categoryCode } = await validateQr(tx, token, req.user!.id, true, beneficiaryId);
+      const selected = await selectCategoryEnrollment(tx, req.user!.id, categoryCode, false, beneficiaryId);
       const result = await createBadmintonVisit(tx, selected.id, null, 'Category QR check-in', qr.id);
       // Recheck at commit: waiting on another debit must not extend a token's lifetime.
       const stillActive = await tx.badmintonEntryQr.updateMany({ where: { id: qr.id, status: 'ACTIVE', revokedAt: null, expiresAt: { gt: new Date() } }, data: { status: 'ACTIVE' } });
       if (!stillActive.count) throw changeError('QR_EXPIRED', 'QR code expired. Please request a new QR code.');
-      await tx.badmintonQrRedemption.create({ data: { qrId: qr.id, memberId: req.user!.id, enrollmentId: result.enrollment.id, attendanceId: result.checkIn.id } });
+      await tx.badmintonQrRedemption.create({ data: { qrId: qr.id, memberId: req.user!.id, beneficiaryKey: beneficiaryId || '', enrollmentId: result.enrollment.id, attendanceId: result.checkIn.id } });
       await tx.badmintonQrVisit.create({ data: { userId: req.user!.id, date: today(), categoryCode, qrId: qr.id, checkInId: result.checkIn.id } });
       return result;
     });

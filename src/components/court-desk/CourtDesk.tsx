@@ -101,7 +101,7 @@ export function CourtDesk({ notify, onHolidayChange }: { notify: (s: string) => 
       setBlocks(unique);
       setSuspendedClasses(suspended);
       setAvailabilityBookings(availability.bookings || []);
-      setCourseBookings(privateBookings.filter(b => b.date === date && ['PENDING_COACH_CONFIRMATION', 'AWAITING_PAYMENT', 'CONFIRMED', 'confirmed'].includes(b.status)));
+      setCourseBookings(privateBookings.filter(b => b.date === date && ['PENDING_COACH_CONFIRMATION', 'AWAITING_PAYMENT', 'CONFIRMED', 'confirmed', 'COMPLETED', 'completed'].includes(b.status)));
       setHoliday(availability.holiday || null);
       setDateOverride(availability.dateOverride || null);
       setCalendarDate(date);
@@ -133,15 +133,11 @@ export function CourtDesk({ notify, onHolidayChange }: { notify: (s: string) => 
     isBlocked(c, t);
 
   const status = (c: any, t: string) =>
-    bookingHasStarted(date, t, now)
-      ? 'elapsed'
-      : c.status !== 'available'
-      ? 'maintenance'
-      : isBlocked(c, t)
-        ? 'class'
-        : isBusy(c, t)
-          ? 'booked'
-          : 'open';
+    c.status !== 'available' ? 'maintenance'
+      : isBlocked(c, t) ? 'class'
+      : dateOverride?.type === 'closed' ? 'blocked'
+      : bookingHasStarted(date, t, now) ? 'elapsed'
+      : isBusy(c, t) ? 'booked' : 'open';
 
   const slotPrice = (c: any, t: string) =>
     holiday?.active
@@ -155,7 +151,7 @@ export function CourtDesk({ notify, onHolidayChange }: { notify: (s: string) => 
   const selectionCount = selections.length + selectedRecords.length;
   useEffect(() => { if (!selectionCount) setSelectionOpen(false); }, [selectionCount]);
   const selectionEntries: CourtSelectionEntry[] = [
-    ...selections.map(selection => ({ key: `slot:${deskSelectionKey(selection)}`, court: selection.courtName, date: selection.date, time: selection.time, invalid: invalidSelections.includes(deskSelectionKey(selection)), remove: () => setSelections(rows => rows.filter(row => deskSelectionKey(row) !== deskSelectionKey(selection))) })),
+    ...selections.map(selection => ({ key: `slot:${deskSelectionKey(selection)}`, court: selection.courtName, date: selection.date, time: selection.time, invalid: invalidSelections.includes(deskSelectionKey(selection))||bookingHasStarted(selection.date,selection.time,now), remove: () => setSelections(rows => rows.filter(row => deskSelectionKey(row) !== deskSelectionKey(selection))) })),
     ...selectedRecords.map(selection => ({ key: `record:${selection.id}|${selection.date}`, court: o.managedCourts.find(court => court.id === selection.courtId)?.name || 'Court unavailable', customer: selection.title, date: selection.date, time: selection.time, ...(selection.kind === 'rental' || selection.kind === 'private' ? { bookingId: selection.id } : {}), remove: () => setSelectedRecords(rows => rows.filter(row => row.id !== selection.id || row.date !== selection.date)) })),
   ];
   const calendarLoading = calendarDate !== date;
@@ -196,7 +192,7 @@ export function CourtDesk({ notify, onHolidayChange }: { notify: (s: string) => 
     });
   };
   const openAction = (kind: string) => {
-    if (!selections.length || checkingSelections || invalidSelections.length) return;
+    if (!selections.length || checkingSelections || invalidSelections.length || selections.some(selection=>bookingHasStarted(selection.date,selection.time,now))) return;
     if (kind === 'private' && selections.length !== 1) { notify('Private courses support one court per session.'); return; }
     setForm(kind as typeof form); setMenuOpen(false);
   };
@@ -227,12 +223,12 @@ export function CourtDesk({ notify, onHolidayChange }: { notify: (s: string) => 
       </Select></label>
       <Button variant="secondary" disabled={saving} onClick={() => { void o.refresh(); void refreshBlocks(); }}>Refresh availability</Button>
     </div>
-    <div className="desk-legend" aria-label="Timetable legend"><span data-kind="open">Available</span><span data-kind="booked">Court rental</span><span data-kind="weekly">Weekly class</span><span data-kind="pending">Pending booking</span><span data-kind="blocked">Blocked / unavailable</span></div>
+    <div className="desk-legend" aria-label="Timetable legend"><span data-kind="open">Available</span><span data-kind="booked">Court rental</span><span data-kind="weekly">Weekly class</span><span data-kind="private">Private course</span><span data-kind="pending">Pending booking</span><span data-kind="ongoing">In progress</span><span data-kind="elapsed">Past empty slot</span><span data-kind="past-booked">Past booking · view details</span><span data-kind="blocked">Blocked / unavailable</span></div>
     {!!suspendedClasses.length && <details className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4"><summary className="cursor-pointer text-sm font-semibold">Holiday / Overridden · {suspendedClasses.length} weekly classes</summary><ul className="mt-3 text-xs">{suspendedClasses.map(c => <li className="py-1" key={c.id}>{c.title} · {c.start}–{c.end} · Holiday / Overridden</li>)}</ul></details>}
     {calendarRefreshing && <p role="status" className="mb-3 text-xs text-zawana-500">Refreshing availability…</p>}
     {calendarError && <div className="desk-load-error" role="alert">{calendarError}</div>}
-    {visibleCourts.length > 0 && <CourtTimetable courts={visibleCourts} bookings={bookings} blocks={calendarDate === date ? [...blocks, ...courseBookings.flatMap(b => { const range = to24(b.time); return range ? [{ id: b.id, courtId: b.courtId, ...range, type: 'private', status: b.status, paymentStatus: b.paymentStatus, title: `${b.user?.name || 'Member'} · ${b.title}`, coach: b.coach, note: `Booking: ${b.status.replaceAll('_', ' ')} · Payment: ${b.paymentStatus}` }] : []; })] : []} slots={courtSlots} date={date}
-      statusFilter={statusFilter} parseRange={rangeOf} slotStatus={status} loading={calendarLoading}
+    {visibleCourts.length > 0 && <CourtTimetable courts={visibleCourts} bookings={calendarDate===date?bookings:[]} blocks={calendarDate === date ? [...blocks, ...courseBookings.flatMap(b => { const range = to24(b.time); return range ? [{ id: b.id, courtId: b.courtId, ...range, type: 'private', status: b.status, paymentStatus: b.paymentStatus, title: `${b.user?.name || 'Member'} · ${b.title}`, coach: b.coach, note: `Booking: ${b.status.replaceAll('_', ' ')} · Payment: ${b.paymentStatus}` }] : []; })] : []} slots={courtSlots} date={date}
+      now={now} statusFilter={statusFilter} parseRange={rangeOf} slotStatus={status} loading={calendarLoading}
       selectedCourtIds={selectedCourtIds} selectedTime={selectedTime} selectedCells={selections.map(deskSelectionKey)} selectedRecordIds={selectedRecords.map(r => `${r.id}|${r.date}`)}
       onSelectCourt={selected => selectCourt(selected)} onSelectSlot={(selected, time) => selectCourt(selected, time)}
       onSelectBooking={booking => selectRecord({ id: booking.id, courtId: booking.courtId || o.managedCourts.find(c => c.name === booking.court)?.id || '', title: booking.customer, customerAccountId: booking.customerAccountId, customerName: booking.customerName, time: booking.time, kind: 'rental' })}
@@ -249,7 +245,7 @@ export function CourtDesk({ notify, onHolidayChange }: { notify: (s: string) => 
       <div className="flex flex-wrap items-center gap-2">
       {compactSelection && (selectedRecords.length === 1 && ['rental','private'].includes(record.kind) ? <BookingContextSummary key={record.id} bookingId={record.id} compact/> : <Button variant="secondary" disabled={!selectionCount} onClick={() => setSelectionOpen(true)}>View Details</Button>)}
       <Button variant="ghost" disabled={saving || (!selectedRecords.length && !selections.length)} onClick={clearSelection}>Clear Selection</Button>
-      <CourtActionMenu open={menuOpen} onOpenChange={setMenuOpen} disabled={saving || (!selectedRecords.length && (!selections.length || checkingSelections || !!invalidSelections.length))}
+      <CourtActionMenu open={menuOpen} onOpenChange={setMenuOpen} disabled={saving || (!selectedRecords.length && (!selections.length || checkingSelections || !!invalidSelections.length || selections.some(selection=>bookingHasStarted(selection.date,selection.time,now))))}
         label={selectedRecords.length ? record.kind === 'private' ? 'Private Course Actions' : record.kind === 'weekly' ? 'Weekly Class Actions' : 'Booking Actions' : compactSelection ? 'Actions' : `Actions (${selections.length} Sessions Selected)`}
         triggerAriaLabel={compactSelection && !selectedRecords.length ? `Actions (${selections.length} Sessions Selected)` : undefined}>
         {selectedRecords.length ? record.kind === 'weekly' ? <>

@@ -296,6 +296,20 @@ jobs:
         working-directory: backend
         run: pnpm exec tsx --test tests/badminton-category.test.ts
 
+      - name: Create isolated beneficiary checkout database
+        working-directory: backend
+        run: echo 'CREATE DATABASE beneficiary_qa_ci;' | pnpm exec prisma db execute --stdin --url "$DATABASE_URL"
+      - name: Apply beneficiary PostgreSQL migrations
+        run: pnpm --dir backend run prisma:migrate:postgres
+        env:
+          DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/beneficiary_qa_ci
+          DIRECT_URL: postgresql://ci:ci@127.0.0.1:5432/beneficiary_qa_ci
+      - name: Test PostgreSQL beneficiary checkout, QR, renewal and concurrency
+        working-directory: backend
+        run: pnpm exec tsx --test tests/badminton-beneficiaries.test.ts
+        env:
+          BADMINTON_BENEFICIARY_POSTGRES_URL: postgresql://ci:ci@127.0.0.1:5432/beneficiary_qa_ci
+
   badminton-fo-stakeholders:
     name: Badminton FO stakeholder journeys
     runs-on: ubuntu-24.04
@@ -321,6 +335,18 @@ jobs:
           PUSH_RECOVERY_ONLY: '1'
       - name: Package payment fields and persisted receipts
         run: node scripts/test-badminton-browser.mjs
+      - name: Beneficiary package checkout and independent balances
+        run: node scripts/test-badminton-beneficiaries-browser.mjs
+        env:
+          COURT_DESK_ARTIFACTS: artifacts/fo-beneficiary-packages
+      - name: Manual consecutive private-course slot selection
+        run: node scripts/test-private-course-manual-slots-browser.mjs
+        env:
+          COURT_DESK_ARTIFACTS: artifacts/fo-private-slots
+      - name: Attendance purchasers and historical court timetable
+        run: node scripts/test-attendance-court-history-browser.mjs
+        env:
+          COURT_DESK_ARTIFACTS: artifacts/fo-attendance-court-history
       - name: Testing notice dismissal and reopen regression
         run: node scripts/test-browser-notice.mjs
       - name: Validity-based retention and multiple manual visits

@@ -5,12 +5,12 @@ import { Button } from '../UI';
 import './court-desk.css';
 
 /** Shared Court Desk chrome; each workflow owns its validation and submission state. */
-export function DeskDialog({ title, heading=title, eyebrow, description, onClose, busy=false,
+export function DeskDialog({ title, heading=title, eyebrow, description, onClose, onCancel=onClose, busy=false,
   closeLabel='Close dialog', cancelLabel='Cancel', actions, summary, children,
   size='standard', className='', bodyClassName='', steps,
 }: {
   title:string; heading?:ReactNode; eyebrow?:ReactNode; description?:ReactNode;
-  onClose:()=>void; busy?:boolean; closeLabel?:string; cancelLabel?:string;
+  onClose:()=>void; onCancel?:()=>void; busy?:boolean; closeLabel?:string; cancelLabel?:string;
   actions?:ReactNode; summary?:ReactNode; children:ReactNode;
   size?:'compact'|'standard'|'wide'; className?:string; bodyClassName?:string; steps?:ReactNode;
 }) {
@@ -26,7 +26,7 @@ export function DeskDialog({ title, heading=title, eyebrow, description, onClose
     <div className={`desk-reservation-dialog__body ${bodyClassName}`}>{children}</div>
     <footer className="desk-reservation-dialog__footer">
       {summary&&<div className="desk-dialog__footer-summary">{summary}</div>}
-      <div className="desk-dialog__actions"><Button type="button" variant="secondary" disabled={busy} onClick={onClose}>{cancelLabel}</Button>{actions}</div>
+      <div className="desk-dialog__actions"><Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>{cancelLabel}</Button>{actions}</div>
     </footer>
   </DialogSurface>;
 }

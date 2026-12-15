@@ -40,3 +40,8 @@ node scripts/test-package-management-browser.mjs
 ```
 
 The new browser journey covers active/store separation, hidden history, early renewal, failure/retry, receipt replay, tampered input/role rejection, check-in invalidation of a stale quote, an independent category purchase, existing-offer navigation, persistence and 320/390/768/1440px layouts. Browser fixtures own temporary databases and never target configured app data. The renewal and package purchase journeys are included in the stabilization runner and Chromium CI job. Real PostgreSQL concurrency remains a CI/environment check; local validation does not substitute for it.
+
+
+## Beneficiaries and calendar-month configuration
+
+See [the beneficiary package implementation](private-course-beneficiary-packages.md). Renewal keeps the beneficiary separate from the purchasing account. Legacy DAYS validity remains inclusive. Packages explicitly configured with `validityUnit=MONTHS` expire on the corresponding calendar date, clamped at month end. Both modes restart from the effective renewal date after payment, and preserve the approved active-only session carry rule above.

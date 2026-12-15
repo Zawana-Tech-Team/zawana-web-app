@@ -90,16 +90,16 @@ export async function privateCourseAvailability(
   ]);
   const coachCalendar = await readCoachAvailability(db, coach.id, input.date);
   const current = businessNow(now);
-  const slots = Array.from(
+  const buildSlots = (duration: number) => Array.from(
     {
       length: Math.max(
         0,
-        Math.floor((closingMinute - openingMinute - course.duration) / 60) + 1,
+        Math.floor((closingMinute - openingMinute - duration) / 60) + 1,
       ),
     },
     (_, i) => {
       const startMinute = openingMinute + i * 60,
-        endMinute = startMinute + course.duration;
+        endMinute = startMinute + duration;
       const time = formatRange(startMinute, endMinute);
       const coachReason = coachUnavailable(coachCalendar, startMinute, endMinute);
       const coachAvailable = !coachReason;
@@ -130,6 +130,8 @@ export async function privateCourseAvailability(
       };
     },
   );
+  const slots = buildSlots(course.duration);
+  const segments = [...buildSlots(Math.min(60,course.duration)), ...(course.duration>60&&course.duration%60 ? buildSlots(course.duration%60) : [])];
   return {
     ...input,
     price: course.price,
@@ -137,5 +139,6 @@ export async function privateCourseAvailability(
     timeZone,
     today: today(now),
     slots,
+    segments,
   };
 }

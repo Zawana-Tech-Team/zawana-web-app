@@ -57,7 +57,7 @@ try {
     assert.equal(await editor.getByRole('button',{name:'Create course',exact:true}).isDisabled(),true);
     await editor.getByLabel('Course name',{exact:true}).fill('Premium Private Coaching');
     await editor.getByLabel('Description',{exact:true}).fill('Personal coaching focused on confident footwork and court technique.');
-    await editor.getByLabel('Price · MMK',{exact:true}).fill('75000');
+    await editor.getByLabel('Price · MMK',{exact:true}).fill('75000');await editor.getByLabel('Duration · minutes',{exact:true}).fill('240');
     assert.equal(await editor.getByRole('button',{name:'Create course',exact:true}).isDisabled(),true);
     await editor.getByRole('button',{name:'Coach Lin',exact:false}).click();
     await editor.locator('input[type=file]').setInputFiles(join(root,'public/facilities/responsive/court-640.webp'));
@@ -72,7 +72,7 @@ try {
     await editor.locator('form').evaluate(form=>{form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));});await editor.waitFor({state:'hidden'});
     assert.equal(await db.privateCourse.count({where:{title:'Premium Private Coaching'}}),1);
     let created=await db.privateCourse.findFirstOrThrow({where:{title:'Premium Private Coaching'},include:{coaches:true}});
-    assert.equal(created.price,75000);assert.deepEqual(created.coaches.map(coach=>coach.id),[data.coachId]);assert.ok(created.imageUrl.includes('/uploads/courses/'));uploads.push(join(root,'backend/uploads/courses',new URL(created.imageUrl,api).pathname.split('/').at(-1)));
+    assert.equal(created.price,75000);assert.equal(created.duration,240);assert.deepEqual(created.coaches.map(coach=>coach.id),[data.coachId]);assert.ok(created.imageUrl.includes('/uploads/courses/'));uploads.push(join(root,'backend/uploads/courses',new URL(created.imageUrl,api).pathname.split('/').at(-1)));
     const card=page.getByRole('article',{name:'Course Premium Private Coaching',exact:true});await card.waitFor();assert.equal(await card.locator('img').first().evaluate(image=>image.complete&&image.naturalWidth>0),true);
     let imagePosts=0;await page.route(`**/api/private-courses/${created.id}/image`,route=>{imagePosts++;return route.continue();});
     await card.getByRole('button',{name:'Edit course Premium Private Coaching',exact:true}).click();

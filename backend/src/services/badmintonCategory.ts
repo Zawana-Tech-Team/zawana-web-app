@@ -11,12 +11,17 @@ export async function packageCategory(tx: Prisma.TransactionClient, packageId: s
     throw changeError('CATEGORY_REVIEW_REQUIRED', 'Assign this package to an active category before activation.');
   return pkg.category!.code as CategoryCode;
 }
-export const ownerScope = (userId: string) => ({ OR: [{ userId }, { userId: null, studentId: userId }] });
-export async function selectCategoryEnrollment(tx: Prisma.TransactionClient, memberId: string, categoryCode: CategoryCode, lock = false) {
+export const ownerScope = (userId: string) => ({ beneficiaryId: null, OR: [{ userId }, { userId: null, studentId: userId }] });
+export async function selectCategoryEnrollment(tx: Prisma.TransactionClient, memberId: string, categoryCode: CategoryCode, lock = false, beneficiaryId?: string) {
   const date = today();
   if (lock) {
     const member = await tx.user.updateMany({ where: { id: memberId, active: true, deletedAt: null, role: 'member' }, data: { active: true } });
     if (!member.count) throw changeError('ACCOUNT_INACTIVE', 'Your member account is not available for check-in.');
+  }
+  if (beneficiaryId) {
+    const beneficiary = await tx.badmintonBeneficiary.findFirst({ where: { id: beneficiaryId, purchaserId: memberId } });
+    if (!beneficiary) throw changeError('BENEFICIARY_NOT_FOUND', 'Beneficiary not found.', 404);
+    return resolveCategoryEnrollment(tx, beneficiaryId, categoryCode, { userId: memberId, beneficiaryId }, date);
   }
   return resolveCategoryEnrollment(tx, memberId, categoryCode, ownerScope(memberId), date);
 }
@@ -43,7 +48,7 @@ export async function selectStaffEnrollment(tx: Prisma.TransactionClient, enroll
   // The supplied ID identifies a member/category; the server selects the actual entitlement.
   const memberId = requested.userId || requested.studentId;
   const member = await tx.user.findUnique({ where: { id: memberId } });
-  if (member) return selectCategoryEnrollment(tx, memberId, categoryCode.data, true);
+  if (member) return selectCategoryEnrollment(tx, memberId, categoryCode.data, true, requested.beneficiaryId || undefined);
   // Walk-in entitlements have a stable studentId; no phone/name based identity merging.
   await tx.$executeRaw`UPDATE "BadmintonEnrollment" SET "status"="status" WHERE "id"=${requested.id}`;
   return resolveCategoryEnrollment(tx, memberId, categoryCode.data, { userId: null, studentId: requested.studentId }, today());
@@ -80,7 +85,7 @@ export async function classifyLegacyPackage(tx: Prisma.TransactionClient, packag
       let snapshot: { packageId?: string } | null;
       try { snapshot = visit.packageSnapshot ? JSON.parse(visit.packageSnapshot) : null; } catch { continue; }
       if (visit.packageSnapshot && (!snapshot || snapshot.packageId !== packageId)) continue;
-      const memberId = enrollment.userId || enrollment.studentId;
+      const memberId = enrollment.beneficiaryId || enrollment.userId || enrollment.studentId;
       const attendanceKey = `${memberId}:${categoryCode}:${visit.date}`;
       const guarded = await tx.badmintonCheckIn.findUnique({ where: { attendanceKey } });
       await tx.badmintonCheckIn.update({ where: { id: visit.id }, data: { categoryCode, memberId, ...(guarded ? {} : { attendanceKey }) } });

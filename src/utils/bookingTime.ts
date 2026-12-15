@@ -51,6 +51,15 @@ export function bookingHasStarted(
   );
 }
 
+/** A reservation remains ongoing until its end; start-time selection rules stay separate. */
+export function bookingTimeState(date: string,time: string,now=bookingClock()): 'upcoming'|'ongoing'|'elapsed' {
+  const parts=normalizeBookingTime(time).split(/\s*(?:—|–|-|to)\s*/i),start=bookingStart(parts[0]||''),end=bookingStart(parts[1]||'');
+  if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return 'upcoming';
+  if(date<now.date)return 'elapsed';
+  if(date>now.date)return 'upcoming';
+  return now.minute>=end?'elapsed':now.minute>=start?'ongoing':'upcoming';
+}
+
 /** Mirrors backend recurrence bounds so monthly calendars agree with authoritative availability. */
 export function courtBlockOccurs(block: { id?: string; type?: string; categoryCode?:string|null; date: string; dayOfWeek: number | null; effectiveFrom?: string | null; effectiveUntil?: string | null; excludedDates?: unknown }, date: string, override?: { weeklyOnly?: boolean; holidayActive?: boolean; categoryCodes?:string[]|null; suspendedBlockIds?: string[] }) {
   if (override?.weeklyOnly && block.type === 'class' && ((override.holidayActive&&(!Array.isArray(override.categoryCodes)||override.categoryCodes.includes(block.categoryCode||''))) || override.suspendedBlockIds?.includes(block.id || ''))) return false;

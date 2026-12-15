@@ -1,6 +1,9 @@
 // One inventory for local verification and CI. Each journey owns isolated data.
 // test-court-desk-browser.mjs aliases the reviewed-rescheduling journey above.
 export const browserJourneys = [
+  ["scripts/test-attendance-court-history-browser.mjs"],
+  ["scripts/test-private-course-manual-slots-browser.mjs"],
+  ["scripts/test-badminton-beneficiaries-browser.mjs"],
   ["scripts/test-browser-context.mjs"],
   [
     "scripts/test-stabilization-browser.mjs"

@@ -1,3 +1,4 @@
+import { coachSlotSelection } from '../services/coachAvailability.js';
 import { addDateKeyDays, isDateKey } from "../utils/dateKeys.js";
 import { bookingFailure } from "../services/courtBooking.js";
 import { today, timeZone } from "../services/courtPolicy.js";
@@ -74,14 +75,14 @@ export function createCoachAvailabilityRouter(
         throw bookingFailure(400, "Choose a current or future date.");
       const { coach, ignore } = await coachSelection(db, input, req.user!);
       await expire();
-      const slots = await coachSlots(
+      const selection = await coachSlotSelection(
         db,
         coach.id,
         input.date,
         input.durationMinutes,
         ignore,
       );
-      res.json({ ...input, slots, timeZone });
+      res.json({ ...input, ...selection, timeZone });
     }),
   );
   r.get(

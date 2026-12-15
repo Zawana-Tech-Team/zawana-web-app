@@ -1,3 +1,4 @@
+import { PrivateCourseSlots, type CourseSlot } from '../components/PrivateCourseSlots';
 import { BookingStatusBadge } from '../components/BookingStatusBadge';
 import { useBookingRevision } from '../hooks/useBookingRevision';
 import { RefundDialog } from '../components/RefundWorkflow';
@@ -1149,6 +1150,7 @@ function StaffCourseForm({
   const [slots, setSlots] = useState<
     { time: string; available: boolean; reason: string | null }[]
   >([]);
+  const [segments,setSegments]=useState<CourseSlot[]>([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1157,7 +1159,6 @@ function StaffCourseForm({
   useEffect(() => {
     if (success) successHeading.current?.focus();
   }, [success]);
-  const [showUnavailable, setShowUnavailable] = useState(false);
   const key = useRef(crypto.randomUUID());
   const submitLock = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -1211,7 +1212,7 @@ function StaffCourseForm({
   }, [query]);
   useEffect(() => {
     let active = true;
-    setSlots([]);
+    setSlots([]);setSegments([]);
     if (!course || !form.coachId || !form.courtId || !form.date) {
       setSlotsLoading(false);
       return;
@@ -1224,9 +1225,9 @@ function StaffCourseForm({
       date: form.date,
       durationMinutes: String(course.duration),
     });
-    get<{ slots: typeof slots }>(`/private-courses/availability?${p}`)
+    get<{ slots: typeof slots;segments:CourseSlot[] }>(`/private-courses/availability?${p}`)
       .then((v) => {
-        if (active) {setSlots(v.slots);setForm(current=>v.slots.some(s=>s.time===current.time&&s.available)?current:{...current,time:''});}
+        if (active) {setSlots(v.slots);setSegments(v.segments);setForm(current=>v.slots.some(s=>s.time===current.time&&s.available)?current:{...current,time:''});}
       })
       .catch((e) => {
         if (active) setError(message(e));
@@ -1477,6 +1478,40 @@ function StaffCourseForm({
                   </p>
                 </>
               )}
+              {(
+                <>
+                  <div className="pc-field-heading">
+                    <Users size={16} />
+                    <h4>{isCoach ? "Your coach profile" : "Choose a coach"}</h4>
+                    {isCoach && (
+                      <span className="pc-locked">
+                        <LockKeyhole size={12} />
+                        Only you
+                      </span>
+                    )}
+                  </div>
+                  <div className="pc-coach-options">
+                    {[...new Map(catalog.courses.flatMap(row=>row.coaches).map(row=>[row.id,row])).values()].map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        className={form.coachId === c.id ? "is-selected" : ""}
+                        aria-pressed={form.coachId === c.id}
+                        aria-label={`Select coach ${c.name}`}
+                        disabled={isCoach && !!form.coachId}
+                        onClick={() => edit({ coachId: c.id, courseId: "", time: "" })}
+                      >
+                        <span className="pc-avatar">{avatar(c.name)}</span>
+                        <span>
+                          <strong>{c.name}</strong>
+                          <small>Badminton coach</small>
+                        </span>
+                        {form.coachId === c.id && <CheckCircle2 size={17} />}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
               <div className="pc-field-heading">
                 <Sparkles size={16} />
                 <h4>Private course</h4>
@@ -1492,7 +1527,7 @@ function StaffCourseForm({
                 </div>
               ) : (
                 <div className="pc-course-grid">
-                  {catalog.courses.map((c) => (
+                  {catalog.courses.filter(c=>c.coaches.some(coach=>coach.id===form.coachId)).map((c) => (
                     <button
                       type="button"
                       className={`pc-course-option ${course?.id === c.id ? "is-selected" : ""}`}
@@ -1502,10 +1537,7 @@ function StaffCourseForm({
                       onClick={() =>
                         edit({
                           courseId: c.id,
-                          coachId:
-                            c.coaches.length === 1 || isCoach
-                              ? c.coaches[0]?.id || ""
-                              : "",
+                          coachId: form.coachId,
                           time: "",
                         })
                       }
@@ -1532,40 +1564,7 @@ function StaffCourseForm({
                   ))}
                 </div>
               )}
-              {course && (
-                <>
-                  <div className="pc-field-heading">
-                    <Users size={16} />
-                    <h4>{isCoach ? "Your coach profile" : "Choose a coach"}</h4>
-                    {isCoach && (
-                      <span className="pc-locked">
-                        <LockKeyhole size={12} />
-                        Only you
-                      </span>
-                    )}
-                  </div>
-                  <div className="pc-coach-options">
-                    {course.coaches.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        className={form.coachId === c.id ? "is-selected" : ""}
-                        aria-pressed={form.coachId === c.id}
-                        aria-label={`Select coach ${c.name}`}
-                        disabled={isCoach}
-                        onClick={() => edit({ coachId: c.id, time: "" })}
-                      >
-                        <span className="pc-avatar">{avatar(c.name)}</span>
-                        <span>
-                          <strong>{c.name}</strong>
-                          <small>Badminton coach</small>
-                        </span>
-                        {form.coachId === c.id && <CheckCircle2 size={17} />}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
+
             </>
           )}
           {step === 1 && (
@@ -1649,47 +1648,14 @@ function StaffCourseForm({
                 </div>
               ) : (
                 <>
-                  <div className="pc-time-grid">
-                    {slots
-                      .filter((s) => s.available || showUnavailable)
-                      .map((s) => (
-                        <button
-                          key={s.time}
-                          type="button"
-                          aria-pressed={form.time === s.time}
-                          disabled={!s.available}
-                          title={s.reason || "Available"}
-                          className={form.time === s.time ? "is-selected" : ""}
-                          onClick={() => edit({ time: s.time })}
-                        >
-                          <strong>{s.time.split(" — ")[0]}</strong>
-                          <small>
-                            {s.available
-                              ? `until ${s.time.split(" — ")[1]}`
-                              : s.reason}
-                          </small>
-                          {form.time === s.time && <Check size={13} />}
-                        </button>
-                      ))}
-                  </div>
+                  <PrivateCourseSlots required={course?.duration||60} value={form.time} onChange={time=>edit({time})} segments={segments} loading={slotsLoading}/>
+
                   {slots.length > 0 && !slots.some((s) => s.available) && (
                     <p className="pc-muted">
                       No times available. Try another court or date.
                     </p>
                   )}
-                  {slots.some((s) => !s.available) && (
-                    <button
-                      type="button"
-                      className="pc-text-button pc-unavailable-toggle"
-                      aria-expanded={showUnavailable}
-                      onClick={() => setShowUnavailable(!showUnavailable)}
-                    >
-                      {showUnavailable
-                        ? "Hide unavailable times"
-                        : "Show unavailable times"}
-                      <ChevronDown size={13} />
-                    </button>
-                  )}
+
                 </>
               )}
             </>

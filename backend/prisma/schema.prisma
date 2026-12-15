@@ -129,6 +129,8 @@ enum TransactionBusiness {
 }
 
 model User {
+  badmintonBeneficiaries BadmintonBeneficiary[]
+  badmintonOrders BadmintonOrder[]
   deskCustomerContact DeskCustomerContact?
   browserPushSubscriptions BrowserPushSubscription[]
   nativePushDevices NativePushDevice[]
@@ -606,6 +608,7 @@ model Notification {
 }
 
 model BadmintonPackage {
+  validityUnit String @default("DAYS")
   id             String @id @default(cuid())
   title          String
   price          Int
@@ -627,6 +630,12 @@ model BadmintonPackage {
 }
 
 model BadmintonPackagePurchase {
+  orderId String?
+  order BadmintonOrder? @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  @@index([orderId])
+  beneficiaryId String?
+  beneficiary BadmintonBeneficiary? @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  @@index([beneficiaryId])
   id            String @id @default(cuid())
   code          String @unique
   userId        String
@@ -684,6 +693,9 @@ model BadmintonPackageCategory {
 }
 
 model BadmintonEnrollment {
+  beneficiaryId String?
+  beneficiary BadmintonBeneficiary? @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  @@index([beneficiaryId])
   renewalOfId String? @unique
   renewalOf BadmintonEnrollment? @relation("BadmintonRenewals", fields:[renewalOfId], references:[id], onDelete:Restrict, onUpdate:NoAction)
   renewal BadmintonEnrollment? @relation("BadmintonRenewals")
@@ -1155,6 +1167,7 @@ model BadmintonQrDeskSlot {
 }
 // Separate from the legacy category/day ledger: no historical pair is discarded.
 model BadmintonQrRedemption {
+  beneficiaryKey String @default("")
   id String @id @default(cuid())
   qrId String
   qr BadmintonEntryQr @relation(fields: [qrId], references: [id], onDelete: Restrict)
@@ -1165,7 +1178,7 @@ model BadmintonQrRedemption {
   attendanceId String @unique
   attendance BadmintonCheckIn @relation(fields: [attendanceId], references: [id], onDelete: Restrict)
   redeemedAt DateTime @default(now())
-  @@unique([qrId, memberId])
+  @@unique([qrId, memberId, beneficiaryKey])
   @@index([memberId, redeemedAt])
 }
 
@@ -1382,4 +1395,27 @@ model DeskCustomerContact {
   phone String @id
   userId String? @unique
   user User? @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+// A dependent is a person, not an authentication account. Null beneficiary means self.
+model BadmintonBeneficiary {
+  id String @id @default(cuid())
+  purchaserId String
+  purchaser User @relation(fields: [purchaserId], references: [id], onDelete: Restrict)
+  name String
+  createdAt DateTime @default(now())
+  purchases BadmintonPackagePurchase[]
+  enrollments BadmintonEnrollment[]
+  @@index([purchaserId])
+}
+model BadmintonOrder {
+  id String @id
+  purchaserId String
+  purchaser User @relation(fields: [purchaserId], references: [id], onDelete: Restrict)
+  requestHash String
+  total Int
+  status String @default("PAID")
+  createdAt DateTime @default(now())
+  purchases BadmintonPackagePurchase[]
+  @@index([purchaserId, createdAt])
 }

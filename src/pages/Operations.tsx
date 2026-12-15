@@ -806,7 +806,7 @@ function BadmintonPackages() {
       </details>}
 
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3 rounded-xl border bg-white px-4 sm:w-80"><Search size={16} className="shrink-0 text-zawana-500" /><input aria-label="Search packages" placeholder="Search packages" value={query} onChange={e => setQuery(e.target.value)} className="min-w-0 w-full !border-0 !bg-transparent !px-0 !shadow-none !outline-none !ring-0" /></div><Select aria-label="Package catalog status" className="min-w-40 text-sm" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="coming_soon">Coming soon</option><option value="inactive">Inactive</option></Select></div>
-    <div className="package-management-grid">{shown.map((p:any)=><Card key={p.id} className="package-management-card"><div className="category-card-heading"><span className="package-management-icon"><PackagePlus size={20}/></span><Badge good={p.status==='active'}>{p.status==='coming_soon'?'Coming soon':p.status}</Badge></div><h3>{p.title}</h3><p className="package-management-category">{p.category?.name||'Category needs review'}{p.category&&!p.category.active?' · Archived':''}</p><p className="package-management-price">{money(p.price)}</p><div className="package-management-facts"><span>{p.sessions} sessions</span><span>{p.validity} days</span></div><div className="package-management-days" aria-label={`Available days for ${p.title}`}>{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(day=><span key={day} data-available={!p.availableDays?.length||p.availableDays.includes(day)}>{day}</span>)}</div>{(p.description||p.scheduleNotes||p.courtRules||p.availableFrom||p.availableUntil)&&<details className="package-management-details"><summary>Package details</summary>{p.description&&<p>{p.description}</p>}{(p.availableFrom||p.availableUntil)&&<p>{p.availableFrom||'Any time'} – {p.availableUntil||'Any time'}</p>}{p.scheduleNotes&&<p>{p.scheduleNotes}</p>}{p.courtRules&&<p>{p.courtRules}</p>}</details>}<div className="package-management-actions"><PackageMembers packageId={p.id} name={p.title}/><PackageEdit item={p} kind="badminton"/><PackageDelete id={p.id} name={p.title} kind="badminton"/></div></Card>)}</div>
+    <div className="package-management-grid">{shown.map((p:any)=><Card key={p.id} className="package-management-card"><div className="category-card-heading"><span className="package-management-icon"><PackagePlus size={20}/></span><Badge good={p.status==='active'}>{p.status==='coming_soon'?'Coming soon':p.status}</Badge></div><h3>{p.title}</h3><p className="package-management-category">{p.category?.name||'Category needs review'}{p.category&&!p.category.active?' · Archived':''}</p><p className="package-management-price">{money(p.price)}</p><div className="package-management-facts"><span>{p.sessions} sessions</span><span>{p.validity} {p.validityUnit==='MONTHS'?'months':'days'}</span></div><div className="package-management-days" aria-label={`Available days for ${p.title}`}>{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(day=><span key={day} data-available={!p.availableDays?.length||p.availableDays.includes(day)}>{day}</span>)}</div>{(p.description||p.scheduleNotes||p.courtRules||p.availableFrom||p.availableUntil)&&<details className="package-management-details"><summary>Package details</summary>{p.description&&<p>{p.description}</p>}{(p.availableFrom||p.availableUntil)&&<p>{p.availableFrom||'Any time'} – {p.availableUntil||'Any time'}</p>}{p.scheduleNotes&&<p>{p.scheduleNotes}</p>}{p.courtRules&&<p>{p.courtRules}</p>}</details>}<div className="package-management-actions"><PackageMembers packageId={p.id} name={p.title}/><PackageEdit item={p} kind="badminton"/><PackageDelete id={p.id} name={p.title} kind="badminton"/></div></Card>)}</div>
     {!shown.length && <Empty title="No matching packages" body="Try another search or create a new package." />}
   </div>
 }
@@ -834,6 +834,7 @@ function PackageEdit({ item, kind }: { item: any; kind: 'badminton' | 'gym' }) {
           price: +form.price,
           sessions: +form.sessions,
           validity: +form.validity,
+          validityUnit: form.validityUnit || 'DAYS',
           description: form.description,
           status: form.status,
           categoryId: form.categoryId,
@@ -1001,6 +1002,7 @@ function PackageManager({
     [number, setNumber] = useState('30'),
     [gymSessions, setGymSessions] = useState('12'),
     [validity, setValidity] = useState('60'),
+    [validityUnit,setValidityUnit] = useState('DAYS'),
     [description, setDescription] = useState(''),
     [benefits, setBenefits] = useState('Gym access'),
     [availableDays, setAvailableDays] = useState<string[]>([]),
@@ -1024,6 +1026,7 @@ function PackageManager({
           price: +price,
           sessions: +number,
           validity: +validity,
+          validityUnit,
           description: description || 'Custom package',
           status: 'active',
           availableDays,
@@ -1051,6 +1054,7 @@ function PackageManager({
       setNumber('30');
       setGymSessions('12');
       setValidity('60');
+      setValidityUnit('DAYS');
       setDescription('');
       setBenefits('Gym access');
       setImageUrl('');
@@ -1069,7 +1073,7 @@ function PackageManager({
         <Plus size={16} /> New package</Button>}
       {kind==='badminton'&&<Link className="package-category-link" to="/admin/badminton-categories">Manage categories</Link>}
     </div>
-    <AnimatePresence>{showForm && (kind==='badminton'?<BadmintonPackageDialog value={{title:name,price,sessions:number,validity,categoryId,description,availableDays,imageUrl,availableFrom,availableUntil,scheduleNotes,courtRules}} onChange={changes=>{if(changes.title!==undefined)setName(changes.title);if(changes.price!==undefined)setPrice(String(changes.price));if(changes.sessions!==undefined)setNumber(String(changes.sessions));if(changes.validity!==undefined)setValidity(String(changes.validity));if(changes.categoryId!==undefined)setCategoryId(changes.categoryId);if(changes.description!==undefined)setDescription(changes.description);if(changes.availableDays!==undefined)setAvailableDays(changes.availableDays);if(changes.imageUrl!==undefined)setImageUrl(changes.imageUrl||'');if(changes.availableFrom!==undefined)setAvailableFrom(changes.availableFrom);if(changes.availableUntil!==undefined)setAvailableUntil(changes.availableUntil);if(changes.scheduleNotes!==undefined)setScheduleNotes(changes.scheduleNotes);if(changes.courtRules!==undefined)setCourtRules(changes.courtRules);}} busy={packageSaving} uploadBusy={uploadBusy} onUploadBusy={setUploadBusy} onClose={()=>{if(!uploadBusy&&!packageSaving)setShowForm(false);}} onSave={()=>save()} error={packageError}/>:<OpsModal
+    <AnimatePresence>{showForm && (kind==='badminton'?<BadmintonPackageDialog value={{title:name,price,sessions:number,validity,validityUnit,categoryId,description,availableDays,imageUrl,availableFrom,availableUntil,scheduleNotes,courtRules}} onChange={changes=>{if(changes.title!==undefined)setName(changes.title);if(changes.price!==undefined)setPrice(String(changes.price));if(changes.sessions!==undefined)setNumber(String(changes.sessions));if(changes.validityUnit!==undefined)setValidityUnit(changes.validityUnit);if(changes.validity!==undefined)setValidity(String(changes.validity));if(changes.categoryId!==undefined)setCategoryId(changes.categoryId);if(changes.description!==undefined)setDescription(changes.description);if(changes.availableDays!==undefined)setAvailableDays(changes.availableDays);if(changes.imageUrl!==undefined)setImageUrl(changes.imageUrl||'');if(changes.availableFrom!==undefined)setAvailableFrom(changes.availableFrom);if(changes.availableUntil!==undefined)setAvailableUntil(changes.availableUntil);if(changes.scheduleNotes!==undefined)setScheduleNotes(changes.scheduleNotes);if(changes.courtRules!==undefined)setCourtRules(changes.courtRules);}} busy={packageSaving} uploadBusy={uploadBusy} onUploadBusy={setUploadBusy} onClose={()=>{if(!uploadBusy&&!packageSaving)setShowForm(false);}} onSave={()=>save()} error={packageError}/>:<OpsModal
         title={`Create ${kind} package`}
         subtitle="Set session access, pricing and availability for your members."
         onClose={() => { if (!uploadBusy && !packageSaving) setShowForm(false); }}

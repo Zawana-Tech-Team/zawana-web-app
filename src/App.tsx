@@ -32,6 +32,7 @@ const CourtBooking = lazy(() =>
 const Bookings = lazy(() =>
   import('./pages/Bookings').then(module => ({ default: module.Bookings }))
 );
+const BadmintonBeneficiary = lazy(() => import('./pages/BadmintonBeneficiary').then(module => ({ default: module.BadmintonBeneficiary })));
 const Membership = lazy(() =>
   import('./pages/Membership').then(module => ({ default: module.Membership }))
 );
@@ -497,6 +498,7 @@ export default function App() {
         '/badminton-fo/bookings',
         '/badminton-fo/transactions'
       ].map(path => operational('badminton_fo', path))}
+      {(['member','admin','badminton_fo'] as const).map(role=><Route key={`beneficiary-${role}`} path={role==='member'?'/membership/people/:id':`/${role==='admin'?'admin':'badminton-fo'}/customers/:id`} element={<Guard role={role}><BadmintonBeneficiary/></Guard>}/>)}
       <Route path="/badminton-fo/pos" element={<Guard role="badminton_fo"><Navigate to="/badminton-fo/packages" replace /></Guard>} />
       <Route path="/badminton-fo/packages/check-in" element={<Guard role="badminton_fo"><Navigate to="/badminton-fo/check-in?tab=manual" replace /></Guard>} />
       <Route path="/badminton-fo/active-packages" element={<Guard role="badminton_fo"><Navigate to="/badminton-fo/packages" replace /></Guard>} />

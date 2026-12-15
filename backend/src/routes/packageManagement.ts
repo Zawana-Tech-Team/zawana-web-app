@@ -32,11 +32,11 @@ export function createPackageManagementRouter(db:PrismaClient,authenticate=auth)
   const {page,pageSize}=z.object({page:z.coerce.number().int().min(1).max(1000000).default(1),pageSize:z.coerce.number().int().min(1).max(100).default(25)}).parse(req.query);
   const packageId=String(req.params.id),date=today();
   if(!await db.badmintonPackage.findUnique({where:{id:packageId},select:{id:true}}))throw bookingFailure(404,'Package not found.');
-  const enrollments=await db.badmintonEnrollment.findMany({where:{packageId,status:'active',startDate:{lte:date},expiryDate:{gte:date},sessionsRemaining:{gt:0}},select:{studentId:true,studentName:true,userId:true,user:{select:{id:true,name:true,active:true,deletedAt:true}}},orderBy:{id:'asc'}});
+  const enrollments=await db.badmintonEnrollment.findMany({where:{packageId,status:'active',startDate:{lte:date},expiryDate:{gte:date},sessionsRemaining:{gt:0}},select:{beneficiaryId:true,studentId:true,studentName:true,userId:true,user:{select:{id:true,name:true,active:true,deletedAt:true}}},orderBy:{id:'asc'}});
   const legacyIds=[...new Set(enrollments.filter(row=>!row.userId).map(row=>row.studentId))];
   const legacy=new Map((await db.user.findMany({where:{id:{in:legacyIds}},select:{id:true,name:true,active:true,deletedAt:true}})).map(user=>[user.id,user]));
   const students=new Map<string,{id:string;name:string}>();
-  for(const enrollment of enrollments){const account=enrollment.user||legacy.get(enrollment.studentId);if(account&&(!account.active||account.deletedAt))continue;const id=account?.id||enrollment.studentId;students.set(id,{id,name:account?.name||enrollment.studentName});}
+  for(const enrollment of enrollments){const account=enrollment.user||legacy.get(enrollment.studentId);if(account&&(!account.active||account.deletedAt))continue;const id=enrollment.beneficiaryId||account?.id||enrollment.studentId;students.set(id,{id,name:enrollment.beneficiaryId?enrollment.studentName:account?.name||enrollment.studentName});}
   const rows=[...students.values()].sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
   res.json({total:rows.length,page,pageSize,rows:rows.slice((page-1)*pageSize,page*pageSize)});
  }));
@@ -50,6 +50,6 @@ export function createPackageManagementRouter(db:PrismaClient,authenticate=auth)
   const legacyIds=rows.filter(row=>!row.userId).map(row=>row.studentId);
   const legacyUsers=legacyIds.length?await db.user.findMany({where:{id:{in:legacyIds},role:'member'},select:{id:true,name:true,phone:true,email:true}}):[];
   const legacyById=new Map(legacyUsers.map(user=>[user.id,user]));
-  res.json({total,page:q.page,pageSize:q.pageSize,rows:rows.map(({user,...e})=>{const account=user||legacyById.get(e.studentId);return {...e,member:{id:account?.id||null,name:account?.name||e.studentName,phone:account?.phone||e.phone||null,email:account?.email||null},status:e.status!=='active'?e.status:e.expiryDate<date?'expired':e.startDate>date?'scheduled':e.sessionsRemaining<=0?'exhausted':'active'};})});
+  res.json({total,page:q.page,pageSize:q.pageSize,rows:rows.map(({user,...e})=>{const account=user||legacyById.get(e.studentId);return {...e,purchaser:account?{id:account.id,name:account.name}:null,member:{id:e.beneficiaryId||account?.id||null,name:e.beneficiaryId?e.studentName:account?.name||e.studentName,phone:account?.phone||e.phone||null,email:account?.email||null},status:e.status!=='active'?e.status:e.expiryDate<date?'expired':e.startDate>date?'scheduled':e.sessionsRemaining<=0?'exhausted':'active'};})});
  }));return r;
 }

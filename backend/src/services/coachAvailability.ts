@@ -283,7 +283,7 @@ export async function removeCoachBlock(
 }
 
 /** Duration-aware coach slots shared by the date picker and court/time step. */
-export async function coachSlots(
+export async function coachSlotSelection(
   db: Database,
   coachId: string,
   date: string,
@@ -293,13 +293,14 @@ export async function coachSlots(
 ) {
   const calendar = await readCoachAvailability(db, coachId, date, ignore),
     current = businessNow(instant);
+  const buildSlots = (duration: number) => {
   const slots = [];
   for (
     let start = openingMinute;
-    start + durationMinutes <= closingMinute;
+    start + duration <= closingMinute;
     start += 60
   ) {
-    const end = start + durationMinutes;
+    const end = start + duration;
     const reason =
       date < today(instant) ||
       (date === today(instant) && start <= current.hour * 60 + current.minute)
@@ -314,4 +315,9 @@ export async function coachSlots(
     });
   }
   return slots;
+  };
+  return {slots:buildSlots(durationMinutes),segments:[...buildSlots(Math.min(60,durationMinutes)),...(durationMinutes>60&&durationMinutes%60?buildSlots(durationMinutes%60):[])]};
+}
+export async function coachSlots(db: Database,coachId:string,date:string,durationMinutes:number,ignore:string[]=[],instant=new Date()) {
+  return (await coachSlotSelection(db,coachId,date,durationMinutes,ignore,instant)).slots;
 }

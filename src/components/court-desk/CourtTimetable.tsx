@@ -1,3 +1,4 @@
+import { bookingClock, bookingTimeState } from '../../utils/bookingTime';
 import { useOperationalActions } from '../../context/OperationalActionsContext';
 import { ActionRequiredIndicator } from '../operational-actions/OperationalActionUI';
 import { Plus } from 'lucide-react';
@@ -17,12 +18,12 @@ type Range = { start: number; end: number };
 export type DeskStatus = 'all' | 'open' | 'booked' | 'pending' | 'weekly' | 'private' | 'blocked' | 'maintenance';
 const label = (value: string) => value.replaceAll('_', ' ').toLowerCase();
 
-export function CourtTimetable({ courts, bookings, blocks, slots, date, statusFilter, parseRange, slotStatus, loading,
+export function CourtTimetable({ courts, bookings, blocks, slots, date, now=bookingClock(), statusFilter, parseRange, slotStatus, loading,
   selectedCourtIds = [], selectedTime = '', selectedRecordId, selectedCells, selectedRecordIds, onSelectSlot, onSelectCourt, onSelectBooking, onSelectBlock }: {
   selectedCells?: string[]; selectedRecordIds?: string[];
   selectedCourtIds?: string[]; selectedTime?: string; selectedRecordId?: string;
   courts: ManagedCourt[]; bookings: CourtBooking[]; blocks: DeskBlock[]; slots: readonly string[]; date: string;
-  statusFilter: DeskStatus; parseRange: (value: string) => Range | null;
+  now?:ReturnType<typeof bookingClock>; statusFilter: DeskStatus; parseRange: (value: string) => Range | null;
   slotStatus: (court: ManagedCourt, time: string) => string; loading: boolean;
   onSelectSlot: (court: ManagedCourt, time: string) => void; onSelectCourt: (court: ManagedCourt) => void;
   onSelectBooking: (booking: CourtBooking) => void; onSelectBlock: (court: ManagedCourt, block: DeskBlock) => void;
@@ -79,14 +80,16 @@ export function CourtTimetable({ courts, bookings, blocks, slots, date, statusFi
               const clock = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
               const extra = block ? [block.coach?.name, ...(block.coaches?.map(coach => coach.name) || []), block.participantCount != null ? `${block.participantCount} participants` : block.participants?.length ? `${block.participants.length} participants` : null].filter(Boolean).join(' · ') : null;
               const style = { top: `${position.top}%`, height: `${position.height}%`, left: `calc(${position.lane / position.lanes * 100}% + 4px)`, width: `calc(${100 / position.lanes}% - 8px)` } as CSSProperties;
+              const temporalState = bookingTimeState(date, `${clock(event.start)} — ${clock(event.end)}`, now);
+              const phase = event.kind==='blocked'?null:temporalState==='ongoing'?'In progress':temporalState==='elapsed'?'Ended':null;
               const bookingId = booking?.id || (block?.type === 'private' ? block.id : '');
               const action = operationalItems.find(item => item.bookingId === bookingId);
-              return <div key={event.id} className="court-timetable__event-container" data-action={!!action || undefined} style={style}><button type="button" className="court-timetable__event" data-kind={event.kind}
+              return <div key={event.id} className="court-timetable__event-container" data-time-state={temporalState} data-action={!!action || undefined} style={style}><button type="button" className="court-timetable__event" data-kind={event.kind} data-time-state={temporalState} aria-description={phase||undefined}
                 aria-pressed={selectedRecordIds ? selectedRecordIds.includes(`${booking?.id || block?.id}|${date}`) : selectedRecordId === (booking?.id || block?.id)} data-muted={statusFilter !== 'all' && statusFilter !== event.kind}
                 title={`${title}\n${time}\n${type}${extra ? ` · ${extra}` : ''}${block?.note ? `\n${block.note}` : ''}${booking ? `\nBooking: ${label(booking.status)}\nPayment: ${label(booking.paymentStatus)}` : ''}`}
                 aria-label={`${title}, ${court.name}, ${time}, ${type}${block?.note ? `, ${block.note}` : ''}${booking ? `, Booking ${label(booking.status)}, Payment ${label(booking.paymentStatus)}` : ''}`}
                 onClick={() => booking ? onSelectBooking(booking) : block && onSelectBlock(court, block)}>
-                <strong>{title}</strong><span className="desk-event-time-full">{time}</span><span className="desk-event-time-compact" aria-hidden="true">{clock(event.start)}–{clock(event.end)}</span>{!action&&<small>{type}{extra ? ` · ${extra}` : ''}</small>}
+                <strong>{title}</strong>{phase&&<span className={`desk-event-phase desk-event-phase--${temporalState}`}>{phase}</span>}<span className="desk-event-time-full">{time}</span><span className="desk-event-time-compact" aria-hidden="true">{clock(event.start)}–{clock(event.end)}</span>{!action&&<small>{type}{extra ? ` · ${extra}` : ''}</small>}
                 {booking && !action && <span className="desk-event-status"><span>Booking: {label(booking.status)}</span><span>Payment: {label(booking.paymentStatus)}</span></span>}
               </button>{action&&<div className="desk-event-action"><ActionRequiredIndicator bookingId={bookingId} compact={position.height < 6}/></div>}</div>;
             })}

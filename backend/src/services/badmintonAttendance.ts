@@ -20,9 +20,9 @@ export async function createBadmintonVisit(tx: Prisma.TransactionClient, enrollm
   const weeklyClass = await weeklyClassAtCheckIn(tx, enrollment.categoryCode, date, time);
   const updated = await tx.badmintonEnrollment.updateMany({ where: { id: enrollmentId, categoryCode: enrollment.categoryCode, status: 'active', startDate: { lte: date }, expiryDate: { gte: date }, sessionsRemaining: { gt: 0 } }, data: { sessionsRemaining: { decrement: 1 },status:enrollment.sessionsRemaining===1?'inactive':'active', lastCheckIn: `${date} ${time}` } });
   if (!updated.count) throw changeError('CHECK_IN_CONFLICT', 'Package eligibility changed. Refresh and try again.');
-  const memberId = enrollment.userId || enrollment.studentId;
+  const memberId = enrollment.beneficiaryId || enrollment.userId || enrollment.studentId;
   const checkIn = await tx.badmintonCheckIn.create({ data: { enrollmentId, memberId, categoryCode: enrollment.categoryCode,
-    attendanceKey: null, source: qrId ? 'QR' : 'STAFF', actorId: staffId || memberId, qrId,
+    attendanceKey: null, source: qrId ? 'QR' : 'STAFF', actorId: staffId || enrollment.userId || memberId, qrId,
     date, dailyKey: null, time, staffId, note, sessionsUsed: 1,
     packageSnapshot: JSON.stringify({ packageId: enrollment.packageId, packageName: enrollment.packageName, categoryCode: enrollment.categoryCode, purchaseId: enrollment.purchaseId,
       purchaseDate: enrollment.purchase?.createdAt.toISOString() || null, startDate: enrollment.startDate, expiryDate: enrollment.expiryDate,

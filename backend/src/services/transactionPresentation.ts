@@ -12,7 +12,7 @@ export function transactionCategory(row: { resourceType: string | null; item: st
   if (kind === 'court') return 'Court Rental';
   if (kind === 'private_course') return 'Private Course';
   if (kind === 'class') return 'Weekly Class';
-  if (['badminton_package', 'badminton_enrollment'].includes(row.resourceType || '')) return 'Badminton Package';
+  if (['badminton_package', 'badminton_enrollment', 'badminton_order'].includes(row.resourceType || '')) return 'Badminton Package';
   // Only classify recognizable legacy labels; never guess or rewrite historical data.
   if (/^court rental\s*[·—-]/i.test(row.item)) return 'Court Rental';
   if (/^private course\s*[·—-]/i.test(row.item)) return 'Private Course';
@@ -34,7 +34,7 @@ export async function categoryWhere(db: PrismaClient, category: string): Promise
     ] };
   }
   return { OR: [
-    { resourceType: { in: ['badminton_package', 'badminton_enrollment'] } },
+    { resourceType: { in: ['badminton_package', 'badminton_enrollment', 'badminton_order'] } },
     { resourceType: null, item: { startsWith: 'Package ·' } },
     { resourceType: null, item: { startsWith: 'Package renewal ·' } },
   ] };
