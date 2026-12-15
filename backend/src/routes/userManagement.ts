@@ -1,3 +1,5 @@
+import { adminPhonePattern, adminPhoneMessage } from '../domain/customerPhone.js';
+import { prepareManagedEmailChange } from '../services/managedEmail.js';
 import type { Express } from 'express';
 import type { PrismaClient } from '@prisma/client';
 import bcrypt from "bcryptjs";
@@ -30,7 +32,7 @@ export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' |
       ...(input.password ? { password: input.password } : {}),
       ...(typeof input.disabled === "boolean" ? { disabled: input.disabled } : {}),
     };
-    if (input.firebaseUid) return auth.updateUser(input.firebaseUid, changes);
+    if (input.firebaseUid) return { identity: await auth.updateUser(input.firebaseUid, changes), created: false };
     try {
       const existing = await auth.getUserByEmail(input.email);
       const linkedUser = await hybrid.resolve(existing.uid);
@@ -39,10 +41,10 @@ export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' |
           new Error("This Firebase account is already linked to a different Zawana user."),
           { statusCode: 409 }
         );
-      return await auth.updateUser(existing.uid, changes);
+      return { identity: await auth.updateUser(existing.uid, changes), created: false };
     } catch (error: any) {
       if (error?.code !== "auth/user-not-found") throw error;
-      return auth.createUser({ email: input.email, ...changes });
+      return { identity: await auth.createUser({ email: input.email, ...changes }), created: true };
     }
   }
 
@@ -134,15 +136,15 @@ export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' |
       const b = z
         .object({
           name: z.string().min(2),
-          email: z.string().email(),
+          email: z.string().trim().email().transform(value=>value.toLowerCase()),
           password: z.string().min(8),
-          phone: z.string().optional(),
+          phone: z.string().trim().regex(adminPhonePattern, adminPhoneMessage),
           role: z.nativeEnum(Role),
           coachDepartment: z.enum(["Badminton", "Gym"]).optional()
         })
         .parse(req.body);
       const email = b.email.toLowerCase();
-      if (await prisma.user.findUnique({ where: { email }, select: { id: true } }))
+      if ((await prisma.$queryRaw<{id:string}[]>`SELECT "id" FROM "User" WHERE LOWER("email")=${email} LIMIT 1`).length || await prisma.authIdentity.findUnique({where:{kind_value:{kind:'email',value:email}},select:{id:true}}))
         return res.status(409).json({ message: "A Zawana account with this email already exists." });
       requireRecentSession((req as AuthRequest).authSession);
       const passwordHash = env.databaseAuthEnabled ? await bcrypt.hash(b.password, 12) : null;
@@ -227,7 +229,8 @@ export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' |
       const body = z
         .object({
           name: z.string().min(2).optional(),
-          phone: z.string().nullable().optional(),
+          email: z.string().trim().email().transform(value=>value.toLowerCase()).optional(),
+          phone: z.string().trim().regex(adminPhonePattern, adminPhoneMessage).optional(),
           role: z.nativeEnum(Role).optional(),
           membership: z.string().nullable().optional(),
           active: z.boolean().optional(),
@@ -239,7 +242,10 @@ export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' |
         return res.status(400).json({ message: "You cannot deactivate your own admin account." });
       const current = await prisma.user.findUnique({ where: { id: String(req.params.id) } });
       if (!current || current.deletedAt) return res.status(404).json({ message: "User not found." });
-      if (body.password || typeof body.active === "boolean") requireRecentSession((req as AuthRequest).authSession);
+      const emailChanged = body.email !== undefined && body.email !== current.email.toLowerCase();
+      if ((body.name !== undefined || body.email !== undefined || body.role !== undefined) && !adminPhonePattern.test(body.phone ?? current.phone ?? ''))
+        return res.status(400).json({message: adminPhoneMessage});
+      if (emailChanged || body.password || typeof body.active === "boolean") requireRecentSession((req as AuthRequest).authSession);
       let linkedFirebaseUid = current.firebaseUid;
       let newlyCreatedFirebaseUid: string | undefined;
       if (!env.databaseAuthEnabled && (body.password || typeof body.active === "boolean")) {
@@ -250,7 +256,7 @@ export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' |
             ...(typeof body.active === "boolean" ? { disabled: !body.active } : {})
           });
         } else if (body.password) {
-          const identity = await syncManagedFirebaseIdentity({
+          const { identity, created } = await syncManagedFirebaseIdentity({
             userId: current.id,
             email: current.email,
             password: body.password,
@@ -258,7 +264,7 @@ export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' |
             disabled: body.active === undefined ? !current.active : !body.active
           });
           linkedFirebaseUid = identity.uid;
-          newlyCreatedFirebaseUid = identity.uid;
+          if (created) newlyCreatedFirebaseUid = identity.uid;
         }
       }
       const data: any = { ...body };
@@ -270,8 +276,19 @@ export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' |
       if (linkedFirebaseUid) data.firebaseUid = linkedFirebaseUid;
       if (linkedFirebaseUid && !env.databaseAuthEnabled) data.emailVerified = true;
       let updated;
+      let rollbackEmail: (()=>Promise<void>) | undefined;
       try {
         updated = await prisma.$transaction(async tx => {
+          if(emailChanged){
+            await tx.$executeRaw`UPDATE "User" SET "email"="email" WHERE "id"=${current.id}`;
+            const latest=await tx.user.findUniqueOrThrow({where:{id:current.id}});
+            if(latest.email!==current.email||latest.deletedAt)throw Object.assign(new Error('The account changed. Refresh and try again.'),{statusCode:409});
+            const change=await prepareManagedEmailChange(tx,{...latest,firebaseUid:linkedFirebaseUid},body.email!,env.databaseAuthEnabled?undefined:firebaseAdminAuth());
+            rollbackEmail=change.rollback;
+            if(change.uid)data.firebaseUid=change.uid;
+            data.emailVerified=false;
+            await change.record();
+          }
           const user = await tx.user.update({
             where: { id: req.params.id },
             data,
@@ -289,7 +306,7 @@ export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' |
           });
           if (user.role === "coach") {
             const existing = await tx.coach.findFirst({
-              where: { OR: [{ userId: user.id }, { email: user.email }] }
+              where: { OR: [{ userId: user.id }, { userId: null, email: current.email }] }
             });
             if (
               body.coachDepartment === "Gym" &&
@@ -349,8 +366,9 @@ export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' |
           } else if (body.role)
             await tx.doctor.updateMany({ where: { userId: user.id }, data: { status: "inactive" } });
           return user;
-        });
+        }, { maxWait:10000, timeout:20000 });
       } catch (error) {
+        if(rollbackEmail)await rollbackEmail().catch(()=>console.error('Could not restore the previous Firebase email after a failed account update',{userId:current.id}));
         if (newlyCreatedFirebaseUid)
           await firebaseAdminAuth()
             .deleteUser(newlyCreatedFirebaseUid)

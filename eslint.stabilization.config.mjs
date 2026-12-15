@@ -5,6 +5,7 @@ export default [{ignores:['dist/**','backend/dist/**','**/node_modules/**']},{..
  'src/context/OperationalActionsContext.tsx','src/components/operational-actions/*.tsx','src/services/bookingSync.ts','backend/src/services/operationalActions.ts',
  'src/services/{authErrors,sessionEvents}.ts','src/api.ts',
  'backend/src/services/{badmintonCheckInRoster,adminDashboard,badmintonRenewals,notificationEvents,notificationLifecycle}.ts','backend/src/routes/{badmintonCheckInRoster,adminDashboard,notifications,transactionQueries}.ts',
+ 'backend/src/services/managedEmail.ts','backend/src/routes/userManagement.ts','backend/tests/managed-email.test.ts',
  'backend/tests/{booking-query-status,browser-push,operational-actions}.test.ts',
  'backend/tests/{badminton-check-in-roster,admin-dashboard,notifications,auth-presentation}.test.ts',
 ]}];

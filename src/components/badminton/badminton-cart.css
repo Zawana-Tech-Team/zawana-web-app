@@ -35,3 +35,101 @@
 .beneficiary-purchaser { display: grid; gap: 3px; margin: 8px 0; font-size: 13px; }
 .beneficiary-purchaser dt { color: #64748b; font-size: 11px; }
 .beneficiary-purchaser dd { color: #14243c; font-weight: 600; overflow-wrap: anywhere; }
+
+/* Shared member and staff checkout: quiet surfaces, clear hierarchy, one primary action. */
+.premium-dialog-panel.desk-dialog.badminton-cart-dialog { width: 100%; max-width: 640px; max-height: min(880px, calc(100dvh - 112px)); border-radius: 20px; }
+.badminton-cart-dialog .desk-dialog__eyebrow { color: #82712a; font-size: 10px; letter-spacing: .15em; }
+.badminton-cart-dialog .desk-dialog__title { font-size: 24px; letter-spacing: -.035em; }
+.badminton-cart-dialog .desk-dialog__description { max-width: 440px; line-height: 1.6; }
+.badminton-cart-dialog .desk-steps { gap: 24px; background: #fff; }
+.badminton-cart-dialog .desk-steps li { font-size: 12px; }
+.badminton-cart-dialog .desk-steps li>span { width: 25px; height: 25px; }
+.badminton-cart-dialog .desk-steps li[data-complete='true']>span { border-color: #14243c; background: #14243c; color: #fff; }
+.badminton-cart-dialog .desk-reservation-dialog__body { background: #f7f8fa; }
+.badminton-cart fieldset { gap: 16px; }
+.badminton-cart label { color: #445369; font-size: 12px; }
+.badminton-cart input,.badminton-cart select { min-height: 44px; padding: 11px 12px; border-color: #dce1e8; border-radius: 10px; font-size: 13px; transition: border-color .15s,box-shadow .15s; }
+.badminton-cart input:focus-visible,.badminton-cart select:focus-visible { outline: 0; border-color: #8a7930; box-shadow: 0 0 0 3px rgb(196 175 73 / 18%); }
+.badminton-cart input:disabled,.badminton-cart select:disabled { color: #6b7788; background: #f2f4f7; }
+.badminton-cart-package { align-items: center; gap: 12px; padding: 16px; margin-bottom: 16px; border: 1px solid #e2e6ed; border-radius: 12px; background: #fff; }
+.badminton-cart-package>div { flex: 1; min-width: 0; }
+.badminton-cart-package>.badminton-cart-package-icon { display: grid; flex: 0 0 40px; height: 40px; place-items: center; border-radius: 10px; color: #756421; background: #f6f1db; }
+.badminton-cart-package>.badminton-cart-package-price { font-size: 13px; }
+.badminton-cart-account { display: flex; align-items: center; gap: 10px; padding: 2px 0; }
+.badminton-cart-account>svg { color: #718096; }
+.badminton-cart-account span { display: block; color: #64748b; font-size: 11px; margin-bottom: 3px; }
+.badminton-cart-account strong { font-size: 13px; font-weight: 600; }
+.badminton-cart-account-select { padding: 16px; border: 1px solid #e2e6ed; border-radius: 12px; background: #fff; }
+.badminton-cart-attendee,.badminton-cart-attendee+.badminton-cart-attendee { gap: 14px; padding: 16px; border: 1px solid #e2e6ed; border-radius: 12px; background: #fff; box-shadow: 0 2px 4px rgb(20 36 60 / 2%); }
+.badminton-cart-attendee>header { min-height: 30px; margin-bottom: 0; }
+.badminton-cart-person-heading { display: flex; align-items: center; gap: 8px; }
+.badminton-cart-person-heading>span { display: grid; width: 27px; height: 27px; place-items: center; border: 1px solid #e6e9ef; border-radius: 8px; color: #6b7788; font-size: 10px; font-weight: 600; }
+.badminton-cart-attendee h3 { font-size: 12px; color: #14243c; }
+.badminton-cart-remove { display: inline-flex; align-items: center; gap: 5px; padding: 7px 0 7px 8px; color: #64748b; font-size: 11px; border-radius: 5px; }
+.badminton-cart-remove:hover { color: #a32929; }
+.badminton-cart-attendee-fields { grid-template-columns: minmax(0,1fr) 84px; }
+.badminton-cart-package-facts { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; font-size: 11px; color: #64748b; }
+.badminton-cart-package-facts strong { font-weight: 600; color: #14243c; }
+.badminton-cart-package-facts small { font-weight: 400; color: #64748b; }
+.badminton-cart-add-person { display: flex; align-items: center; justify-self: stretch; gap: 12px; min-height: 66px; padding: 12px 16px; border: 1px dashed #cbd2dd; border-radius: 12px; background: #fff; text-align: left; transition: background .15s,border-color .15s; }
+.badminton-cart-add-person>span:first-child { display: grid; flex: 0 0 30px; height: 30px; place-items: center; border-radius: 50%; background: #f6f1db; color: #756421; }
+.badminton-cart-add-person>span:nth-child(2) { flex: 1; }
+.badminton-cart-add-person small { display: block; margin-top: 4px; color: #64748b; font-size: 11px; font-weight: 400; }
+.badminton-cart-add-person:hover:not(:disabled) { background: #fcfbf5; border-color: #a38d36; }
+.badminton-cart-add-person:focus-visible,.badminton-cart-remove:focus-visible { outline: 2px solid #a38d36; outline-offset: 3px; }
+.badminton-cart-section-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; color: #64748b; }
+.badminton-cart-section-heading h3 { flex: 1; color: #14243c; font-size: 13px; font-weight: 600; }
+.badminton-cart-section-heading>span { font-size: 11px; }
+.badminton-cart-order,.badminton-cart-payment { padding: 18px; border: 1px solid #e2e6ed; border-radius: 12px; background: #fff; }
+.badminton-cart-payment { display: grid; gap: 14px; }
+.badminton-cart-payment .badminton-cart-section-heading { margin-bottom: 0; }
+.badminton-cart-review li { align-items: flex-start; gap: 12px; padding: 16px 0; }
+.badminton-cart-review li>div>strong { color: #14243c; font-size: 14px; font-weight: 600; }
+.badminton-cart-review .badminton-cart-avatar { display: grid; flex: 0 0 34px; height: 34px; place-items: center; border-radius: 50%; color: #526176; background: #f0f3f7; font-size: 11px; font-weight: 600; }
+.badminton-cart-review p { font-size: 12px; line-height: 1.5; }
+.badminton-cart-review p.badminton-cart-review-package { color: #445369; }
+.badminton-cart-review p.badminton-cart-validity { font-size: 11px; }
+.badminton-cart-line-price { flex-shrink: 0; padding-top: 2px; text-align: right; font-weight: 600; font-size: 13px; }
+.badminton-cart-line-price small { display: block; margin-top: 3px; color: #64748b; font-size: 10px; font-weight: 400; }
+.badminton-cart-notice { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #526176; }
+.badminton-cart-notice svg { flex-shrink: 0; }
+.badminton-cart-dialog .desk-reservation-dialog__footer { background: #fff; gap: 16px; }
+.badminton-cart-total>p { margin-bottom: 4px; font-size: 11px; color: #64748b; }
+.badminton-cart-total>strong { color: #14243c; font-size: 16px; letter-spacing: -.02em; }
+.badminton-cart-total small { font-size: 11px; font-weight: 500; letter-spacing: 0; }
+.badminton-cart-entry { display: flex; width: 100%; align-items: center; gap: 12px; margin-bottom: 20px; padding: 14px 16px; border: 1px solid #dedbc9; border-radius: 12px; background: #fcfbf6; text-align: left; color: #14243c; }
+.badminton-cart-entry-icon { display: grid; width: 36px; height: 36px; place-items: center; flex-shrink: 0; border-radius: 10px; background: #f1eaca; color: #756421; }
+.badminton-cart-entry>span:nth-child(2) { flex: 1; }
+.badminton-cart-entry strong { display: block; font-size: 13px; font-weight: 600; }
+.badminton-cart-entry small { display: block; margin-top: 4px; font-size: 11px; color: #64748b; }
+.badminton-cart-entry:hover { border-color: #a38d36; background: #faf7e9; }
+.badminton-cart-entry:focus-visible { outline: 2px solid #a38d36; outline-offset: 3px; }
+@media(max-width:480px) {
+  .premium-dialog-panel.desk-dialog.badminton-cart-dialog { max-height: calc(100dvh - 112px); border-radius: 16px; }
+  .badminton-cart-dialog .desk-dialog__title { font-size: 21px; }
+  .badminton-cart-dialog .desk-dialog__description { font-size: 12px; }
+  .badminton-cart-attendee,.badminton-cart-attendee+.badminton-cart-attendee,.badminton-cart-order,.badminton-cart-payment { padding: 14px; }
+  .badminton-cart-attendee-fields { grid-template-columns: minmax(0,1fr) 72px; gap: 8px; }
+  .badminton-cart-package { flex-wrap: wrap; }
+  .badminton-cart-package>.badminton-cart-package-price { flex: 1 1 100%; display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid #edf0f3; text-align: left; }
+  .badminton-cart-review li { flex-wrap: wrap; gap: 10px; }
+  .badminton-cart-line-price { margin-left: 44px; text-align: left; }
+  .badminton-cart-line-price small { display: inline; margin-left: 5px; }
+  .badminton-cart-dialog .desk-dialog__footer-summary { flex-basis: 100%; }
+  .badminton-cart-dialog .desk-dialog__actions { width: 100%; }
+  .badminton-cart-dialog .desk-dialog__actions>button:last-child { flex: 1; justify-content: center; }
+}
+@media(prefers-reduced-motion:reduce) { .badminton-cart input,.badminton-cart select,.badminton-cart-add-person { transition: none; } }
+.badminton-cart-dialog .desk-dialog__actions>.zawana-button:last-child { background: #c4af49; border-color: #c4af49; color: #14243c; }
+.badminton-cart-dialog .desk-dialog__actions>.zawana-button:last-child:hover:not(:disabled) { background: #b9a23e; border-color: #b9a23e; }
+.badminton-cart-dialog .desk-dialog__actions svg { flex-shrink: 0; }
+@media(max-width:639px) {
+  .badminton-cart-dialog .desk-dialog__actions { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.8fr); align-items: stretch; }
+  .badminton-cart-dialog .desk-dialog__actions>.zawana-button { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; gap: 6px; }
+}
+@media(max-width:480px) {
+  .badminton-cart-review .badminton-cart-line-price { flex-basis: calc(100% - 44px); padding-top: 0; }
+  .badminton-cart-review li>div { flex-basis: calc(100% - 44px); }
+}
+.badminton-cart-payment label { display: block; }
+.badminton-cart-payment label>select,.badminton-cart-payment label>input { display: block; margin-top: 6px; }

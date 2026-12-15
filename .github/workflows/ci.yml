@@ -175,6 +175,10 @@ jobs:
         run: node scripts/test-profile-browser.mjs
         env:
           COURT_QA_ARTIFACT_DIR: artifacts/portal-profiles
+      - name: Admin email editing, required phone validation and account lifecycle
+        run: node scripts/test-user-management-browser.mjs
+        env:
+          COURT_DESK_ARTIFACTS: artifacts/admin-account-contacts
       - name: Coach notification routing and booking actions
         run: node scripts/test-member-coach-notification-actions-browser.mjs
         env:
@@ -201,6 +205,7 @@ jobs:
             artifacts/coach-availability
             artifacts/coach-workspace
             artifacts/portal-profiles
+            artifacts/admin-account-contacts
             artifacts/coach-notifications
             artifacts/photography
             artifacts/public-content
