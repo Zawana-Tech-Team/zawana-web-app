@@ -3330,26 +3330,6 @@ function NotificationCenter({ role }: { role: UserRole }) {
     }
   };
 
-  const cancelBooking = async (item: any) => {
-    if (!item.entityId || busy) return;
-    setBusy(item.id);
-    setError('');
-    try {
-      await post(`/member/private-courses/${item.entityId}/cancel`, {});
-      await markNotificationsRead([item.id]).catch(()=>{});
-      setActed(ids=>[...ids,item.id]);void load();
-      window.dispatchEvent(
-        new CustomEvent('zawana-toast', {
-          detail: 'Private course cancelled. The court and coach reservation were released.'
-        })
-      )
-    } catch (e: any) {
-      setError(e.message || 'Could not cancel this booking.')
-    } finally {
-      setBusy('')
-    }
-  };
-
   if (loading) return <Card className="p-6">Loading notifications…</Card>;
 
   return <div className="space-y-3" aria-busy={feed.loading}>
@@ -3398,13 +3378,6 @@ function NotificationCenter({ role }: { role: UserRole }) {
               </Button>
             </> : memberPay ?
             <>
-              <Button
-                variant="danger"
-                disabled={!!busy}
-                onClick={() => void cancelBooking(item)}
-              >
-                {busy === item.id ? 'Saving…' : 'Cancel booking'}
-              </Button>
               <Button disabled={!!busy} onClick={() => void confirmBooking(item)}>
                 {busy === item.id ? 'Starting payment…' : 'Confirm simulated payment'}
               </Button>

@@ -19,7 +19,9 @@ test('pending booking filters use valid enum values and preserve member ownershi
   sqlite.close();
   const db = new PrismaClient({ datasources: { db: { url: `file:${file}` } } });
   const users = await Promise.all(['member', 'member', 'admin', 'badminton_fo'].map((role, i) => db.user.create({ data: { name: `Status QA ${i}`, email: `status${i}@test.local`, role: role as Role } })));
-  const sessions = createSessionService(db), tokens = await Promise.all(users.map(async user => (await sessions.issue(db, user, 'database_password', [])).accessToken));
+  const sessions = createSessionService(db), tokens: string[] = [];
+  // SQLite permits one writer; fixture setup does not test concurrent sign-ins.
+  for (const user of users) tokens.push((await sessions.issue(db, user, 'database_password', [])).accessToken);
   const app = express();
   registerBookingQueryRoutes({ app, prisma: db, auth: createAuthMiddleware(sessions), memberOnly: (_req, _res, next) => next(), asyncRoute, expireReservations: async () => {}, today: () => '2026-11-30' });
   app.use(errorHandler);

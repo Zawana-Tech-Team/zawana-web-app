@@ -52,7 +52,9 @@ test('court changes and attendance corrections persist atomically in an isolated
   try {
     const users = await Promise.all(['member', 'member', 'admin', 'badminton_fo', 'coach', 'clinic_fo'].map((role, i) => db.user.create({ data: { name: `SOP ${i}`, email: `sop${i}@test.invalid`, role: role as any } })));
     const [member, other, admin, fo, coach, clinic] = users;
-    const tokens = new Map(await Promise.all(users.map(async u => [u.id, (await sessions.issue(db, u, 'database_password', [])).accessToken] as const)));
+    const tokens = new Map<string, string>();
+    // SQLite permits one writer; fixture setup does not test concurrent sign-ins.
+    for (const user of users) tokens.set(user.id, (await sessions.issue(db, user, 'database_password', [])).accessToken);
     const request = async (user: typeof member, path: string, body?: unknown) => {
       const r = await fetch(base + path, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${tokens.get(user.id)}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
       return { status: r.status, value: await r.json() };
