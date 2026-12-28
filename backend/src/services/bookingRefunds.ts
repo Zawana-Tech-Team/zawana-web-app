@@ -1,4 +1,3 @@
-import type { ActivityPage } from './activityPagination.js';
 import { createHash } from 'node:crypto';
 import type { BookingRefund, Prisma, PrismaClient } from '@prisma/client';
 import { z } from 'zod';
@@ -49,9 +48,9 @@ export async function listRefunds(db:PrismaClient,actor:Actor){
   const rows=await db.booking.findMany({where:{kind:{in:['court','private_course']},OR:[{cancellationRequests:{some:{refundStatus:{in:['manual_review','REFUND_REQUESTED','REFUND_PROCESSING','REFUNDED','REFUND_REJECTED']}}}},{refundRecord:{is:{}}}]},select:{id:true},orderBy:{createdAt:'desc'}});
   return Promise.all(rows.map(row=>refundDetails(db,actor,row.id)));
 }
-export async function memberRefunds(db:PrismaClient,actor:Actor,page?:ActivityPage){
+export async function memberRefunds(db:PrismaClient,actor:Actor){
   if(actor.role!=='member')throw fail(403,'Member history only.');
-  return db.bookingRefund.findMany({where:{customerId:actor.id},select:{id:true,bookingId:true,amount:true,method:true,status:true,processedAt:true,booking:{select:{code:true,title:true,kind:true,date:true,time:true}}},orderBy:[{processedAt:'desc'},{id:'desc'}],...(page?{skip:(page.page-1)*page.limit,take:page.limit}:{})});
+  return db.bookingRefund.findMany({where:{customerId:actor.id},select:{id:true,bookingId:true,amount:true,method:true,status:true,processedAt:true,booking:{select:{code:true,title:true,kind:true,date:true,time:true}}},orderBy:{processedAt:'desc'}});
 }
 
 /** Notification delivery is retriable from the committed refund, separate from the money ledger. */

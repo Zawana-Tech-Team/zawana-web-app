@@ -1,6 +1,5 @@
 import bcrypt from "bcryptjs";
 import type { Request } from "express";
-import type { PrismaClient } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { env } from "../../config/env.js";
 import { firebaseAdminAuth, verifyFirebaseIdToken } from "../../services/firebaseAdmin.js";
@@ -69,18 +68,11 @@ export async function loginDatabaseAccount(input: { username: string; password: 
   }
   if (!user || !user.active || !user.passwordHash || !await bcrypt.compare(input.password, user.passwordHash))
     throw new AuthServiceError("Username or password is incorrect.", 401);
-  const verifiedHash = user.passwordHash, userId = user.id;
-  return prisma.$transaction(async tx => {
-    await tx.$executeRaw`UPDATE "User" SET "id"="id" WHERE "id"=${userId}`;
-    const current = await tx.user.findUnique({ where: { id: userId } });
-    if (!current?.active || current.deletedAt || current.passwordHash !== verifiedHash)
-      throw new AuthServiceError("Username or password is incorrect.", 401);
-    const updated = await tx.user.update({
-      where: { id: current.id },
-      data: { lastLoginAt: new Date() }
-    });
-    return sessions.issue(tx, updated, 'database_password', []);
+  const updated = await prisma.user.update({
+    where: { id: user.id },
+    data: { lastLoginAt: new Date() }
   });
+  return sessions.issue(prisma, updated, 'database_password', []);
 }
 
 function bearerToken(req: Request) {
@@ -96,65 +88,42 @@ export async function resolveFirebaseSession(req: Request) {
 
 export async function completeFirebaseProfile(
   req: Request,
-  input: { name: string; phone: string },
-  options: { db?: PrismaClient; verify?: typeof verifyFirebaseIdToken; webSession?: typeof hybrid.webSession } = {},
+  input: { name: string; phone: string }
 ) {
-  const database = options.db || prisma, verify = options.verify || verifyFirebaseIdToken;
-  const webSession = options.webSession || hybrid.webSession, token = bearerToken(req);
-  const claims = await verify(token);
+  const claims = await verifyFirebaseIdToken(bearerToken(req));
   requireWebProof(claims);
   if (!claims.email || !claims.email_verified)
     throw new AuthServiceError("Verify your email before completing your profile.", 403);
-  const email = claims.email.toLowerCase();
+  const pending = await prisma.pendingRegistration.findUnique({ where: { firebaseUid: claims.uid } });
+  if (pending && !pending.completedUserId) throw Object.assign(new Error("Complete mobile account enrollment first."), { statusCode: 428, code: "INCOMPLETE_ENROLLMENT" });
   const phone = normalizePhone(input.phone);
-  await database.$transaction(async tx => {
-    const pending = await tx.pendingRegistration.findUnique({ where: { firebaseUid: claims.uid } });
-    if (pending && !pending.completedUserId) throw Object.assign(new Error("Complete mobile account enrollment first."), { statusCode: 428, code: "INCOMPLETE_ENROLLMENT" });
-    const bindings = await tx.authIdentity.findMany({
-      where: { value: claims.uid, kind: { in: ["firebase", "google", "apple", "phone_uid"] } },
-      select: { userId: true },
-    });
-    const canonical = await tx.user.findUnique({ where: { firebaseUid: claims.uid }, select: { id: true } });
-    const owners = new Set([...bindings.map(binding => binding.userId), ...(canonical ? [canonical.id] : [])]);
-    if (owners.size > 1)
-      throw new AuthServiceError("This sign-in identity has conflicting account records. Contact an administrator.", 409);
-    const ownerId = owners.values().next().value;
-    if (ownerId) {
-      await tx.$executeRaw`UPDATE "User" SET "id"="id" WHERE "id"=${ownerId}`;
-      const current = await tx.user.findUnique({ where: { id: ownerId } });
-      if (!current?.active || current.deletedAt)
-        throw new AuthServiceError("This account is inactive. Contact an administrator.", 403);
-      return;
-    }
-    const legacy = await hybrid.emailOwner(email, tx);
+  let user = await prisma.user.findUnique({ where: { firebaseUid: claims.uid } });
+  if (!user) {
+    const legacy = await hybrid.emailOwner(claims.email);
     if (legacy) {
       throw new AuthServiceError(
         "This account requires explicit identity linking. Sign in with the existing method or contact an administrator.",
         409
       );
+    } else {
+      user = await prisma.user.create({
+        data: {
+          name: input.name,
+          email: claims.email.toLowerCase(),
+          phone,
+          avatar: claims.picture || null,
+          firebaseUid: claims.uid,
+          emailVerified: true,
+          passwordHash: null,
+          role: "member",
+          lastLoginAt: new Date()
+        }
+      });
     }
-    // A token checked before external account removal is not sufficient to create a new profile.
-    const fresh = await verify(token);
-    requireWebProof(fresh);
-    if (fresh.uid !== claims.uid || fresh.email?.toLowerCase() !== email)
-      throw new AuthServiceError("The authenticated identity changed. Sign in again.", 401);
-    const user = await tx.user.create({
-      data: {
-        name: input.name,
-        email,
-        phone,
-        avatar: fresh.picture || null,
-        firebaseUid: claims.uid,
-        emailVerified: true,
-        passwordHash: null,
-        role: "member",
-        lastLoginAt: new Date()
-      }
-    });
-    // Claim the identity atomically with creation so concurrent links cannot leave a second User.
-    await hybrid.bindClaims(tx, user, fresh);
-  }, { maxWait: 10000, timeout: 20000 });
-  return webSession(token);
+  }
+  if (!user.active)
+    throw new AuthServiceError("This account is inactive. Contact an administrator.", 403);
+  return hybrid.webSession(bearerToken(req));
 }
 
 export async function firebaseMfaStatus(userId: string) {

@@ -1399,8 +1399,6 @@ model DeskCustomerContact {
 
 // A dependent is a person, not an authentication account. Null beneficiary means self.
 model BadmintonBeneficiary {
-  relationship String?
-  removedAt DateTime?
   id String @id @default(cuid())
   purchaserId String
   purchaser User @relation(fields: [purchaserId], references: [id], onDelete: Restrict)
@@ -1409,7 +1407,6 @@ model BadmintonBeneficiary {
   purchases BadmintonPackagePurchase[]
   enrollments BadmintonEnrollment[]
   @@index([purchaserId])
-  @@index([purchaserId, removedAt])
 }
 model BadmintonOrder {
   id String @id

@@ -1,16 +1,4 @@
-import type { Prisma, PrismaClient, Role, TransactionBusiness } from '@prisma/client';
-
-const transactionBusinessByRole: Partial<Record<Role, TransactionBusiness>> = {
-  badminton_fo: 'Badminton',
-  gym_fo: 'Gym',
-  clinic_fo: 'Clinic',
-  store_fo: 'Store',
-  cafe_fo: 'Cafe',
-};
-
-export function transactionBusinessScope(role: Role) {
-  return transactionBusinessByRole[role];
-}
+import type { Prisma, PrismaClient } from '@prisma/client';
 
 export const recognizedLedgerRevenue: Prisma.TransactionWhereInput = {OR:[{status:'paid'},{resourceType:'booking_refund',status:'refunded'}]};
 
@@ -58,7 +46,7 @@ export async function presentTransactions<T extends { id: string; resourceType: 
   const kinds = new Map(bookings.map(b => [b.id, b.kind]));
   const privatePayments = rows.length ? await db.privateCoursePayment.findMany({ where: { transactionId: { in: rows.map(row => row.id) } }, select: { transactionId: true, bookingId: true } }) : [];
   const privateIds = new Map(privatePayments.map(row => [row.transactionId, row.bookingId]));
-  return rows.map(row => ({ ...row, receiptNumber: `ZW-${row.id.slice(-10).toUpperCase()}`, entryType:row.resourceType==='booking_refund'?'REFUND':'PAYMENT', category: row.business === 'Badminton' ? transactionCategory(row, privateIds.has(row.id) ? 'private_course' : kinds.get(row.resourceId || '')) : null }));
+  return rows.map(row => ({ ...row, entryType:row.resourceType==='booking_refund'?'REFUND':'PAYMENT', category: row.business === 'Badminton' ? transactionCategory(row, privateIds.has(row.id) ? 'private_course' : kinds.get(row.resourceId || '')) : null }));
 }
 
 export function transactionOrder(sort: string): Prisma.TransactionOrderByWithRelationInput[] {

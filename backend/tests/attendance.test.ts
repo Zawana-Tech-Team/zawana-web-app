@@ -46,9 +46,7 @@ test('attendance comes from package check-in and weekly classes, with private co
     const users = await Promise.all(['admin', 'coach', 'member', 'member', 'badminton_fo', 'store_fo'].map((role, i) => db.user.create({ data: { name: `Person ${i}`, email: `a${i}@attendance.test`, role: role as any } })));
     const [admin, coachUser, member, otherMember, fo, denied] = users;
     await db.coach.create({ data: { name: coachUser.name, userId: coachUser.id, specialty: '', phone: '', email: coachUser.email, status: 'active', department: 'Badminton' } });
-    const tokens = new Map<string, string>();
-    // SQLite permits one writer; fixture setup does not test concurrent sign-ins.
-    for (const user of users) tokens.set(user.id, (await sessions.issue(db, user, 'database_password', [])).accessToken);
+    const tokens = new Map(await Promise.all(users.map(async user => [user.id, (await sessions.issue(db, user, 'database_password', [])).accessToken] as const)));
     const request = (user: typeof admin | null, path: string, method = 'GET', body?: unknown) => fetch(base + path, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: user ? { Authorization: `Bearer ${tokens.get(user.id)}`, 'Content-Type': 'application/json' } : {} });
     const date = today(), month = `/attendance?month=${date.slice(0, 7)}`;
     const courts = await Promise.all([1, 2].map(number => db.court.create({ data: { name: `Court ${number}`, type: 'Standard', surface: 'Indoor', floor: 'Ground Floor', price: 20000, features: [] } })));

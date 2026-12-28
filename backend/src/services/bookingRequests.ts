@@ -1,4 +1,3 @@
-import { requestListWhere, type ActivityPage } from './activityPagination.js';
 import { rentalDestinationPrice } from './rentalPricing.js';
 import { notifyBadmintonStaff } from './notificationEvents.js';
 import { affectedBookingMessage, requestMessage, requestScheduleMessage } from '../domain/requestMessages.js';
@@ -121,7 +120,7 @@ export async function createStaffRequests(db: PrismaClient, actor: Actor, bookin
   }, {maxWait:5000,timeout:15000});
 }
 
-export async function listBookingRequests(db:PrismaClient,actor:Actor,bookingId?:string,page?:ActivityPage){
+export async function listBookingRequests(db:PrismaClient,actor:Actor,bookingId?:string){
  if(!['member','admin','badminton_fo'].includes(actor.role))throw fail(403,'Not allowed.');
  const scope={...(actor.role==='member'?{customerId:actor.id}:{}),...(bookingId?{bookingId}:{})};
  const pending=await db.bookingRescheduleRequest.findMany({where:{...scope,activeKey:{not:null},status:{not:'REFUND_REQUESTED'}},include:{booking:true}});
@@ -135,7 +134,7 @@ export async function listBookingRequests(db:PrismaClient,actor:Actor,bookingId?
   if(row.privateProposalId)await tx.privateRescheduleRequest.updateMany({where:{id:row.privateProposalId,status:'PENDING'},data:{status:'EXPIRED',pendingKey:null,reviewedAt:new Date(),reviewReason:expired?'Staff request expired.':'Original booking changed.'}});
   await requestEvent(tx,row.id,row.requestedById,status,{origin:'system',reason:expired?'Request lifetime ended':'Original booking changed'});
  });
- const rows = await db.bookingRescheduleRequest.findMany({where:page?requestListWhere(actor,bookingId,page.group):scope,include:{batch:true,booking:{select:{code:true,title:true,date:true,time:true,courtId:true,kind:true,status:true,paymentStatus:true,court:{select:{id:true,name:true,floor:true}},coach:{select:{name:true}},user:{select:{name:true,...(actor.role==='member'?{}:{phone:true})}}}},events:{orderBy:{createdAt:'asc'}}},orderBy:[{updatedAt:'desc'},{id:'desc'}],...(page?{skip:(page.page-1)*page.limit,take:page.limit}:{})});
+ const rows = await db.bookingRescheduleRequest.findMany({where:scope,include:{batch:true,booking:{select:{code:true,title:true,date:true,time:true,courtId:true,kind:true,status:true,paymentStatus:true,court:{select:{id:true,name:true,floor:true}},coach:{select:{name:true}},user:{select:{name:true,...(actor.role==='member'?{}:{phone:true})}}}},events:{orderBy:{createdAt:'asc'}}},orderBy:{updatedAt:'desc'}});
  const originalCourtIds = [...new Set(rows.filter(row => row.batchId).map(row => (row.oldSchedule as {courtId?:string}).courtId).filter((id):id is string=>!!id))];
  const names = new Map((originalCourtIds.length ? await db.court.findMany({where:{id:{in:originalCourtIds}},select:{id:true,name:true}}) : []).map(court=>[court.id,court.name]));
  // Opening a member flow creates an auditable draft, not an incoming staff request.

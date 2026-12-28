@@ -36,12 +36,12 @@ export function CourtChangeDialog({ bookingId, onClose, onChanged }: { bookingId
     catch (e) { setError(e instanceof Error ? e.message : 'The change failed. Refresh and try again.'); }
     finally { setBusy(false); }
   };
-  const cancel = () => { if (!staff) return; return run(async () => {
+  const cancel = () => run(async () => {
     const result = await post<Cancellation>(`${base}/cancellation-requests`, { reason });
     setMode('details');
     setNotice(result.status === 'completed' ? 'Booking cancelled. No refund was issued.' : 'Cancellation submitted for staff review. The reservation remains active.');
     await refresh(); onChanged();
-  }); };
+  });
   const review = (id: string, approve: boolean) => run(async () => {
     await post(`${base}/cancellation-requests/${id}/review`, { approve, reason }); await refresh();
     setNotice(approve ? 'Cancellation approved. Financial review remains separate.' : 'Cancellation request rejected.'); onChanged();
@@ -53,7 +53,7 @@ export function CourtChangeDialog({ bookingId, onClose, onChanged }: { bookingId
 
   return <DeskDialog title="Court booking details" heading={detail?.booking.title || 'Court rental'} eyebrow={detail?.booking.code} onClose={onClose} busy={busy} className="desk-court-details" cancelLabel={mode==='details'?'Done':'Cancel'}
     summary={detail&&<p>{mode==='cancel'?'Refunds require separate approval.':'Yangon time · UTC+6:30'}</p>}
-    actions={staff&&detail&&mode==='cancel'&&<><Button variant="ghost" disabled={busy} onClick={()=>setMode('details')}>Back</Button><Button variant="danger" loading={busy} disabled={busy||reason.trim().length<3} onClick={cancel}>{detail.booking.paymentStatus==='pending'?'Confirm cancellation':'Submit cancellation request'}</Button></>} bodyClassName="space-y-5">
+    actions={detail&&mode==='cancel'&&<><Button variant="ghost" disabled={busy} onClick={()=>setMode('details')}>Back</Button><Button variant="danger" loading={busy} disabled={busy||reason.trim().length<3} onClick={cancel}>{detail.booking.paymentStatus==='pending'?'Confirm cancellation':'Submit cancellation request'}</Button></>} bodyClassName="space-y-5">
     {feedback}
 
     {!detail ? <p role="status" className="z-empty">{error ? 'Booking details could not be loaded.' : 'Loading reservation…'}</p> : <>
@@ -66,14 +66,14 @@ export function CourtChangeDialog({ bookingId, onClose, onChanged }: { bookingId
       <nav className="z-dialog-nav" aria-label="Booking options">
         <button type="button" aria-pressed={mode === 'details'} disabled={busy} onClick={() => setMode('details')}>History</button>
         <button type="button" disabled={busy || (!staffAllowed && !detail.eligibility.eligible && !exceptionAllowed)} onClick={() => navigate(courtReschedulePath(bookingId, user?.role))}>Change Date / Time</button>
-        {staff && ['pending', 'confirmed'].includes(detail.booking.status.toLowerCase()) && <button type="button" className="z-nav-cancel" aria-pressed={mode === 'cancel'} disabled={busy} onClick={() => setMode('cancel')}>Cancel Booking</button>}
+        {['pending', 'confirmed'].includes(detail.booking.status.toLowerCase()) && <button type="button" className="z-nav-cancel" aria-pressed={mode === 'cancel'} disabled={busy} onClick={() => setMode('cancel')}>Cancel Booking</button>}
       </nav>
-      {staff && mode === 'cancel' && <section className="z-form" aria-label="Cancellation confirmation">
+      {mode === 'cancel' && <section className="z-form" aria-label="Cancellation confirmation">
         <h3 className="z-section-title">Confirm cancellation request</h3><p className="z-muted">{detail.cancellationPolicy.message}</p>
         <label className="z-field">Cancellation reason<textarea disabled={busy} rows={3} maxLength={1000} placeholder="Tell us why you need to cancel" value={reason} onChange={e => setReason(e.target.value)} /></label>
       </section>}
       {mode === 'details' && <>
-        {staff && detail.cancellations.length > 0 && <section>
+        {detail.cancellations.length > 0 && <section>
           <div className="z-section-heading"><h3 className="z-section-title">Cancellation requests</h3><span className="z-caption">{detail.cancellations.length}</span></div>
           {detail.cancellations.map(c => <div key={c.id} className="z-request"><div className="z-request-head"><span className={`z-status z-status--${c.status}`}>{label(c.status)}</span><span className="z-caption">Financial status: {label(c.refundStatus)}</span></div><p className="z-muted">{c.reason}</p>{c.reviewReason && <p className="z-caption">Review: {c.reviewReason}</p>}
             {staff && c.status === 'requested' && <div className="mt-4"><label className="z-field">Review reason<input disabled={busy} value={reason} placeholder="Add a brief review note" onChange={e => setReason(e.target.value)} /></label><div className="z-request-actions"><Button className="z-dialog-primary" disabled={busy || reason.trim().length < 3} onClick={() => review(c.id, true)}>Approve cancellation</Button><Button className="z-dialog-secondary" disabled={busy || reason.trim().length < 3} onClick={() => review(c.id, false)}>Reject request</Button></div></div>}

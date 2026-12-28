@@ -1,4 +1,3 @@
-import { assertMemberCancellationPermission } from '../services/memberCancellationPolicy.js';
 import { closingMinute } from "../services/courtPolicy.js";
 import { Router } from "express";
 import { z } from "zod";
@@ -312,7 +311,6 @@ router.patch(
   asyncRoute(async (req: AuthRequest, res: any) => {
     const existing = await prisma.booking.findUnique({ where: { id: String(req.params.id) } });
     if (!existing) return res.status(404).json({ message: "Booking not found" });
-    if (["cancelled", "CANCELLED"].includes(String(req.body?.status))) assertMemberCancellationPermission(req.user!, existing.kind);
     const staff = ["admin", "badminton_fo", "gym_fo", "coach"].includes(req.user!.role);
     if (!staff && existing.userId !== req.user!.id)
       return res.status(403).json({ message: "Not allowed" });
@@ -368,7 +366,6 @@ router.delete(
   asyncRoute(async (req: AuthRequest, res: any) => {
     const existing = await prisma.booking.findUnique({ where: { id: String(req.params.id) } });
     if (!existing) return res.status(404).json({ message: "Booking not found" });
-    assertMemberCancellationPermission(req.user!, existing.kind);
     const staff = ["admin", "badminton_fo", "gym_fo"].includes(req.user!.role);
     if (!staff && existing.userId !== req.user!.id)
       return res.status(403).json({ message: "Not allowed" });
@@ -423,8 +420,6 @@ router.patch(
           message: "Booking not found",
         });
       }
-
-      if (["cancelled", "CANCELLED"].includes(b.status)) assertMemberCancellationPermission(req.user!, existing.kind);
 
       const staff = ["admin", "gym_fo", "badminton_fo", "coach",
     ].includes(req.user!.role);

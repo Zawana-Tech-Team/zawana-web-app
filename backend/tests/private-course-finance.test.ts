@@ -44,8 +44,6 @@ test("staff private course booking, finance and cash custody", async (t) => {
       name: "Booking QA",
       email: "court-qa@example.test",
       role: "member",
-      passwordHash: "synthetic-private-course-hash",
-      firebaseUid: "synthetic-private-course-uid",
     },
   });
   const other = await db.user.create({
@@ -615,56 +613,6 @@ test("staff private course booking, finance and cash custody", async (t) => {
         }),
         1,
       );
-    },
-  );
-  await t.test(
-    "unpaid cancellation retries preserve the booking contract without exposing user credentials",
-    async () => {
-      for (const token of [coachSession.accessToken, foToken, adminToken]) {
-        const booking = await db.booking.create({
-          data: {
-            code: randomUUID(),
-            userId: user.id,
-            coachId: coachProfile.id,
-            kind: "private_course",
-            title: course.title,
-            date: keyDate,
-            time: "6:00 AM — 7:30 AM",
-            location: "Arena",
-            price: course.price,
-            meta: JSON.stringify({ courseId: course.id, durationMinutes: 90 }),
-            status: "AWAITING_PAYMENT",
-            paymentExpiresAt: new Date(Date.now() + 3_600_000),
-            reservationExpiresAt: new Date(Date.now() + 3_600_000),
-          },
-        });
-        const path = `${base}/bookings/${booking.id}/cancel`;
-        const reason = { reason: "Member requested cancellation" };
-        assert.equal((await request(path, "POST", reason)).status, 403);
-        assert.equal((await request(path, "POST", reason, otherCoachToken)).status, 403);
-        assert.equal((await db.booking.findUniqueOrThrow({ where: { id: booking.id } })).status, "AWAITING_PAYMENT");
-
-        const first = await request(path, "POST", reason, token);
-        const repeated = await request(path, "POST", reason, token);
-        assert.equal(first.status, 200);
-        assert.equal(repeated.status, 200);
-        const stored = await db.booking.findUniqueOrThrow({ where: { id: booking.id } });
-        const expected = JSON.parse(JSON.stringify(stored));
-        assert.deepEqual(first.value, expected);
-        assert.deepEqual(repeated.value, expected);
-        assert.equal(repeated.value.status, "CANCELLED");
-        assert.equal(repeated.value.paymentStatus, "pending");
-        assert.equal(repeated.value.reservationExpiresAt, null);
-        assert.equal(repeated.value.paymentExpiresAt, null);
-        for (const field of ["user", "coach", "privateCoursePayment", "passwordHash", "firebaseUid"]) {
-          assert.equal(Object.hasOwn(repeated.value, field), false, `${field} must not be serialized`);
-        }
-        assert.equal((await request(path, "POST", reason, otherCoachToken)).status, 403);
-        assert.equal(await db.bookingChangeHistory.count({ where: { bookingId: booking.id, action: "STAFF_CANCEL" } }), 1);
-
-        await db.booking.update({ where: { id: booking.id }, data: { paymentStatus: "paid" } });
-        assert.equal((await request(path, "POST", reason, token)).status, 409);
-      }
     },
   );
   await t.test(

@@ -1,4 +1,3 @@
-import { assertMemberCancellationPermission } from './memberCancellationPolicy.js';
 import { createHash } from 'node:crypto';
 import type { Booking, Prisma, PrismaClient, Role } from '@prisma/client';
 import { courtAvailability } from './courtAvailability.js';
@@ -40,7 +39,7 @@ export async function courtChangeDetail(db: PrismaClient, id: string, actor: Act
     db.user.findUnique({ where: { id: b.userId }, select: { name: true } }),
   ]);
   return { booking: b, customer: customer?.name, history, cancellations, revision: await revision(db, b), eligibility: rescheduleEligibility(b),
-    cancellationPolicy: { enabled: actor.role !== 'member', automaticRefunds: false, message: actor.role === 'member' ? 'Member cancellation is not available.' : 'Unpaid active bookings may be cancelled. Paid cancellations require staff review; refunds and credits require separate approval.' },
+    cancellationPolicy: { automaticRefunds: false, message: 'Unpaid active bookings may be cancelled. Paid cancellations require staff review; refunds and credits require separate approval.' },
     exceptionsEnabled: process.env.COURT_MANAGER_EXCEPTIONS_ENABLED === 'true' };
 }
 function enforcePolicy(b: Booking, actor: Actor, exceptionReason?: string) {
@@ -102,7 +101,6 @@ export async function rescheduleCourt(db: PrismaClient, id: string, actor: Actor
   }, { maxWait: 10000, timeout: 15000 });
 }
 export async function requestCourtCancellation(db: PrismaClient, id: string, actor: Actor, reason: string) {
-  assertMemberCancellationPermission(actor, 'court');
   return db.$transaction(async tx => {
     await tx.$executeRaw`UPDATE "Booking" SET "date"="date" WHERE "id"=${id}`;
     const b = await authorized(tx, id, actor);

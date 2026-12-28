@@ -1,4 +1,3 @@
-import { proposalListWhere, type ActivityPage } from './activityPagination.js';
 import { replacementSlots } from './rescheduleAvailability.js';
 import { createStaffRequest, requestStaffNotice, requestEvent } from './bookingRequests.js';
 import type { Booking, Prisma, PrismaClient } from '@prisma/client';
@@ -29,10 +28,10 @@ export async function expirePrivateReschedules(db: PrismaClient) {
     }
   });
 }
-export async function listPrivateReschedules(db: PrismaClient, actor: Actor, bookingId?: string, page?:ActivityPage) {
+export async function listPrivateReschedules(db: PrismaClient, actor: Actor, bookingId?: string) {
   await expirePrivateReschedules(db);
   if (!['member', 'coach', 'admin', 'badminton_fo'].includes(actor.role)) throw fail(403, 'Not allowed.');
-  const rows = await db.privateRescheduleRequest.findMany({ where: proposalListWhere(actor,bookingId,page?.group), include: { booking: { select: { id: true, title: true, date: true, time: true, courtId: true, userId: true, status: true, user: { select: { name: true } }, coach: { select: { name: true } } } } }, orderBy: [{ createdAt: 'desc' },{id:'desc'}], skip:page?(page.page-1)*page.limit:0,take:page?.limit??100 });
+  const rows = await db.privateRescheduleRequest.findMany({ where: { ...(bookingId ? { bookingId } : {}), booking: actor.role === 'member' ? { userId: actor.id } : actor.role === 'coach' ? { coach: { userId: actor.id } } : {} }, include: { booking: { select: { id: true, title: true, date: true, time: true, courtId: true, userId: true, status: true, user: { select: { name: true } }, coach: { select: { name: true } } } } }, orderBy: { createdAt: 'desc' }, take: 100 });
   const courts = await db.court.findMany({ where: { id: { in: [...new Set(rows.flatMap(row => [row.courtId, (row.original as { courtId?: string }).courtId].filter((id): id is string => !!id)))] } }, select: { id: true, name: true } });
   const names = new Map(courts.map(court => [court.id, court.name]));
   return rows.map(row => ({ ...row, courtName: names.get(row.courtId) || row.courtId, originalCourtName: names.get((row.original as { courtId?: string }).courtId || '') || 'Original court', customerName: row.booking.user.name }));

@@ -2,40 +2,32 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
-import { PrismaClient, type Role, type Transaction } from '@prisma/client';
+import { PrismaClient, type Role } from '@prisma/client';
 import { createSessionService } from '../src/services/authSession.js';
 import { today } from '../src/services/courtPolicy.js';
-import { assertEmptyManualPaymentPostgres, createManualPaymentTestTarget } from './helpers/manualPaymentDatabase.js';
 
 test('manual confirmations across services commit one linked receipt and never call a gateway', async t => {
-  const target = createManualPaymentTestTarget(process.env.MANUAL_QA_DATABASE_URL);
-  const { url, postgres: pg } = target, root = fileURLToPath(new URL('..', import.meta.url));
-  const db = new PrismaClient({ datasources: { db: { url } } });
-  let child: ReturnType<typeof spawn> | undefined;
-  t.after(async () => {
-    try {
-      if (child?.pid && child.exitCode === null && child.signalCode === null) {
-        const stopped = new Promise(resolve => child!.once('close', resolve));
-        child.kill(); await stopped;
-      }
-    } finally {
-      try { await db.$disconnect(); }
-      finally { if (target.directory) rmSync(target.directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
-    }
-  });
-  if (pg) await assertEmptyManualPaymentPostgres(query => db.$queryRaw(query));
+  const dir = mkdtempSync(join(tmpdir(), 'zawana-manual-payment-qa-'));
+  const url = process.env.MANUAL_QA_DATABASE_URL || `file:${join(dir, 'qa.db').replaceAll('\\', '/')}`;
+  if (!url.startsWith('file:') && !new URL(url).pathname.startsWith('/manual_qa_')) throw new Error('Use an isolated manual_qa_ database.');
+  if (url.startsWith('file:')) writeFileSync(url.slice(5), '');
+  const pg = !url.startsWith('file:'), root = fileURLToPath(new URL('..', import.meta.url));
   const schema = pg ? 'prisma/postgresql/schema.prisma' : 'prisma/schema.prisma';
   const env = { ...process.env, DATABASE_URL: url, DIRECT_URL: url, AUTH_MODE: pg ? 'firebase' : 'database', NODE_ENV: 'test', JWT_SECRET: 'isolated-manual-payment-regression-secret-32-characters', KPAY_CHECKOUT_ADAPTER_URL: '', KPAY_WEBHOOK_SECRET: '', KPAY_ADAPTER_API_KEY: '' };
   execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy', '--schema', schema], { cwd: root, env, stdio: 'pipe' });
+  const db = new PrismaClient({ datasources: { db: { url } } });
   const tokens = new Map<string, string>();
   const sessions = createSessionService(db);
   const user = async (role: Role, name = role) => { const row = await db.user.create({ data: { role, name, email: `${randomUUID()}@manual.test` } }); tokens.set(row.id, (await sessions.issue(db, row, 'database_password', [])).accessToken); return row; };
   const admin = await user('admin'), member = await user('member'), other = await user('member'), cashier = await user('cafe_fo'), store = await user('store_fo'), clinic = await user('clinic_fo'), gym = await user('gym_fo');
   const net = createServer(); await new Promise<void>(resolve => net.listen(0, '127.0.0.1', resolve)); const port = (net.address() as {port:number}).port; await new Promise<void>(resolve => net.close(() => resolve()));
-  child = spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], { cwd: root, env: { ...env, PORT: String(port), CLIENT_URL: `http://127.0.0.1:${port}` }, stdio: 'ignore' });
+  const child = spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], { cwd: root, env: { ...env, PORT: String(port), CLIENT_URL: `http://127.0.0.1:${port}` }, stdio: 'ignore' });
+  t.after(async () => { child.kill(); await new Promise(resolve => child.once('exit', resolve)); await db.$disconnect(); });
   const base = `http://127.0.0.1:${port}/api`;
   for (let i = 0; i < 200; i++) { if (child.exitCode !== null) throw new Error('QA backend exited.'); if (await fetch(`${base}/health`).then(r => r.ok).catch(() => false)) break; await new Promise(resolve => setTimeout(resolve, 100)); }
   const request = async (path: string, body?: unknown, actor = admin.id, expected = 200, key?: string, method = body === undefined ? 'GET' : 'POST') => {
@@ -182,57 +174,6 @@ test('manual confirmations across services commit one linked receipt and never c
     await request('/transactions?page=1&category=unknown', undefined, fo.id, 400);
     await request('/transactions?page=1&from=2027-02-01&to=2026-01-01', undefined, fo.id, 400);
     assert.equal((await db.transaction.findUniqueOrThrow({ where: { id: legacy.id } })).paymentMethod, 'KPay');
-  });
-  await t.test('receipt reads enforce department scope, member ownership and the mobile receipt contract', async () => {
-    const owner = await user('owner'), badminton = await user('badminton_fo'), coach = await user('coach'), doctor = await user('doctor');
-    const receipts: Transaction[] = [];
-    for (const business of ['Badminton', 'Gym', 'Clinic', 'Store', 'Cafe', 'Academy'] as const) {
-      receipts.push(await db.transaction.create({ data: { userId: member.id, customer: 'Synthetic receipt customer', date, business, item: `Synthetic ${business} receipt`, amount: 50000, discount: 5000, tax: 0, finalAmount: 45000, paymentMethod: 'Cash', staff: 'Synthetic receipt cashier', status: 'paid', resourceType: 'audit_fixture', resourceId: randomUUID(), confirmationMode: 'MANUAL' } }));
-    }
-    const departmentActors = [
-      { actor: badminton, business: 'Badminton' }, { actor: gym, business: 'Gym' },
-      { actor: clinic, business: 'Clinic' }, { actor: store, business: 'Store' }, { actor: cashier, business: 'Cafe' },
-    ];
-    const assertReceipt = (value: Record<string, unknown>, receipt: Transaction) => {
-      assert.equal(value.id, receipt.id);
-      assert.equal(value.reference, receipt.id);
-      assert.equal(value.amount, receipt.finalAmount);
-      assert.equal(value.finalAmount, receipt.finalAmount);
-      assert.equal(value.currency, 'MMK');
-      assert.equal(value.status, 'PAID');
-      assert.equal(value.provider, receipt.confirmationMode);
-      assert.equal(value.checkoutUrl, null);
-      assert.equal(value.qrCode, null);
-      // Fields consumed by the mobile paymentRecord validator remain available.
-      for (const field of ['id', 'item', 'date', 'createdAt', 'status', 'paymentMethod', 'confirmationMode', 'resourceType', 'resourceId']) assert.equal(typeof value[field], 'string');
-    };
-    for (const receipt of receipts) {
-      for (const { actor, business } of departmentActors) {
-        const allowed = business === receipt.business;
-        const result = await request(`/payments/${receipt.id}`, undefined, actor.id, allowed ? 200 : 403);
-        if (allowed) assertReceipt(result, receipt);
-        else assert.deepEqual(result, { message: 'Not allowed.' });
-      }
-      for (const actor of [admin, owner, member]) assertReceipt(await request(`/payments/${receipt.id}`, undefined, actor.id), receipt);
-      for (const actor of [other, coach, doctor]) await request(`/payments/${receipt.id}`, undefined, actor.id, 403);
-    }
-    const otherReceipt = await db.transaction.create({ data: { userId: other.id, customer: other.name, date, business: 'Clinic', item: 'Other member receipt', amount: 1000, discount: 0, tax: 0, finalAmount: 1000, paymentMethod: 'Cash', staff: clinic.name, status: 'paid' } });
-    await request(`/payments/${otherReceipt.id}`, undefined, member.id, 403);
-    assert.equal((await request(`/payments/${otherReceipt.id}`, undefined, other.id)).id, otherReceipt.id);
-    assert.equal((await fetch(`${base}/payments/${otherReceipt.id}`)).status, 401);
-    await request(`/payments/${randomUUID()}`, undefined, admin.id, 404);
-  });
-  await t.test('legacy payment attempts remain owner-only without exposing retired checkout data', async () => {
-    const attempt = await db.paymentAttempt.create({ data: { userId: member.id, reference: randomUUID(), resourceType: 'booking', resourceId: booking.id, amount: booking.price, status: 'EXPIRED', expiresAt: new Date(0), checkoutUrl: 'https://checkout.invalid/synthetic', qrCode: 'synthetic-retired-qr' } });
-    try {
-      const receipt = await request(`/payments/${attempt.id}`, undefined, member.id);
-      assert.equal(receipt.id, attempt.id);
-      assert.equal(receipt.reference, attempt.reference);
-      assert.equal(receipt.status, 'EXPIRED');
-      assert.equal(receipt.checkoutUrl, null);
-      assert.equal(receipt.qrCode, null);
-      for (const actor of [other, admin, cashier, clinic]) await request(`/payments/${attempt.id}`, undefined, actor.id, 404);
-    } finally { await db.paymentAttempt.delete({ where: { id: attempt.id } }); }
   });
   await t.test('gateway retired, histories and session re-login retain confirmed payments', async () => {
     await request('/payments/kpay/webhook', { status: 'PAID' }, member.id, 410);

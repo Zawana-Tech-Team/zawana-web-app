@@ -25,7 +25,7 @@ export function createCourtChangeRouter(db: PrismaClient, authenticate = auth) {
     const b = target.extend({ revision: z.string().min(1), reason: z.string().trim().min(3).max(1000) }).parse(req.body);
     res.json(await rescheduleCourt(db, String(req.params.id), req.user!, b, b.revision, b.reason, b.exceptionReason));
   }));
-  router.post('/:id/cancellation-requests', roles('admin', 'badminton_fo'), asyncRoute(async (req: AuthRequest, res) => {
+  router.post('/:id/cancellation-requests', asyncRoute(async (req: AuthRequest, res) => {
     const b = z.object({ reason: z.string().trim().min(3).max(1000) }).parse(req.body);
     res.status(201).json(await requestCourtCancellation(db, String(req.params.id), req.user!, b.reason));
   }));

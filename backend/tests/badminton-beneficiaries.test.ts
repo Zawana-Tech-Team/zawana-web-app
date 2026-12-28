@@ -46,13 +46,13 @@ test('beneficiary checkout, manual and QR visits, renewal, permissions and histo
   const server = app.listen(0, '127.0.0.1'); await new Promise<void>(resolve => server.once('listening', resolve));
   const address = server.address(); assert.ok(address && typeof address !== 'string'); const base = `http://127.0.0.1:${address.port}`, tokens = new Map<string, string>();
   const makeUser = async (name: string, role: 'member' | 'badminton_fo' | 'coach' = 'member') => { const row = await db.user.create({ data: { name, email: `${randomUUID()}@beneficiary.test`, role } }); tokens.set(row.id, (await sessions.issue(db, row, 'database_password', [])).accessToken); return row; };
-  const request = async (user: { id: string }, path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST') => { const response = await fetch(base + path, { method, headers: { Authorization: `Bearer ${tokens.get(user.id)}`, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }); return { status: response.status, data: response.status === 204 ? null : await response.json() }; };
+  const request = async (user: { id: string }, path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST') => { const response = await fetch(base + path, { method, headers: { Authorization: `Bearer ${tokens.get(user.id)}`, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }); return { status: response.status, data: await response.json() }; };
   try {
     const buyer = await makeUser('Purchasing Parent'), other = await makeUser('Other purchaser'), fo = await makeUser('Desk', 'badminton_fo'), coach = await makeUser('Coach', 'coach');
     const cat = await db.badmintonPackageCategory.findUniqueOrThrow({ where: { code: 'SOCIAL' } }), foundation = await db.badmintonPackageCategory.findUniqueOrThrow({ where: { code: 'FOUNDATION' } });
     const pkg = await db.badmintonPackage.create({ data: { title: 'Monthly social', price: 100000, sessions: 10, validity: 1, validityUnit: 'MONTHS', description: '', categoryId: cat.id } });
     const foundationPkg = await db.badmintonPackage.create({ data: { title: 'Foundation', price: 50000, sessions: 5, validity: 30, description: '', categoryId: foundation.id } });
-    const b = (await request(buyer, '/people', { name: 'Beneficiary Bee', relationship: 'Daughter' })).data, c = (await request(buyer, '/people', { name: 'Beneficiary Cee', relationship: 'Son' })).data;
+    const b = (await request(buyer, '/people', { name: 'Beneficiary Bee' })).data, c = (await request(buyer, '/people', { name: 'Beneficiary Cee' })).data;
     const items = [{ packageId: pkg.id, beneficiaryId: null }, { packageId: pkg.id, beneficiaryId: b.id }, { packageId: pkg.id, beneficiaryId: b.id }, { packageId: foundationPkg.id, beneficiaryId: b.id }, { packageId: pkg.id, beneficiaryId: c.id }];
     const cart = { items }, quote = await quoteBadmintonCart(db, buyer, cart), input = { ...cart, confirmed: true, revision: quote.revision, requestKey: randomUUID() };
     const order = await checkoutBadmintonCart(db, buyer, input);
@@ -132,20 +132,6 @@ test('beneficiary checkout, manual and QR visits, renewal, permissions and histo
       const order = await checkoutBadmintonCart(db, fo, { ...request, payment: { paymentMethod: 'Online Payment', employeeName: 'Desk Employee', transactionId: 'BENEFICIARY-RECEIPT' } });
       const receipt = await db.transaction.findFirstOrThrow({ where: { resourceId: order.id } }); assert.equal(receipt.staff, 'Desk Employee'); assert.equal(receipt.externalReference, 'beneficiary-receipt'); assert.equal(receipt.confirmationMode, 'MANUAL');
       await assert.rejects(checkoutBadmintonCart(db, fo, { ...request, requestKey: randomUUID(), payment: { paymentMethod: 'Online Payment', employeeName: 'Desk Employee', transactionId: 'BENEFICIARY-RECEIPT' } }));
-    });
-    await t.test('attendee relationships, deletion authorization and historical entitlements survive removal', async () => {
-      assert.equal((await request(buyer, '/people', { name: 'Invalid relationship', relationship: 'Cousin' })).status, 400);
-      assert.equal((await request(buyer, '/people', { name: 'Missing relationship' })).status, 400);
-      assert.equal((await request(other, '/people/' + c.id, undefined, 'DELETE')).status, 404);
-      const renamed = await request(buyer, '/people/' + c.id, { name: 'Cee Updated', relationship: 'Brother' }, 'PATCH');
-      assert.equal(renamed.data.id, c.id); assert.equal(renamed.data.relationship, 'Brother');
-      const before = (await request(buyer, '/people/people/' + c.id)).data;
-      assert.equal((await request(buyer, '/people/' + c.id, undefined, 'DELETE')).status, 204);
-      assert.equal((await request(buyer, '/people/' + c.id, undefined, 'DELETE')).status, 204);
-      assert.ok(!(await request(buyer, '/people')).data.some((row: {id:string}) => row.id === c.id));
-      const after = (await request(buyer, '/people/people/' + c.id)).data;
-      assert.deepEqual(after.packages, before.packages); assert.deepEqual(after.attendance, before.attendance); assert.deepEqual(after.payments, before.payments);
-      await assert.rejects(quoteBadmintonCart(db, buyer, { items: [items[4]] }), /Beneficiary not found/);
     });
   } finally { await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())); await db.$disconnect(); rmSync(dir, { recursive: true, force: true }); }
 });

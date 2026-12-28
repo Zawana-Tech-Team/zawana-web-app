@@ -84,60 +84,54 @@ export function createSessionService(
     return mfaEnrolled;
   }
   async function issue(
-    client: Prisma.TransactionClient | Db,
+    tx: Prisma.TransactionClient | Db,
     user: User,
     method: string,
     proofs: IdentityProof[],
     remember = true,
   ) {
-    const issueLocked = async (tx: Prisma.TransactionClient) => {
-      await tx.$executeRaw`UPDATE "User" SET "id"="id" WHERE "id"=${user.id}`;
-      const current = await tx.user.findUnique({ where: { id: user.id } });
-      if (!current?.active || current.deletedAt)
-        reject("ACCOUNT_UNAVAILABLE", 403, "This account is unavailable.");
-      let sessionMethod = method;
-      if (!method.startsWith("web_") && method !== "database_password" && current.role !== "member") {
-        requireMobileRole(current);
-        if (!["email_password", "google", "apple"].includes(method) || !proofs.some(p => !p.phoneOnly && !p.accountOnly))
-          reject("MOBILE_ROLE_UNSUPPORTED", 403, "Use password or a linked social identity for staff sign-in.");
-        await checkProofs(proofs);
-        sessionMethod = `mobile_staff:${current.role}:${method}`;
-      }
-      const accessToken = newCredential(),
-        refreshToken = newCredential();
-      const now = Date.now();
-      const session = await tx.authSession.create({
-        data: {
-          userId: user.id,
-          method: sessionMethod,
-          proofs: JSON.stringify(proofs),
-          authenticatedAt: new Date(
-            proofs.length
-              ? Math.min(...proofs.map((p) => p.authTime * 1000))
-              : now,
-          ),
-          accessHash: credentialHash(accessToken),
-          accessExpiresAt: new Date(now + 900_000),
-          expiresAt: new Date(now + (remember ? 30 * 86400_000 : 12 * 3600_000)),
-          refreshTokens: { create: { tokenHash: credentialHash(refreshToken) } },
-        },
-      });
-      await tx.authSecurityEvent.create({
-        data: { userId: user.id, kind: "session_created" },
-      });
-      return {
-        user: toSafeAppUser(current),
-        security: { mfaEnrolled: false, mfaRequired: false },
-        accessToken,
-        token: accessToken,
-        refreshToken,
-        accessExpiresAt: session.accessExpiresAt.toISOString(),
-        sessionExpiresAt: session.expiresAt.toISOString(),
-      };
+    const current = await tx.user.findUnique({ where: { id: user.id } });
+    if (!current?.active || current.deletedAt)
+      reject("ACCOUNT_UNAVAILABLE", 403, "This account is unavailable.");
+    let sessionMethod = method;
+    if (!method.startsWith("web_") && method !== "database_password" && current.role !== "member") {
+      requireMobileRole(current);
+      if (!["email_password", "google", "apple"].includes(method) || !proofs.some(p => !p.phoneOnly && !p.accountOnly))
+        reject("MOBILE_ROLE_UNSUPPORTED", 403, "Use password or a linked social identity for staff sign-in.");
+      await checkProofs(proofs);
+      sessionMethod = `mobile_staff:${current.role}:${method}`;
+    }
+    const accessToken = newCredential(),
+      refreshToken = newCredential();
+    const now = Date.now();
+    const session = await tx.authSession.create({
+      data: {
+        userId: user.id,
+        method: sessionMethod,
+        proofs: JSON.stringify(proofs),
+        authenticatedAt: new Date(
+          proofs.length
+            ? Math.min(...proofs.map((p) => p.authTime * 1000))
+            : now,
+        ),
+        accessHash: credentialHash(accessToken),
+        accessExpiresAt: new Date(now + 900_000),
+        expiresAt: new Date(now + (remember ? 30 * 86400_000 : 12 * 3600_000)),
+        refreshTokens: { create: { tokenHash: credentialHash(refreshToken) } },
+      },
+    });
+    await tx.authSecurityEvent.create({
+      data: { userId: user.id, kind: "session_created" },
+    });
+    return {
+      user: toSafeAppUser(current),
+      security: { mfaEnrolled: false, mfaRequired: false },
+      accessToken,
+      token: accessToken,
+      refreshToken,
+      accessExpiresAt: session.accessExpiresAt.toISOString(),
+      sessionExpiresAt: session.expiresAt.toISOString(),
     };
-    return "$transaction" in client
-      ? client.$transaction(issueLocked)
-      : issueLocked(client);
   }
   async function authenticate(token: string) {
     const session = await db.authSession.findUnique({

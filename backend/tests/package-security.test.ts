@@ -27,9 +27,7 @@ test('package reauthentication and notification recipient security', async t => 
   const passwordHash = await bcrypt.hash('correct-password', 4);
   const user = (role: 'admin' | 'badminton_fo' | 'member', extra = {}) => db.user.create({ data: { role, email: `${randomUUID()}@security.test`, name: role, passwordHash, ...extra } });
   const admin = await user('admin'), fo = await user('badminton_fo'), member = await user('member');
-  const tokens = new Map<string, string>();
-  // SQLite permits one writer; fixture setup does not test concurrent sign-ins.
-  for (const user of [admin, fo, member]) tokens.set(user.id, (await sessions.issue(db, user, 'database_password', [])).accessToken);
+  const tokens = new Map(await Promise.all([admin, fo, member].map(async u => [u.id, (await sessions.issue(db, u, 'database_password', [])).accessToken] as const)));
   let providerClaims: any = null;
   const security = createPackageSecurity(db, authenticate, { password: async () => { throw new Error('invalid'); }, token: async () => providerClaims });
   const app = express(); app.use(express.json()); app.use('/package-security', security.router); app.use(security.protect);

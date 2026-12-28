@@ -1,7 +1,7 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
-import { createAuthMiddleware } from "../middleware/auth.js";
+import { auth } from "../middleware/auth.js";
 import { asyncRoute } from "../utils/asyncRoute.js";
 import {
   completeFirebaseProfile,
@@ -21,18 +21,15 @@ import { firebaseAdminAuth } from "../services/firebaseAdmin.js";
 import { env } from "../config/env.js";
 import { toSafeAppUser } from "../services/userSerializer.js";
 import type { AuthRequest } from "../types/auth.js";
-import { createAccountDeletionService } from "../services/accountDeletion.js";
 
 export function createAuthRouter(
   service = hybrid,
   sessionService = sessions,
   database = prisma,
-  accountDeletion = createAccountDeletionService(database),
 ) {
   const hybrid = service;
   const sessions = sessionService;
   const prisma = database;
-  const auth = createAuthMiddleware(sessions);
   const router = Router();
   const email = z
     .string()
@@ -88,22 +85,16 @@ export function createAuthRouter(
       res.locals.operation = "auth_origin_check";
       originCheck(req);
       res.locals.operation = "auth_request";
+      await hybrid.limited(
+        "ip:" + req.path,
+        req.ip || req.socket.remoteAddress || "unknown",
+        req.path === "/refresh" ? 240 : 30,
+      );
       next();
     }),
   );
-  const requestLimit = asyncRoute(async (req, _res, next) => {
-    // Matched route templates bound the scope and share case/trailing-slash aliases.
-    const path = req.route.path as string;
-    await hybrid.limited(
-      "ip:" + path,
-      req.ip || req.socket.remoteAddress || "unknown",
-      path === "/refresh" ? 240 : 30,
-    );
-    next();
-  });
   router.post(
     "/register",
-    requestLimit,
     asyncRoute(async (req, res) =>
       send(
         req,
@@ -117,7 +108,6 @@ export function createAuthRouter(
   );
   router.post(
     "/login",
-    requestLimit,
     asyncRoute(async (req, res) =>
       send(
         req,
@@ -128,14 +118,12 @@ export function createAuthRouter(
   );
   router.post(
     "/session",
-    requestLimit,
     asyncRoute(async (req, res) =>
       send(req, res, await hybrid.webSession(bearer(req))),
     ),
   );
   router.post(
     "/complete-profile",
-    requestLimit,
     asyncRoute(async (req, res) =>
       send(
         req,
@@ -150,7 +138,6 @@ export function createAuthRouter(
   );
   router.post(
     "/mobile/account-check",
-    requestLimit,
     asyncRoute(async (req, res) => {
       const input = z.object({
         email: email.optional(),
@@ -161,7 +148,6 @@ export function createAuthRouter(
   );
   router.post(
     "/mobile/email-login",
-    requestLimit,
     asyncRoute(async (req, res) =>
       send(
         req,
@@ -174,7 +160,6 @@ export function createAuthRouter(
   );
   router.post(
     "/mobile/provider-session",
-    requestLimit,
     asyncRoute(async (req, res) => {
       const input = z
         .object({ provider: z.enum(["google.com", "apple.com"]), remember })
@@ -189,7 +174,6 @@ export function createAuthRouter(
   );
   router.post(
     "/mobile/challenge",
-    requestLimit,
     asyncRoute(async (req, res) => {
       const input = z
         .object({
@@ -202,7 +186,6 @@ export function createAuthRouter(
   );
   router.post(
     "/mobile/phone-login",
-    requestLimit,
     asyncRoute(async (req, res) =>
       send(
         req,
@@ -215,7 +198,6 @@ export function createAuthRouter(
   );
   router.post(
     "/mobile/register",
-    requestLimit,
     asyncRoute(async (req, res) => {
       const input = z
         .object({
@@ -238,7 +220,6 @@ export function createAuthRouter(
   );
   router.post(
     "/mobile/register/resend",
-    requestLimit,
     asyncRoute(async (req, res) => {
       const input = z
         .object({ registrationToken: capability })
@@ -249,7 +230,6 @@ export function createAuthRouter(
   );
   router.post(
     "/mobile/register/status",
-    requestLimit,
     asyncRoute(async (req, res) => {
       const input = z
         .object({ registrationToken: capability })
@@ -260,7 +240,6 @@ export function createAuthRouter(
   );
   router.post(
     "/mobile/register/complete",
-    requestLimit,
     asyncRoute(async (req, res) =>
       send(
         req,
@@ -282,7 +261,6 @@ export function createAuthRouter(
   );
   router.post(
     "/identities/link",
-    requestLimit,
     asyncRoute(async (req, res) => {
       const input = z
         .object({
@@ -302,7 +280,6 @@ export function createAuthRouter(
   );
   router.get(
     "/me",
-    requestLimit,
     auth,
     asyncRoute(async (req: AuthRequest, res) => {
       const user = await prisma.user.findUniqueOrThrow({
@@ -315,7 +292,6 @@ export function createAuthRouter(
   );
   router.get(
     "/mfa/status",
-    requestLimit,
     auth,
     asyncRoute(async (req: AuthRequest, res) =>
       res.json(await firebaseMfaStatus(req.user!.id)),
@@ -323,7 +299,6 @@ export function createAuthRouter(
   );
   router.post(
     "/refresh",
-    requestLimit,
     asyncRoute(async (req, res) => {
       const input = z
         .object({ refreshToken: capability.optional() })
@@ -339,7 +314,6 @@ export function createAuthRouter(
   );
   router.post(
     "/logout",
-    requestLimit,
     asyncRoute(async (req: AuthRequest, res) => {
       const token = refreshCookie(req) || req.body?.refreshToken;
       if (typeof token === "string") {
@@ -370,7 +344,6 @@ export function createAuthRouter(
   );
   router.post(
     "/logout-all",
-    requestLimit,
     auth,
     asyncRoute(async (req: AuthRequest, res) => {
       requireRecentSession(req.authSession);
@@ -391,42 +364,11 @@ export function createAuthRouter(
   );
   router.post(
     "/password-recovery",
-    requestLimit,
     asyncRoute(async (req, res) => {
       const input = z.object({ email }).strict().parse(req.body);
       res.json(await hybrid.recovery(input.email));
     }),
   );
-  router.get('/account-deletion', requestLimit, auth, asyncRoute(async (req: AuthRequest, res) => {
-    requireRecentSession(req.authSession);
-    res.json(await accountDeletion.plan(req.user!.id));
-  }));
-  router.delete('/account', requestLimit, auth, asyncRoute(async (req: AuthRequest, res) => {
-    requireRecentSession(req.authSession);
-    z.object({ confirmation: z.literal('DELETE') }).strict().parse(req.body);
-    const result = await accountDeletion.remove(req.user!.id);
-    res.clearCookie('zawana_refresh', { path: '/api/auth' });
-    res.status(result.cleanupPending ? 202 : 200).json(result);
-  }));
-  router.get('/account-deletions', requestLimit, auth, asyncRoute(async (req: AuthRequest, res) => {
-    if (req.user!.role !== 'admin') reject('FORBIDDEN', 403, 'Administrator access required.');
-    requireRecentSession(req.authSession);
-    const query = z.object({ after: z.string().max(100).optional() }).strict().parse(req.query);
-    res.json(await accountDeletion.pending(query.after));
-  }));
-  router.post('/account-deletions/:id/retry', requestLimit, auth, asyncRoute(async (req: AuthRequest, res) => {
-    if (req.user!.role !== 'admin') reject('FORBIDDEN', 403, 'Administrator access required.');
-    requireRecentSession(req.authSession);
-    z.object({}).strict().parse(req.body ?? {});
-    const id = z.string().min(1).max(100).parse(req.params.id);
-    const result = await accountDeletion.retry(id);
-    res.status(result.cleanupPending ? 202 : 200).json(result);
-  }));
-  // Unsupported methods and unknown URLs share one counter instead of one per raw path.
-  router.use(asyncRoute(async (req, _res, next) => {
-    await hybrid.limited("ip:unmatched", req.ip || req.socket.remoteAddress || "unknown", 30);
-    next();
-  }));
   router.use((error: unknown, req: Request, res: Response, next: NextFunction) => {
     // Route templates only: never log tokens, input values or query strings.
     res.locals.authRoute = typeof req.route?.path === 'string'

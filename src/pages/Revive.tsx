@@ -7,10 +7,7 @@ import { Badge, Button, Card, Page,
 } from '../components/UI';
 
 import { useApp } from '../context/AppContext';
-import { useAuth } from '../context/AuthContext';
-import { PreviewNotice } from '../components/PreviewNotice';
 import ServiceIntro from '../components/ServiceIntro';
-import { bookingClock } from '../utils/bookingTime';
 
 const services = [
   {
@@ -65,7 +62,6 @@ const timeSlots = ['10:00 AM', '11:30 AM', '1:00 PM', '2:00 PM', '4:30 PM', '6:0
 
 export function Revive() {
   const { addReviveBooking, reviveBookings } = useApp();
-  const { user } = useAuth();
 
   const [selectedService, setSelectedService] = useState<(typeof services)[number] | null>(null);
 
@@ -73,7 +69,7 @@ export function Revive() {
 
   const [form, setForm] = useState({
     practitioner: 'May Thu',
-    date: bookingClock().date,
+    date: '2026-09-30',
     time: '4:30 PM',
     notes: '',
   });
@@ -81,16 +77,16 @@ export function Revive() {
   const submitBooking = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!selectedService || !user) return;
+    if (!selectedService) return;
 
     const practitioner =
       practitioners.find(
         (item) => item.name === form.practitioner) ?? practitioners[0];
 
     addReviveBooking({
-      memberId: user.id,
-      memberName: user.name,
-      memberPhone: user.phone || '',
+      memberId: 'u1',
+      memberName: 'Sai Zay',
+      memberPhone: '09 765 432 100',
       service: selectedService.name,
       practitioner: practitioner.name,
       practitionerRole: practitioner.role,
@@ -107,22 +103,21 @@ export function Revive() {
   return (
     <Page title="Revive Clinic" eyebrow="Recover deliberately">
       <ServiceIntro image="revive" label="CARE / RECOVERY" title="Come back stronger." body="Give recovery the space it deserves, on and off the court." />
-      <PreviewNotice>Sample services, practitioners and prices. Preview appointments stay in this app session; no clinic booking is created and no staff are notified.</PreviewNotice>
       {submitted && (
         <div className="mb-6 flex items-center justify-between rounded-2xl border border-zawana-accent/30 bg-zawana-accent/10 px-5 py-4">
           <div className="flex items-center gap-3">
             <Check size={18} />
             <div>
               <p className="font-black">
-                Preview appointment saved
+                Booking request submitted
               </p>
               <p className="text-sm text-zawana-500">
-                Saved for this preview only. No request was sent to Revive Clinic.
+                Revive Clinic will confirm your appointment.
               </p>
             </div>
           </div>
 
-          <button aria-label="Dismiss preview confirmation" onClick={() => setSubmitted(false)}>
+          <button onClick={() => setSubmitted(false)}>
             <X size={18} />
           </button>
         </div>
@@ -148,28 +143,28 @@ export function Revive() {
             </p>
 
             <Button className="mt-5 w-full" onClick={() => setSelectedService(service)}>
-              Preview service
+              Book service
             </Button>
           </Card>
         ))}
       </div>
 
       {reviveBookings.filter(
-        (booking) => booking.memberId === user?.id).length > 0 && (
+        (booking) => booking.memberId === 'u1').length > 0 && (
         <Card className="mt-8 overflow-hidden">
           <div className="border-b border-zawana-950/10 p-5">
             <p className="text-xs font-black tracking-widest text-zawana-accent">
-              MY PREVIEW APPOINTMENTS
+              MY REVIVE APPOINTMENTS
             </p>
 
             <h3 className="mt-1 text-lg font-black">
-              Preview recovery plans
+              Upcoming recovery
             </h3>
           </div>
 
           <div className="divide-y divide-zawana-950/10">
             {reviveBookings
-              .filter((booking) => booking.memberId === user?.id)
+              .filter((booking) => booking.memberId === 'u1')
               .map((booking) => (
                 <div
                   key={booking.id}
@@ -185,7 +180,7 @@ export function Revive() {
                   </div>
 
                   <Badge>
-                    Preview only
+                    {booking.status === 'pending' ? 'Awaiting confirmation' : booking.status}
                   </Badge>
                 </div>
               ))}
@@ -199,14 +194,14 @@ export function Revive() {
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-xs font-black tracking-widest text-zawana-accent">
-                  REVIVE CLINIC PREVIEW
+                  REVIVE CLINIC
                 </p>
 
                 <h2 className="mt-1 text-2xl font-black">
-                  Preview {selectedService.name}</h2>
+                  Book {selectedService.name}</h2>
               </div>
 
-              <button aria-label="Close appointment preview" onClick={() => setSelectedService(null)}>
+              <button onClick={() => setSelectedService(null)}>
                 <X size={20} />
               </button>
             </div>
@@ -288,7 +283,7 @@ export function Revive() {
                       notes: event.target.value,
                     })
                   }
-                  placeholder="Notes for this preview (optional)"
+                  placeholder="Anything the clinic should know?"
                   className="mt-2 w-full rounded-xl border border-zawana-950/10 p-3"
                 />
               </label>
@@ -299,7 +294,7 @@ export function Revive() {
                 </Button>
 
                 <Button type="submit">
-                  Save preview appointment
+                  Request appointment
                 </Button>
               </div>
             </form>

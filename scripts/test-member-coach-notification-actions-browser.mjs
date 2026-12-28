@@ -87,22 +87,9 @@ try {
    assert.equal(await db.transaction.count({where:{resourceType:'booking',resourceId:booking.id}}),1);assert.deepEqual(await db.transaction.findMany({where:{id:{in:initialReceipts.map(row=>row.id)}},orderBy:{id:'asc'}}),initialReceipts);
    const declined=await create('8:00 AM — 9:00 AM');await coach.reload();await coach.getByRole('button',{name:/^Notifications(?:,|$)/}).click();
    const panel=coach.getByRole('region',{name:'Notifications',exact:true});const declineNotice=await db.notification.findFirstOrThrow({where:{entityId:declined.id,title:'New private course request'}});await panel.locator(`[data-notification-id="${declineNotice.id}"]`).getByRole('button',{name:'Decline',exact:true}).click();await until(async()=>(await db.booking.findUniqueOrThrow({where:{id:declined.id}})).status==='COACH_DECLINED');await panel.locator(`[data-notification-id="${declineNotice.id}"]`).waitFor();await coach.keyboard.press('Escape');
-   const pendingBooking=await create('8:00 AM — 9:00 AM',4);
-   await send(`/coach/private-courses/${pendingBooking.id}/decision`,data.coachToken,{decision:'accept'});
-   const paymentNotice=await db.notification.findFirstOrThrow({where:{entityId:pendingBooking.id,title:'Coach confirmed your private course'}});
-   await member.reload();
-   const inbox=member.getByRole('region',{name:'Notification inbox',exact:true});
-   await inbox.locator(`[data-notification-id="${paymentNotice.id}"]`).getByRole('button',{name:'Confirm simulated payment',exact:true}).waitFor();
-   assert.equal(await inbox.getByRole('button',{name:'Cancel booking',exact:true}).count(),0);
-   await member.getByRole('button',{name:/^Notifications(?:,|$)/}).click();
-   const memberPanel=member.getByRole('region',{name:'Notifications',exact:true}),pendingPayment=memberPanel.locator(`[data-notification-id="${paymentNotice.id}"]`);
-   await pendingPayment.getByRole('button',{name:'Confirm simulated payment',exact:true}).waitFor();
-   assert.equal(await pendingPayment.getByRole('button',{name:'Cancel booking',exact:true}).count(),0);
-   const cancellation=await fetch(`${api}/member/private-courses/${pendingBooking.id}/cancel`,{method:'POST',headers:{Authorization:`Bearer ${data.memberToken}`,'Content-Type':'application/json'},body:'{}'});
-   assert.equal(cancellation.status,403);assert.equal((await cancellation.json()).code,'MEMBER_CANCELLATION_DISABLED');
-   assert.equal((await db.booking.findUniqueOrThrow({where:{id:pendingBooking.id}})).status,'AWAITING_PAYMENT');
-   assert.equal(await db.transaction.count({where:{resourceType:'booking',resourceId:pendingBooking.id}}),0);
+   const cancelled=await create('8:00 AM — 9:00 AM',4);await send(`/coach/private-courses/${cancelled.id}/decision`,data.coachToken,{decision:'accept'});await member.reload();await member.getByRole('button',{name:/^Notifications(?:,|$)/}).click();
+   const memberPanel=member.getByRole('region',{name:'Notifications',exact:true}),cancelNotice=await db.notification.findFirstOrThrow({where:{entityId:cancelled.id,title:'Coach confirmed your private course'}});await memberPanel.locator(`[data-notification-id="${cancelNotice.id}"]`).getByRole('button',{name:'Cancel booking',exact:true}).click();await until(async()=>(await db.booking.findUniqueOrThrow({where:{id:cancelled.id}})).status==='CANCELLED');assert.equal(await db.transaction.count({where:{resourceType:'booking',resourceId:cancelled.id}}),0);
    await member.keyboard.press('Escape');await coach.screenshot({path:join(artifacts,'coach-persistent-actions-mobile.png'),fullPage:true});await member.screenshot({path:join(artifacts,'member-persistent-actions-mobile.png'),fullPage:true});assert.deepEqual(errors,[]);
-   console.log(JSON.stringify({ok:true,checks:['member and coach share the staff inbox style','recipient isolation','coach approval and member payment failure/retry','duplicate-click protection and one receipt','read and completed notifications persist after reload','coach decline works from the bell; member cancellation stays disabled without changing bookings'],artifacts}));
+   console.log(JSON.stringify({ok:true,checks:['member and coach share the staff inbox style','recipient isolation','coach approval and member payment failure/retry','duplicate-click protection and one receipt','read and completed notifications persist after reload','coach decline and member cancel also work from the bell'],artifacts}));
   }finally{await db.$disconnect();}
 }finally{await browser?.close();children.forEach(child=>child.kill());}

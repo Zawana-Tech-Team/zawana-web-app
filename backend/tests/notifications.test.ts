@@ -20,9 +20,7 @@ test('notifications retain read, expired and completed history with recipient-sp
   sqlite.close();
   const db = new PrismaClient({ datasources: { db: { url: `file:${file}` } } });
   const [admin, otherAdmin, member] = await Promise.all(['admin', 'admin', 'member'].map((role, i) => db.user.create({ data: { name: `Inbox ${i}`, email: `inbox${i}@test.local`, role: role as 'admin' | 'member' } })));
-  const sessions = createSessionService(db), tokens = new Map<string, string>();
-  // SQLite permits one writer; fixture setup does not test concurrent sign-ins.
-  for (const user of [admin, otherAdmin, member]) tokens.set(user.id, (await sessions.issue(db, user, 'database_password', [])).accessToken);
+  const sessions = createSessionService(db), tokens = new Map(await Promise.all([admin, otherAdmin, member].map(async u => [u.id, (await sessions.issue(db, u, 'database_password', [])).accessToken] as const)));
   const app = express(); app.use(express.json()); app.use('/notifications', createNotificationRouter(db, createAuthMiddleware(sessions))); app.use(errorHandler);
   const server = app.listen(0, '127.0.0.1'); await new Promise<void>(r => server.once('listening', r));
   const base = `http://127.0.0.1:${(server.address() as any).port}`;

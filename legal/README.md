@@ -1,6 +1,6 @@
 # ZAWANA legal review pack
 
-Repository review date: 15 December 2026; account-removal and preview updates reviewed 16 December 2026 (Asia/Yangon).
+Repository review date: 15 December 2026 (Asia/Yangon).
 
 This folder contains the three requested stages for both the web application and the sibling `../zawana-mobile-app` application:
 
@@ -16,7 +16,7 @@ The user's confirmation on 15 December 2026 was “yes good,” without supplyin
 
 - The website displays a testing notice saying online submissions are not processed. Backend mutations are nevertheless implemented; the notice is not a technical write barrier. Reconcile actual operations, availability, marketing, and launch terms before accepting live transactions.
 - Payments are manual or simulated. The former KPay checkout is retired. Simulated “paid” records do not establish that money moved.
-- The local phase 3 implementation supplies mobile profile/identity-removal endpoints and administrator recovery for pending provider cleanup. Historical records remain linked to a redacted account anchor; uploaded files are not automatically purged. Verify real provider/native behavior and operational cleanup handling before promising complete erasure. Existing administrator soft deletion is a separate operation that retains the profile.
+- The mobile deletion UI calls two endpoints that this backend does not implement. Do not promise permanent self-service erasure. Administrator deletion is a soft deletion and retains records.
 - Profile and other uploaded image paths are served statically without an authentication guard. Do not promise that profile images are private.
 - No operational retention schedule, production data residency, complete hosting/vendor list, or child-account/guardian process can be verified from the repositories.
 - Public links to legal pages do not create a versioned acceptance record. Neither current signup flow supplies evidence of a legal checkbox/version acceptance system.

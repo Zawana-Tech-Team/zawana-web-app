@@ -21,7 +21,7 @@ async function plan(tx: Prisma.TransactionClient, actor: PaymentActor, cart: Car
   if (!purchaser) throw fail(404, 'Purchasing account not found.');
   const items = [];
   for (const input of cart.items) {
-    const beneficiary = input.beneficiaryId ? await tx.badmintonBeneficiary.findFirst({ where: { id: input.beneficiaryId, purchaserId, removedAt: null } }) : null;
+    const beneficiary = input.beneficiaryId ? await tx.badmintonBeneficiary.findFirst({ where: { id: input.beneficiaryId, purchaserId } }) : null;
     if (input.beneficiaryId && !beneficiary) throw fail(404, 'Beneficiary not found for this purchasing account.');
     const pkg = await tx.badmintonPackage.findFirst({ where: { id: input.packageId, status: 'active' } });
     if (!pkg) throw fail(409, 'A package is no longer available. Review your cart.');
