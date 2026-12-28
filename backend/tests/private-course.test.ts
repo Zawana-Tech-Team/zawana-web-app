@@ -84,6 +84,8 @@ test("badminton private courses: independent availability, concurrency, acceptan
   const session = await sessions.issue(db, user, "database_password", []);
   const otherSession = await sessions.issue(db, other, "database_password", []);
   const coachSession = await sessions.issue(db, coach, "database_password", []);
+  const fo=await db.user.create({data:{name:'FO QA',email:'refinement-fo@example.test',role:'badminton_fo'}});
+  const foSession=await sessions.issue(db,fo,'database_password',[]);
   const court = await db.court.create({
     data: {
       name: "QA Court 01",
@@ -465,7 +467,7 @@ test("badminton private courses: independent availability, concurrency, acceptan
             otherSession.accessToken,
           )
         ).status,
-        404,
+        403,
       );
     },
   );
@@ -521,7 +523,7 @@ test("badminton private courses: independent availability, concurrency, acceptan
     await request(availabilityPath());
     assert.equal(await db.notification.count({ where: { entityId: id } }), 8);
   });
-  await t.test("rejection and cancellation release resources", async () => {
+  await t.test("coach rejection releases resources; member cancellation is blocked and staff cancellation remains", async () => {
     const requested = await request("/member/private-courses", "POST", input);
     const id = requested.value.booking.id;
     assert.equal(
@@ -541,23 +543,16 @@ test("badminton private courses: independent availability, concurrency, acceptan
       ).available,
       true,
     );
-    const next = await request("/member/private-courses", "POST", input);
-    assert.equal(
-      (
-        await request(
-          `/member/private-courses/${next.value.booking.id}/cancel`,
-          "POST",
-          {},
-        )
-      ).status,
-      200,
-    );
-    assert.equal(
-      (await request(availabilityPath())).value.slots.find(
-        (s: any) => s.startMinute === 480,
-      ).available,
-      true,
-    );
+    const next=await request('/member/private-courses','POST',input),nextId=next.value.booking.id;
+    const before=await db.booking.findUniqueOrThrow({where:{id:nextId}}),notifications=await db.notification.count();
+    assert.equal((await request(`/member/private-courses/${nextId}/cancel`,'POST',{})).status,403);
+    assert.equal((await request(`/bookings/${nextId}/status`,'PATCH',{status:'CANCELLED'})).status,403);
+    assert.equal((await request(`/bookings/${nextId}`,'PATCH',{status:'CANCELLED'})).status,403);
+    assert.equal((await request(`/bookings/${nextId}`,'DELETE')).status,403);
+    assert.deepEqual(await db.booking.findUniqueOrThrow({where:{id:nextId}}),before);assert.equal(await db.notification.count(),notifications);
+    assert.equal((await request(availabilityPath())).value.slots.find((s:any)=>s.startMinute===480).available,false);
+    const cancelled=await request(`/staff/private-courses/bookings/${nextId}/cancel`,'POST',{reason:'Customer confirmed with front desk'},foSession.accessToken);assert.equal(cancelled.status,200,JSON.stringify(cancelled.value));
+    assert.equal((await request(availabilityPath())).value.slots.find((s:any)=>s.startMinute===480).available,true);
   });
   await t.test('explicit manual confirmation posts one private-course receipt without a gateway', async () => {
     const requested = await request('/member/private-courses', 'POST', input), id = requested.value.booking.id;
@@ -681,4 +676,15 @@ test("badminton private courses: independent availability, concurrency, acceptan
       assert.equal(results.filter((r) => r.status === 409).length, 1);
     },
   );
+  await t.test('mobile history pages and coach counts preserve ownership and exclude history from upcoming',async()=>{
+    const profile=await db.coach.findUniqueOrThrow({where:{userId:coach.id}});
+    await db.booking.createMany({data:Array.from({length:25},(_,i)=>({code:`REFINEMENT-${i}`,userId:user.id,kind:'private_course',title:`History ${i}`,date:'2020-01-01',time:'8:00 AM — 9:00 AM',location:'Arena',price:20000,status:'COMPLETED' as const,paymentStatus:'paid' as const,coachId:profile.id}))});
+    const one=await request('/bookings?page=1&limit=20&kind=private_course&group=past'),two=await request('/bookings?page=2&limit=20&kind=private_course&group=past');
+    assert.equal(one.status,200);assert.equal(one.value.data.length,20);assert(one.value.pagination.total>=25);assert.equal(one.value.appliedGroup,'past');
+    assert(one.value.data.every((b:any)=>b.userId===user.id));assert(!one.value.data.some((b:any)=>two.value.data.some((other:any)=>other.id===b.id)));
+    const other=await request('/bookings?page=1&group=past','GET',undefined,otherSession.accessToken);assert.equal(other.value.data.length,0);
+    const coachHistory=await request('/staff/private-courses/bookings?page=1&group=history','GET',undefined,coachSession.accessToken);assert.equal(coachHistory.status,200);assert.equal(coachHistory.value.data.length,20);assert(coachHistory.value.data.every((b:any)=>b.coachId===profile.id));
+    const summary=await request('/staff/private-courses/summary','GET',undefined,coachSession.accessToken);assert.equal(summary.status,200);assert(summary.value.upcoming<25);
+  });
+
 });

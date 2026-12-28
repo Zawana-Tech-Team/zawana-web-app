@@ -5,7 +5,7 @@ import { INBOX_REFRESH, markNotificationsRead } from '../../services/notificatio
 import { startPayment } from '../../services/paymentFlow';
 import type { InboxNotice } from './NotificationPresentation';
 
-type Action = 'accept' | 'decline' | 'pay' | 'cancel';
+type Action = 'accept' | 'decline' | 'pay';
 
 /** Retain the existing coach decision and member payment workflows in either reading surface. */
 export function NotificationBookingActions({ notice, onChanged }: { notice: InboxNotice; onChanged?: () => unknown }) {
@@ -27,12 +27,9 @@ export function NotificationBookingActions({ notice, onChanged }: { notice: Inbo
       if (action === 'accept' || action === 'decline') {
         const result = await post<{ paymentStatus: string }>(`/coach/private-courses/${notice.entityId}/decision`, { decision: action });
         message = action === 'decline' ? 'Request declined; the reservation was released.' : result.paymentStatus === 'paid' ? 'Paid session approved.' : 'Request accepted. The member has 1 hour to pay.';
-      } else if (action === 'pay') {
+      } else {
         await startPayment(`/member/private-courses/${notice.entityId}/pay`);
         message = 'Manual/simulated payment confirmed. No external charge was made.';
-      } else {
-        await post(`/member/private-courses/${notice.entityId}/cancel`, {});
-        message = 'Private course cancelled. The court and coach reservation were released.';
       }
       if (getToken() !== token) return;
       setDone(true);
@@ -54,7 +51,6 @@ export function NotificationBookingActions({ notice, onChanged }: { notice: Inbo
         <button type="button" className="notification-booking-action" disabled={!!busy} aria-busy={busy === 'decline'} onClick={() => void act('decline')}>{busy === 'decline'?'Saving…':'Decline'}</button>
         <button type="button" className="notification-booking-action is-primary" disabled={!!busy} aria-busy={busy === 'accept'} onClick={() => void act('accept')}>{busy === 'accept'?'Saving…':'Accept request'}</button>
       </> : <>
-        <button type="button" className="notification-booking-action" disabled={!!busy} aria-busy={busy === 'cancel'} onClick={() => void act('cancel')}>{busy === 'cancel'?'Cancelling…':'Cancel booking'}</button>
         <button type="button" className="notification-booking-action is-primary" disabled={!!busy} aria-busy={busy === 'pay'} onClick={() => void act('pay')}>{busy === 'pay'?'Confirming payment…':'Confirm simulated payment'}</button>
       </>}
     </div>

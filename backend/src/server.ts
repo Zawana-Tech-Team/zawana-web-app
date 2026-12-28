@@ -1,3 +1,4 @@
+import { assertMemberCancellationPermission } from './services/memberCancellationPolicy.js';
 import { badmintonExpiry } from './services/badmintonValidity.js';
 import { createBadmintonBeneficiariesRouter } from './routes/badmintonBeneficiaries.js';
 import { createCoachCustomersRouter } from "./routes/coachCustomers.js";
@@ -64,7 +65,7 @@ import { registerBookingQueryRoutes } from "./routes/bookingQueries.js";
 import { createCourtBooking } from "./services/courtBooking.js";
 import { createCourtBookingRoutes } from "./routes/courtBooking.js";
 import { privateCourseAvailability } from "./services/privateCourseAvailability.js";
-import { closingMinute, range as courseTimeRange } from "./services/courtPolicy.js";
+import { closingMinute, range as courseTimeRange, toMinute } from "./services/courtPolicy.js";
 import { isDateKey } from "./utils/dateKeys.js";
 import { asyncRoute } from "./utils/asyncRoute.js";
 import { isStoredImageUrl } from "./services/mediaStorage.js";
@@ -960,7 +961,7 @@ app.patch(
         return res.status(400).json({ message: "Enter a valid phone number." });
     }
     const updated = await prisma.$transaction(async tx => {
-      const user = await tx.user.update({ where: { id: req.user!.id }, data: body });
+      const user = await tx.user.update({ where: { id: req.user!.id, active: true, deletedAt: null }, data: body });
       if (user.role === "coach") {
         await tx.coach.updateMany({ where: { userId: user.id }, data: {
           ...(body.name !== undefined ? { name: user.name } : {}),
@@ -980,7 +981,7 @@ app.post(
     const body = z.object({ image: z.string().min(1) }).parse(req.body);
     const avatar = await saveProfileImage(body.image, "profiles");
     const updated = await prisma.$transaction(async tx => {
-      const user = await tx.user.update({ where: { id: req.user!.id }, data: { avatar } });
+      const user = await tx.user.update({ where: { id: req.user!.id, active: true, deletedAt: null }, data: { avatar } });
       if (user.role === "coach") await tx.coach.updateMany({ where: { userId: user.id }, data: { imageUrl: avatar } });
       return user;
     });
@@ -1670,7 +1671,7 @@ app.patch(
         .status(403)
         .json({
           message:
-            "Booking edits are limited to facility staff. Members may cancel their own booking."
+            "Booking edits are limited to facility staff. Use the dedicated rescheduling or refund workflow."
         });
     if (existing.kind === "private_course")
       return res
@@ -1758,6 +1759,7 @@ app.patch(
     const b = z.object({ status: z.nativeEnum(BookingStatus) }).parse(req.body);
     const existing = await prisma.booking.findUnique({ where: { id: String(req.params.id) } });
     if (!existing) return res.status(404).json({ message: "Booking not found" });
+    if (["cancelled", "CANCELLED"].includes(b.status)) assertMemberCancellationPermission(req.user!, existing.kind);
     if (!["admin", "gym_fo", "badminton_fo"].includes(req.user!.role)) {
       if (
         req.user!.role !== "member" ||
@@ -1775,7 +1777,7 @@ app.patch(
       if (!["admin", "badminton_fo", "member"].includes(req.user!.role)) return res.status(403).json({ message: "Only badminton staff can manage court reservations." });
       if (b.status === "cancelled") {
         if (["cancelled", "CANCELLED"].includes(existing.status)) return res.json(existing);
-        // Preserve the existing legacy customer API: paid cancellation uses the request endpoint.
+        // Staff cancellations retain their existing financial review workflow.
         if (req.user!.role === "member" && existing.paymentStatus !== "pending")
           return res.status(409).json({ message: "Paid cancellations require staff review. Submit a cancellation request." });
         const request = await requestCourtCancellation(prisma, existing.id, req.user!, "Cancellation from booking management");
@@ -2432,7 +2434,7 @@ app.post(
       .object({
         userId: z.string().min(1),
         doctorId: z.string().optional(),
-        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        date: z.string().refine(isDateKey, "Choose a valid appointment date."),
         time: z.string(),
         type: z.string().min(2),
         price: z.number().int().nonnegative().max(2_000_000_000).optional(),
@@ -2466,6 +2468,7 @@ app.post(
       return res.status(400).json({ message: "Select an active member account." });
     if (b.date < today())
       return res.status(400).json({ message: "Choose a future appointment date." });
+    // Retain historical schedule/appointment interpretation without accepting new invalid clocks.
     const minOf = (v: string) => {
       const m = v.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
       if (!m) return NaN;
@@ -2476,7 +2479,7 @@ app.post(
       }
       return h * 60 + +m[2]
     };
-    const start = minOf(b.time);
+    const start = toMinute(b.time);
     if (!Number.isFinite(start) || start % 30 !== 0 || start < 360 || start + 60 > 1260)
       return res
         .status(400)
@@ -2948,6 +2951,19 @@ const occupyingStatuses = [
   "PENDING_COACH_CONFIRMATION",
   "AWAITING_PAYMENT"
 ] as any;
+app.get('/api/member/enrollments',auth,roles('member'),asyncRoute(async(req:AuthRequest,res)=>{
+  res.setHeader('Cache-Control','no-store');await deactivateBadmintonEnrollments(prisma);
+  const page=Math.max(1,Math.trunc(Number(req.query.page)||1)),limit=20,group=z.enum(['active','previous']).parse(req.query.group||'previous');
+  const ownership={OR:[{userId:req.user!.id},{userId:null,studentId:req.user!.id}]};
+  const active={status:'active',startDate:{lte:today()},expiryDate:{gte:today()},sessionsRemaining:{gt:0}};
+  const where={AND:[ownership,group==='active'?active:{NOT:active}]};
+  const [total,rows]=await Promise.all([prisma.badmintonEnrollment.count({where}),prisma.badmintonEnrollment.findMany({where,include:{renewal:{select:{id:true}}},orderBy:[{createdAt:'desc'},{id:'desc'}],skip:(page-1)*limit,take:limit})]);
+  res.json({data:rows.map(row=>({...row,hasRenewal:!!row.renewal})),pagination:{page,total,totalPages:Math.ceil(total/limit)}});
+}));
+app.get('/api/member/enrollments/:id',auth,roles('member'),asyncRoute(async(req:AuthRequest,res)=>{
+  res.setHeader('Cache-Control','no-store');const row=await prisma.badmintonEnrollment.findFirst({where:{id:String(req.params.id),OR:[{userId:req.user!.id},{userId:null,studentId:req.user!.id}]},include:{renewal:{select:{id:true}}}});
+  if(!row)return res.status(404).json({message:'Package not found.'});res.json({...row,hasRenewal:!!row.renewal});
+}));
 app.get(
   "/api/member/dashboard",
   auth,
@@ -3055,14 +3071,9 @@ app.get(
         orderBy: { createdAt: "desc" },
         take: 6
       }),
-      rawQuery<any[]>(
-        prisma,
-        `SELECT * FROM "BadmintonEnrollment" WHERE userId=? OR (userId IS NULL AND studentId=?) ORDER BY createdAt DESC`,
-        req.user!.id,
-        req.user!.id
-      ),
+      req.query.compact==='true'?prisma.badmintonEnrollment.findMany({where:{OR:[{userId:req.user!.id},{userId:null,studentId:req.user!.id}],status:'active',startDate:{lte:today()},expiryDate:{gte:today()},sessionsRemaining:{gt:0}},orderBy:[{createdAt:'desc'},{id:'desc'}]}):rawQuery<any[]>(prisma,`SELECT * FROM "BadmintonEnrollment" WHERE userId=? OR (userId IS NULL AND studentId=?) ORDER BY createdAt DESC`,req.user!.id,req.user!.id),
       prisma.badmintonPackagePurchase.findMany({
-        where: { userId: req.user!.id },
+        where: { userId: req.user!.id, ...(req.query.compact==='true'?{status:{in:['PENDING','AWAITING_PAYMENT']}}:{}) },
         orderBy: { createdAt: "desc" }
       })
     ]);
@@ -3710,81 +3721,13 @@ app.get(
     res.json({ coach: { id: coach.id, name: coach.name, imageUrl: coach.imageUrl }, bookings, blocks, workingHours, training, pendingCount, timeZone: businessTimeZone });
   })
 );
+// Explicit policy denial for outdated clients; historical records are preserved.
 app.post(
   "/api/member/private-courses/:id/cancel",
   auth,
   roles("member"),
-  asyncRoute(async (req: AuthRequest, res) => {
-    await expirePrivateCourseReservations();
-    const booking = await prisma.booking.findUnique({
-      where: { id: String(req.params.id) },
-      include: { coach: true }
-    });
-    if (!booking || booking.userId !== req.user!.id || booking.kind !== "private_course")
-      return res.status(404).json({ message: "Private course booking not found." });
-    if (
-      !["PENDING_COACH_CONFIRMATION", "AWAITING_PAYMENT", "CONFIRMED"].includes(booking.status) ||
-      booking.date < today()
-    )
-      return res.status(409).json({ message: "This booking can no longer be cancelled online." });
-    const updated = await prisma.$transaction(async tx => {
-      if (booking.status === "AWAITING_PAYMENT") {
-        const activeAttempt = await tx.paymentAttempt.findFirst({
-          where: {
-            resourceType: "private_course",
-            resourceId: booking.id,
-            status: { in: ["PENDING", "INITIATING"] },
-            expiresAt: { gt: new Date() }
-          }
-        });
-        if (activeAttempt)
-          throw Object.assign(
-            new Error(
-              "A legacy payment is active. Refresh the booking before cancelling."
-            ),
-            { statusCode: 409 }
-          );
-      }
-      const changed = await tx.booking.updateMany({
-        where: { id: booking.id, userId: req.user!.id, status: booking.status },
-        data: { status: "CANCELLED", reservationExpiresAt: null, paymentExpiresAt: null }
-      });
-      if (!changed.count)
-        throw Object.assign(
-          new Error("This booking has already changed. Refresh your bookings and try again."),
-          { statusCode: 409 }
-        );
-      await tx.notification.create({
-        data: {
-          userId: req.user!.id,
-          title: "Private course cancelled",
-          body: `${booking.title} on ${booking.date} at ${booking.time} was cancelled.`,
-          link: "/bookings",
-          audience: "member",
-          type: "booking",
-          entityType: "booking",
-          entityId: booking.id
-        }
-      });
-      if (booking.coach?.userId)
-        await tx.notification.create({
-          data: {
-            userId: booking.coach.userId,
-            title: "Private course cancelled",
-            body: `A member cancelled ${booking.title} · ${booking.date} · ${booking.time}.`,
-            link: "/coach/schedule",
-            audience: "coach",
-            type: "booking",
-            entityType: "booking",
-            entityId: booking.id
-          }
-        });
-      return tx.booking.findUniqueOrThrow({
-        where: { id: booking.id },
-        include: { court: true, coach: true }
-      });
-    });
-    res.json(updated);
+  asyncRoute(async (req: AuthRequest, _res) => {
+    assertMemberCancellationPermission(req.user!, 'private_course');
   })
 );
 app.post(

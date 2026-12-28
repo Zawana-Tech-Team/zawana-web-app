@@ -8,7 +8,7 @@ This policy describes the personal information handled by the ZAWANA website, mo
 
 The digital service includes accounts, court bookings, coaching requests, packages, gym training and check-ins, attendance, notifications and payment histories. Authorized staff also administer customer records, clinic appointments, cafe and retail orders, public content and financial records. This policy covers those digital records; [CONFIRM WHETHER AND HOW OTHER OFFLINE RECORDS, CLINICAL SYSTEMS OR FACILITY DATA ARE COVERED].
 
-The website currently displays a testing notice and the mobile app has not yet been published. Testing does not mean that information is anonymous or that no records are stored: account and backend data workflows exist. Some member-facing store and Revive screens use local previews rather than completed online purchase or appointment workflows.
+The website currently displays a testing notice and the mobile app has not yet been published. Testing does not mean that information is anonymous or that no records are stored: account and backend data workflows exist. Member-facing Classes, Revive, Store and Training screens are labelled previews; their sample selections, drafts or completion marks do not submit live reservations, orders or training updates.
 
 ## 2. Information we handle
 
@@ -71,7 +71,11 @@ The current code gives sessions and verification challenges expiry times and gen
 
 An administrator can deactivate or mark an account deleted. That blocks account access but does not, by itself, permanently erase the account, historical bookings, appointment notes, financial records, uploaded images or backups. A separate administrator action can release a deleted account's email address; that also does not erase all related records.
 
-The mobile app contains a Delete account interface, but its required API endpoints are absent from the reviewed backend. Permanent self-service account deletion cannot currently be relied upon. To request account closure or information handling assistance, use [PRIVACY CONTACT EMAIL]. [CONFIRM THE MONITORED REQUEST PROCESS, IDENTITY CHECKS, RETENTION EXCEPTIONS AND RESPONSE PERIODS BEFORE LAUNCH.]
+Supported mobile accounts can request profile and sign-in identity removal after a recent sign-in and explicit confirmation. This clears profile details and linked coach/doctor contact profiles, revokes application sessions, and removes registered device-alert credentials. Administrator accounts must be managed by another administrator. Apple-linked accounts may require reauthorization on a supported Apple device.
+
+Booking, attendance, appointment, enrollment and financial histories remain, including names or contact details stored in those historical records. An account identifier remains to connect that history. Removing an account does not automatically cancel reservations or request a refund. Profile-photo references are cleared, but underlying uploaded image files are not automatically purged.
+
+If linked sign-in identity cleanup cannot finish immediately, application access remains closed while identifiers needed to finish removal are temporarily retained. The application reports pending cleanup, which an authorized administrator can retry. Do not interpret that pending state as completed removal of every external identity. To request separate image review or other information handling assistance, use [PRIVACY CONTACT EMAIL]. [CONFIRM THE MONITORED REQUEST PROCESS, CLEANUP RESPONSE PERIODS, RETENTION EXCEPTIONS AND BACKUP HANDLING BEFORE LAUNCH.]
 
 ## 8. Your controls and requests
 
@@ -89,4 +93,4 @@ This page will display the effective date of any revised policy. [CONFIRM NOTICE
 
 ## Reviewer notes — remove only after resolution
 
-This review draft reflects the repositories described in the evidence inventory; deployed settings, vendor contracts, legal applicability, offline practice and retention have not been independently verified. All bracketed facts remain open. Particular release blockers are the missing deletion API, static image visibility, sensitive clinic/dependent records, unknown retention and processor countries, and the mismatch between testing notices and implemented backend writes. Negative code-search findings do not prove that the business never sells/shares data or uses external analytics. Confirm app-store privacy/data-safety declarations against the eventual mobile release. A qualified attorney should review this draft and the operational facts before publication.
+This review draft reflects the repositories described in the evidence inventory; deployed settings, vendor contracts, legal applicability, offline practice and retention have not been independently verified. All bracketed facts remain open. Particular release blockers are live/native identity-removal verification, static image visibility and file-erasure limits, sensitive clinic/dependent records, unknown retention and processor countries, and the mismatch between testing notices and implemented backend writes. Negative code-search findings do not prove that the business never sells/shares data or uses external analytics. Confirm app-store privacy/data-safety declarations against the eventual mobile release. A qualified attorney should review this draft and the operational facts before publication.

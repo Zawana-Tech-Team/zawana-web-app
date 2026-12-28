@@ -1,3 +1,5 @@
+import { coachBookingGroups } from '../services/coachBookingQuery.js';
+import { readPagination, paginationMetadata } from '../utils/pagination.js';
 import { isDateKey } from "../utils/dateKeys.js";
 import { privateCourseRevenue } from "../services/privateCourseRevenue.js";
 import { refundDetails, completeRefund, refundInput } from '../services/bookingRefunds.js';
@@ -27,14 +29,43 @@ export function createPrivateCourseFinanceRouter(db: PrismaClient, expire: () =>
     privateCoursePayment: true,
     refundRecord: {select:{amount:true,status:true}},
   } as const;
+  // Cancellation responses retain the scalar booking contract, including on retries.
+  const cancellationBookingSelect = {
+    id: true,
+    code: true,
+    userId: true,
+    kind: true,
+    title: true,
+    date: true,
+    time: true,
+    location: true,
+    status: true,
+    price: true,
+    courtId: true,
+    coachId: true,
+    meta: true,
+    paymentStatus: true,
+    reservationExpiresAt: true,
+    coachAcceptedAt: true,
+    paymentExpiresAt: true,
+    createdAt: true,
+  } satisfies Prisma.BookingSelect;
   const bookingScope = (actor: { id: string; role: string }): Prisma.BookingWhereInput => ({
     kind: "private_course",
     ...(actor.role === "coach" ? { coach: { is: { userId: actor.id } } } : {}),
   });
-  r.get("/bookings", asyncRoute(async (req: AuthRequest, res) => {
-    await expire();
-    res.json(await db.booking.findMany({ where: { ...bookingScope(req.user!), ...(req.query.date ? { date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(req.query.date) } : {}) }, include: bookingIncludes,
-      orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 300 }));
+  r.get('/summary',asyncRoute(async(req:AuthRequest,res)=>{
+    await expire();const scope=bookingScope(req.user!),groups=await coachBookingGroups(db,scope);
+    const [today,upcoming]=await Promise.all([db.booking.count({where:{AND:[scope,groups.today]}}),db.booking.count({where:{AND:[scope,groups.upcoming]}})]);
+    res.json({today,upcoming});
+  }));
+  r.get('/bookings',asyncRoute(async(req:AuthRequest,res)=>{
+    await expire();const p=readPagination(req.query),scope=bookingScope(req.user!);
+    if(!p.hasPage)return res.json(await db.booking.findMany({where:{...scope,...(req.query.date?{date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(req.query.date)}:{})},include:bookingIncludes,orderBy:[{date:'desc'},{createdAt:'desc'}],take:300}));
+    const group=z.enum(['today','upcoming','requests','history']).parse(req.query.group||'upcoming'),groups=await coachBookingGroups(db,scope),q=String(req.query.q||'').trim().slice(0,100);
+    const where:Prisma.BookingWhereInput={AND:[scope,groups[group],...(req.query.date?[{date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(req.query.date)}]:[]),...(q?[{OR:[{title:{contains:q}},{code:{contains:q}},{user:{name:{contains:q}}}]}]:[])]};
+    const [total,data]=await Promise.all([db.booking.count({where}),db.booking.findMany({where,include:bookingIncludes,orderBy:[{date:group==='history'?'desc':'asc'},{createdAt:'desc'},{id:'desc'}],skip:(p.page-1)*p.limit,take:p.limit})]);
+    res.json({data,pagination:paginationMetadata(p.page,p.limit,total)});
   }));
   r.get("/bookings/:id", asyncRoute(async (req: AuthRequest, res) => {
     await expire();
@@ -98,7 +129,8 @@ export function createPrivateCourseFinanceRouter(db: PrismaClient, expire: () =>
               409,
               "Paid cancellations require the audited refund workflow.",
             );
-          if (b.status === "CANCELLED") return b;
+          if (b.status === "CANCELLED")
+            return tx.booking.findUniqueOrThrow({ where: { id: b.id }, select: cancellationBookingSelect });
           if (
             !["PENDING_COACH_CONFIRMATION", "AWAITING_PAYMENT"].includes(
               b.status,
@@ -107,6 +139,7 @@ export function createPrivateCourseFinanceRouter(db: PrismaClient, expire: () =>
             throw fail(409, "This booking cannot be cancelled.");
           const updated = await tx.booking.update({
             where: { id: b.id },
+            select: cancellationBookingSelect,
             data: {
               status: "CANCELLED",
               reservationExpiresAt: null,

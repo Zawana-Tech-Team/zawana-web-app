@@ -182,9 +182,17 @@ test(
         const bookingId = cancelled.value.booking.id;
         assert.equal(cancelled.value.booking.paymentStatus, "paid");
         const receipt = await db.transaction.findUniqueOrThrow({ where: { resourceType_resourceId: { resourceType: "booking", resourceId: bookingId } } });
-        // Paid cancellations require staff review and must retain their original receipt.
-        assert.equal((await request(`/bookings/${bookingId}/status`, "PATCH", { status: "cancelled" })).status, 409);
-        const cancellation = await request(`/court-booking/bookings/${bookingId}/cancellation-requests`, "POST", { reason: "Customer requested cancellation" });
+        // Members cannot cancel; staff review must retain the original paid receipt.
+        const beforeCancellation = await db.booking.findUniqueOrThrow({ where: { id: bookingId } });
+        const denied = await request(`/bookings/${bookingId}/status`, "PATCH", { status: "cancelled" });
+        assert.equal(denied.status, 403);
+        assert.equal(denied.value.code, "MEMBER_CANCELLATION_DISABLED");
+        const memberRequest = await request(`/court-booking/bookings/${bookingId}/cancellation-requests`, "POST", { reason: "Cannot attend" });
+        assert.equal(memberRequest.status, 403);
+        assert.equal(await db.bookingCancellationRequest.count({ where: { bookingId } }), 0);
+        assert.deepEqual(await db.booking.findUniqueOrThrow({ where: { id: bookingId } }), beforeCancellation);
+        assert.deepEqual(await db.transaction.findUniqueOrThrow({ where: { id: receipt.id } }), receipt);
+        const cancellation = await request(`/court-booking/bookings/${bookingId}/cancellation-requests`, "POST", { reason: "Customer requested cancellation" }, staffToken);
         assert.equal(cancellation.status, 201, JSON.stringify(cancellation.value));
         assert.equal(cancellation.value.status, "requested");
         assert.equal((await book("8:00 AM \u2014 9:00 AM")).status, 409);

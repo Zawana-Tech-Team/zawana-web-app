@@ -22,6 +22,7 @@ export async function savePushSubscription(db:PrismaClient,actor:Actor,raw:unkno
  try{ECDH.convertKey(Buffer.from(value.keys.p256dh,'base64url'),'prime256v1');}catch{throw changeError('INVALID_PUSH_KEY','Invalid browser encryption key.',400);}
  if(Buffer.from(value.keys.p256dh,'base64url')[0]!==4)throw changeError('INVALID_PUSH_KEY','Invalid browser encryption key.',400);
  return db.$transaction(async tx=>{
+  await tx.$executeRaw`UPDATE "User" SET "id"="id" WHERE "id"=${actor.id}`;
   const user=await tx.user.findFirst({where:{id:actor.id,active:true,deletedAt:null}});if(!user)throw changeError('PUSH_UNAUTHORIZED','An active account is required.',403);
   const existing=await tx.browserPushSubscription.findUnique({where:{endpoint:value.endpoint}});
   if((!existing||existing.userId!==actor.id)&&await tx.browserPushSubscription.count({where:{userId:actor.id,enabled:true}})>=50)throw changeError('PUSH_DEVICE_LIMIT','Too many devices are registered for browser alerts. Disable alerts on another device first.',409);

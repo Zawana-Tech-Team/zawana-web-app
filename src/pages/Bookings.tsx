@@ -20,7 +20,7 @@ import { Select } from '../components/Select';
 import { useCallback, useEffect, useState, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button, Page, Empty } from "../components/UI";
-import { get, patch, post } from "../api";
+import { get, patch } from "../api";
 import { formatBookingDate, localDateKey, type BookingDatePreset } from "../utils/bookingDates";
 import { useLanguage } from "../context/LanguageContext";
 
@@ -162,14 +162,12 @@ export function Bookings() {
     updateFilters({ datePreset, from: "", to: "" });
 
   const cancel = async (booking: any) => {
-    if (booking.kind === "court") { setChangeBooking(booking.id); return; }
+    if (["court", "private_course"].includes(booking.kind)) return;
     setCancelling(booking.id);
     setError("");
     setMessage("");
     try {
-      if (booking.kind === "private_course")
-        await post(`/member/private-courses/${booking.id}/cancel`, {});
-      else await patch(`/bookings/${booking.id}/status`, { status: "cancelled" });
+      await patch(`/bookings/${booking.id}/status`, { status: "cancelled" });
       setCancelCandidate(null);
       setMessage("Booking cancelled.");
       await load();
@@ -353,11 +351,11 @@ export function Bookings() {
                   <Button loading={paying === booking.id} disabled={!!paying} onClick={() => { setError(''); setPaymentCandidate(booking); }}>
                     {paying === booking.id ? "Starting payment…" : "Confirm manual payment"}
                   </Button>}
-                {ACTIVE_STATUSES.includes(booking.status) &&
+                {!["court", "private_course"].includes(booking.kind) && ACTIVE_STATUSES.includes(booking.status) &&
                   <Button
                     variant="danger"
                     disabled={cancelling === booking.id}
-                    onClick={() => { setError(''); if (booking.kind === 'court') void cancel(booking); else setCancelCandidate(booking); }}
+                    onClick={() => { setError(''); setCancelCandidate(booking); }}
                   >
                     {cancelling === booking.id ? "Cancelling…" : "Cancel"}
                   </Button>}

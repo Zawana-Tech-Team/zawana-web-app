@@ -1,4 +1,5 @@
 import { badmintonPurchasers } from '../services/badmintonPurchasers.js';
+import { saveAttendee, removeAttendee } from '../services/savedAttendees.js';
 import { Router } from 'express';
 import type { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
@@ -7,6 +8,8 @@ import type { AuthRequest } from '../types/auth.js';
 import { asyncRoute } from '../utils/asyncRoute.js';
 import { bookingFailure as fail } from '../services/courtBooking.js';
 import { checkoutBadmintonCart, quoteBadmintonCart } from '../services/badmintonCheckout.js';
+
+const relationship = z.enum(['Brother', 'Sister', 'Father', 'Mother', 'Son', 'Daughter']);
 
 export function createBadmintonBeneficiariesRouter(db: PrismaClient, authenticate = auth) {
   const router = Router();
@@ -18,18 +21,23 @@ export function createBadmintonBeneficiariesRouter(db: PrismaClient, authenticat
     return id;
   }
   router.get('/', asyncRoute(async (req: AuthRequest, res) => {
-    res.json(await db.badmintonBeneficiary.findMany({ where: { purchaserId: await purchaser(req, req.query.purchaserId) }, orderBy: [{ name: 'asc' }, { id: 'asc' }] }));
+    res.json(await db.badmintonBeneficiary.findMany({ where: { purchaserId: await purchaser(req, req.query.purchaserId), removedAt: null }, orderBy: [{ name: 'asc' }, { id: 'asc' }] }));
   }));
   router.post('/', asyncRoute(async (req: AuthRequest, res) => {
-    const input = z.object({ name: z.string().trim().min(2).max(120), purchaserId: z.string().optional() }).strict().parse(req.body);
-    res.status(201).json(await db.badmintonBeneficiary.create({ data: { name: input.name, purchaserId: await purchaser(req, input.purchaserId) } }));
+    const input = z.object({ name: z.string().trim().min(2).max(120), relationship, purchaserId: z.string().optional() }).strict().parse(req.body);
+    res.status(201).json(await saveAttendee(db, await purchaser(req, input.purchaserId), input));
   }));
   router.patch('/:id', asyncRoute(async (req: AuthRequest, res) => {
-    const input = z.object({ name: z.string().trim().min(2).max(120) }).strict().parse(req.body);
-    const beneficiary = await db.badmintonBeneficiary.findUnique({ where: { id: String(req.params.id) } });
-    if (!beneficiary || req.user!.role === 'member' && beneficiary.purchaserId !== req.user!.id) throw fail(404, 'Beneficiary not found.');
-    // Historic attendance snapshots keep the name recorded at the time of the visit.
-    res.json(await db.badmintonBeneficiary.update({ where: { id: beneficiary.id }, data: input }));
+    const input = z.object({ name: z.string().trim().min(2).max(120), relationship: relationship.optional() }).strict().parse(req.body);
+    const person = await db.badmintonBeneficiary.findUnique({ where: { id: String(req.params.id) } });
+    if (!person || person.removedAt || req.user!.role === 'member' && person.purchaserId !== req.user!.id) throw fail(404, 'Attendee not found.');
+    res.json(await saveAttendee(db, person.purchaserId, input, person.id));
+  }));
+  router.delete('/:id', asyncRoute(async (req: AuthRequest, res) => {
+    const person = await db.badmintonBeneficiary.findUnique({ where: { id: String(req.params.id) } });
+    if (!person || req.user!.role === 'member' && person.purchaserId !== req.user!.id) throw fail(404, 'Attendee not found.');
+    await removeAttendee(db, person.purchaserId, person.id);
+    res.status(204).end();
   }));
   router.get('/people/:id', asyncRoute(async (req: AuthRequest, res) => {
     const id = String(req.params.id), actor = req.user!;
@@ -47,7 +55,7 @@ export function createBadmintonBeneficiariesRouter(db: PrismaClient, authenticat
       { resourceType: 'badminton_package', resourceId: { in: packages.flatMap(row => row.purchaseId ? [row.purchaseId] : []) } },
       { resourceType: 'badminton_order', resourceId: { in: packages.flatMap(row => row.purchase?.orderId ? [row.purchase.orderId] : []) } },
     ] }, orderBy: { createdAt: 'desc' } });
-    res.json({ id, name: dependent?.name || account?.name || packages[0].studentName, purchaser: account, purchasers, packages: packages.map(row => ({...row,purchasedBy:purchasedBy.get(row.id)||null})), attendance, payments });
+    res.json({ id, relationship: dependent?.relationship || null, removedAt: dependent?.removedAt || null, name: dependent?.name || account?.name || packages[0].studentName, purchaser: account, purchasers, packages: packages.map(row => ({...row,purchasedBy:purchasedBy.get(row.id)||null})), attendance, payments });
   }));
   router.post('/quote', asyncRoute(async (req: AuthRequest, res) => { res.json(await quoteBadmintonCart(db, req.user!, req.body)); }));
   router.post('/checkout', asyncRoute(async (req: AuthRequest, res) => { res.status(201).json(await checkoutBadmintonCart(db, req.user!, req.body)); }));

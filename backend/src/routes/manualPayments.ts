@@ -5,6 +5,7 @@ import { auth } from '../middleware/auth.js';
 import type { AuthRequest } from '../types/auth.js';
 import { asyncRoute } from '../utils/asyncRoute.js';
 import { confirmManualPayment } from '../services/manualPayments.js';
+import { transactionBusinessScope, presentTransactions } from '../services/transactionPresentation.js';
 
 export function createManualPaymentRouter(db: PrismaClient) {
   const router = Router();
@@ -23,8 +24,13 @@ export function createManualPaymentRouter(db: PrismaClient) {
   router.get('/:id', auth, asyncRoute(async (req: AuthRequest, res) => {
     const receipt = await db.transaction.findUnique({ where: { id: String(req.params.id) } });
     if (receipt) {
-      if (req.user!.role === 'member' ? receipt.userId !== req.user!.id : !['admin', 'owner', 'badminton_fo', 'gym_fo', 'clinic_fo', 'store_fo', 'cafe_fo'].includes(req.user!.role)) return res.status(403).json({ message: 'Not allowed.' });
-      return res.json({ ...receipt, reference: receipt.id, amount: receipt.finalAmount, currency: 'MMK', status: receipt.status.toUpperCase(), provider: receipt.confirmationMode, checkoutUrl: null, qrCode: null });
+      const actor = req.user!;
+      const allowed = actor.role === 'member'
+        ? receipt.userId === actor.id
+        : ['admin', 'owner'].includes(actor.role) || transactionBusinessScope(actor.role) === receipt.business;
+      if (!allowed) return res.status(403).json({ message: 'Not allowed.' });
+      const [presented]=await presentTransactions(db,[receipt]);
+      return res.json({ ...presented, reference: receipt.id, amount: receipt.finalAmount, currency: 'MMK', status: receipt.status.toUpperCase(), provider: receipt.confirmationMode, checkoutUrl: null, qrCode: null });
     }
     const legacy = await db.paymentAttempt.findUnique({ where: { id: String(req.params.id) } });
     if (!legacy || legacy.userId !== req.user!.id) return res.status(404).json({ message: 'Payment receipt not found.' });

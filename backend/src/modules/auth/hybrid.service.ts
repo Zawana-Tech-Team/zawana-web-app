@@ -36,6 +36,7 @@ export function createHybridAuth(
     getIdentity?: (uid: string) => Promise<UserRecord>;
     request?: typeof firebaseAuthRequest;
     credentialToken?: (uid: string) => Promise<string>;
+    counterNow?: () => number;
   } = {},
 ) {
   const db = options.db || prisma;
@@ -109,6 +110,11 @@ export function createHybridAuth(
     return user;
   }
   async function bind(tx: Tx, userId: string, kind: string, value: string) {
+    // All bindings are written inside a transaction; share the account-closure lock.
+    await tx.$executeRaw`UPDATE "User" SET "id"="id" WHERE "id"=${userId}`;
+    const current = await tx.user.findUnique({ where: { id: userId }, select: { active: true, deletedAt: true } });
+    if (!current?.active || current.deletedAt)
+      reject("ACCOUNT_UNAVAILABLE", 403, "This account is unavailable.");
     const existing = await tx.authIdentity.findUnique({
       where: { kind_value: { kind, value } },
     });
@@ -141,7 +147,8 @@ export function createHybridAuth(
   }
   async function limited(scope: string, subject: string, max = 5) {
     const window = 900_000,
-      bucket = Math.floor(Date.now() / window);
+      now = options.counterNow?.() ?? Date.now(),
+      bucket = Math.floor(now / window);
     const key = credentialHash(`${scope}:${subject}:${bucket}`);
     const row = await db.authAbuseCounter.upsert({
       where: { key },
@@ -154,6 +161,28 @@ export function createHybridAuth(
         429,
         "Too many attempts. Wait before trying again.",
       );
+    await cleanExpiredCounters(now);
+  }
+  let nextCounterCleanupAt = 0, counterCleanupRunning = false;
+  async function cleanExpiredCounters(now: number) {
+    if (counterCleanupRunning || now < nextCounterCleanupAt) return;
+    counterCleanupRunning = true;
+    nextCounterCleanupAt = now + 60_000;
+    const expiresAt = { lte: new Date(now) };
+    try {
+      // Package reauthentication/proof rows share this table but retain their own lifecycle.
+      const expired = await db.authAbuseCounter.findMany({
+        where: { expiresAt, NOT: { key: { startsWith: "package-" } } },
+        select: { key: true },
+        take: 100,
+      });
+      if (expired.length)
+        await db.authAbuseCounter.deleteMany({ where: { key: { in: expired.map(row => row.key) }, expiresAt } });
+    } catch {
+      console.warn("Expired authentication rate-limit counters could not be cleaned up.");
+    } finally {
+      counterCleanupRunning = false;
+    }
   }
   async function assertStrongIdentity(uid: string) {
     const weak = await db.authIdentity.findUnique({
