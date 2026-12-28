@@ -3,7 +3,7 @@ import { TransactionBusiness, type PrismaClient } from "@prisma/client";
 import { auth } from "../middleware/auth.js";
 import type { AuthRequest } from "../types/auth.js";
 import { asyncRoute } from "../utils/asyncRoute.js";
-import { badmintonCategories, categoryWhere, presentTransactions, transactionOrder, onlinePaymentMethods } from "../services/transactionPresentation.js";
+import { badmintonCategories, categoryWhere, presentTransactions, transactionOrder, onlinePaymentMethods, transactionBusinessScope } from "../services/transactionPresentation.js";
 
 /** Ledger reads retain role scope, presentation and the legacy unpaginated contract. */
 export function registerTransactionQueryRoutes(app: Pick<Express, "get">, prisma: PrismaClient) {
@@ -42,11 +42,12 @@ export function registerTransactionQueryRoutes(app: Pick<Express, "get">, prisma
           return res.status(400).json({ message: "Choose a valid business filter." });
         where.business = String(req.query.business);
       }
-      const scope = ({ badminton_fo: 'Badminton', gym_fo: 'Gym', clinic_fo: 'Clinic', store_fo: 'Store', cafe_fo: 'Cafe' } as Record<string, string>)[req.user!.role];
+      const scope = transactionBusinessScope(req.user!.role);
       if (scope) {
         if (where.business && where.business !== scope) return res.status(403).json({ message: 'This business is outside your workspace.' });
         where.business = scope;
       }
+      if(req.query.bookingId)where.AND=[...(where.AND||[]),{OR:[{resourceType:{in:['booking','booking_refund']},resourceId:String(req.query.bookingId)},{privateCoursePayment:{is:{bookingId:String(req.query.bookingId)}}}]}];
       const category = String(req.query.category || '');
       if (category && !badmintonCategories.includes(category as typeof badmintonCategories[number])) return res.status(400).json({ message: 'Choose a valid transaction category.' });
       if (category) {

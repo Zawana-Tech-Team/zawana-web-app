@@ -113,7 +113,7 @@ test('court changes and attendance corrections persist atomically in an isolated
       try {
         const detail = await courtChangeDetail(db, booking.id, member);
         await assert.rejects(rescheduleCourt(db, booking.id, member, slot(13), detail.revision, 'Move during checkout'), (e: any) => e.code === 'PAYMENT_ADJUSTMENT_REQUIRED');
-        await assert.rejects(requestCourtCancellation(db, booking.id, member, 'Cancel during checkout'), (e: any) => e.code === 'PAYMENT_ADJUSTMENT_REQUIRED');
+        await assert.rejects(requestCourtCancellation(db, booking.id, fo, 'Cancel during checkout'), (e: any) => e.code === 'PAYMENT_ADJUSTMENT_REQUIRED');
         assert.deepEqual(await db.booking.findUniqueOrThrow({ where: { id: booking.id } }), before);
       } finally { await db.paymentAttempt.delete({ where: { id: payment.id } }); }
     });
@@ -147,19 +147,23 @@ test('court changes and attendance corrections persist atomically in an isolated
     await t.test('cancellation request, rejection, approval, repeat review and payment separation', async () => {
       const paid = await db.booking.create({ data: { ...slot(8, courts[0].id, nextDay), code: 'CANCEL-PAID', title: 'Paid', kind: 'court', userId: member.id, location: 'Arena', price: 20000, status: 'CONFIRMED', paymentStatus: 'paid' } });
       const receiptsBefore = await db.transaction.findMany({ orderBy: { id: 'asc' } });
-      const first = await requestCourtCancellation(db, paid.id, member, 'Cannot attend');
+      const bookingsBefore=await db.booking.findMany(),noticesBefore=await db.notification.count(),requestsBefore=await db.bookingCancellationRequest.count();
+      const denied=await request(member,`/${paid.id}/cancellation-requests`,{reason:'Cannot attend'});assert.equal(denied.status,403);
+      await assert.rejects(requestCourtCancellation(db,paid.id,member,'Direct outdated-client request'),(e:any)=>e.statusCode===403&&e.code==='MEMBER_CANCELLATION_DISABLED');
+      assert.deepEqual(await db.booking.findMany(),bookingsBefore);assert.equal(await db.notification.count(),noticesBefore);assert.equal(await db.bookingCancellationRequest.count(),requestsBefore);
+      const first = await requestCourtCancellation(db, paid.id, fo, 'Cannot attend');
       assert.equal(first.status, 'requested'); assert.equal((await db.booking.findUniqueOrThrow({ where: { id: paid.id } })).status, 'CONFIRMED');
-      assert.equal((await requestCourtCancellation(db, paid.id, member, 'Retry request')).id, first.id);
+      assert.equal((await requestCourtCancellation(db, paid.id, fo, 'Retry request')).id, first.id);
       await assert.rejects(reviewCourtCancellation(db, paid.id, first.id, member, true, 'Self approval'), (e: any) => e.statusCode === 403);
       await reviewCourtCancellation(db, paid.id, first.id, fo, false, 'Please confirm with customer');
       await assert.rejects(reviewCourtCancellation(db, paid.id, first.id, admin, true, 'Second review'), (e: any) => e.code === 'INVALID_CANCELLATION_TRANSITION');
-      const second = await requestCourtCancellation(db, paid.id, member, 'Confirmed cancellation request');
+      const second = await requestCourtCancellation(db, paid.id, fo, 'Confirmed cancellation request');
       await reviewCourtCancellation(db, paid.id, second.id, admin, true, 'Customer confirmed cancellation');
       const changed = await db.booking.findUniqueOrThrow({ where: { id: paid.id } }); assert.equal(changed.status, 'cancelled'); assert.equal(changed.paymentStatus, 'paid');
       assert.deepEqual(await db.transaction.findMany({ orderBy: { id: 'asc' } }), receiptsBefore, 'Cancellation must not create, refund or alter payment transactions'); assert.equal((await db.bookingCancellationRequest.findUniqueOrThrow({ where: { id: second.id } })).refundStatus, 'manual_review');
       await assert.rejects(quoteCourtChange(db, paid.id, member, slot(8)), (e: any) => e.code === 'BOOKING_NOT_ELIGIBLE');
       const unpaid = await db.booking.create({ data: { ...slot(10, courts[1].id, nextDay), code: 'CANCEL-LEGACY-UNPAID', title: 'Legacy unpaid', kind: 'court', userId: member.id, location: 'Arena', price: 20000, status: 'CONFIRMED', paymentStatus: 'pending' } });
-      const cancelledUnpaid = await requestCourtCancellation(db, unpaid.id, member, 'Cancel older unpaid segment'); assert.equal(cancelledUnpaid.status, 'completed'); assert.equal(cancelledUnpaid.refundStatus, 'not_applicable');
+      const cancelledUnpaid = await requestCourtCancellation(db, unpaid.id, fo, 'Cancel older unpaid segment'); assert.equal(cancelledUnpaid.status, 'completed'); assert.equal(cancelledUnpaid.refundStatus, 'not_applicable');
     });
     await t.test('package debit, concurrent final session, correction restoration and expiry history', async () => {
       const pkg = await db.badmintonEnrollment.create({ data: { studentId: member.id, userId: member.id, studentName: member.name, phone: '', categoryCode: 'FOUNDATION', packageId: 'test-original-package', packageName: 'Original visits', startDate: today(), expiryDate: nextDay, sessionsTotal: 1, sessionsRemaining: 1 } });

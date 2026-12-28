@@ -1,4 +1,5 @@
 import ServiceIntro from '../components/ServiceIntro';
+import { PreviewNotice } from '../components/PreviewNotice';
 
 import { useState } from 'react';
 
@@ -13,6 +14,7 @@ export function Classes() {
   const [booked, setBooked] = useState<string[]>([]);
   return <Page title="Classes" eyebrow="Train together">
     <ServiceIntro image="gx-studio" label="MOVEMENT / COMMUNITY" title="Find your kind of movement." body="A studio for training together, finding your rhythm, and making progress." />
+    <PreviewNotice>Sample classes and prices. Selections stay on this page; no reservation or waitlist request is sent.</PreviewNotice>
     <div className="grid gap-4 md:grid-cols-3">
       {classes.map(c =>
         <Card key={c.id} className="p-6">
@@ -32,10 +34,10 @@ export function Classes() {
             onClick={() => setBooked(x => [...x, c.id])}
           >
             {booked.includes(c.id)
-              ? 'Booked'
+              ? 'Selected in preview'
               : c.booked >= c.capacity
-                ? 'Join waitlist'
-                : 'Book class'}
+                ? 'Preview full'
+                : 'Preview class'}
           </Button>
         </Card>
       )}

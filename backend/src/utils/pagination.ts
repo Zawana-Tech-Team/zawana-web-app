@@ -10,8 +10,8 @@ export type Pagination = {
 export function readPagination(query: Record<string, unknown>) {
   return {
     hasPage: typeof query.page !== "undefined",
-    page: Math.max(1, Number(query.page) || 1),
-    limit: Math.min(100, Math.max(1, Number(query.limit) || 20)),
+    page: Math.min(1000000, Math.max(1, Math.trunc(Number(query.page) || 1))),
+    limit: Math.min(100, Math.max(1, Math.trunc(Number(query.limit) || 20))),
   };
 }
 

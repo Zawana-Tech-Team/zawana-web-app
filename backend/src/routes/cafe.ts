@@ -4,6 +4,7 @@ import { confirmManualPayment } from "../services/manualPayments.js";
 import crypto from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { auth, roles } from "../middleware/auth.js";
 import { asyncRoute } from "../utils/asyncRoute.js";
@@ -322,12 +323,18 @@ router.patch(
       return res
         .status(409)
         .json({ message: `An order cannot move from ${normalized} to ${status}.` });
-    const updated = await prisma.cafeOrder.update({
-      where: { id: current.id },
-      data: { status },
-      include: { orderItems: true, court: { select: { id: true, name: true } } }
-    });
-    res.json(displayOrder(updated));
+    try {
+      const updated = await prisma.cafeOrder.update({
+        where: { id: current.id, status: current.status },
+        data: { status },
+        include: { orderItems: true, court: { select: { id: true, name: true } } }
+      });
+      res.json(displayOrder(updated));
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025")
+        return res.status(409).json({ message: "Cafe order changed. Refresh the order and try again." });
+      throw error;
+    }
   })
 );
 

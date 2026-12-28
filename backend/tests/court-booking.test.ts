@@ -862,7 +862,7 @@ test("real HTTP court journey, integrity, ownership and retry recovery", async (
             status: "cancelled",
           })
         ).status,
-        409,
+        403,
       );
     },
   );

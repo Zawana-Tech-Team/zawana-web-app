@@ -107,7 +107,7 @@ export function registerBookingQueryRoutes({
       if (req.query.paymentStatus) filters.paymentStatus = String(req.query.paymentStatus);
       if (req.query.kind) filters.kind = String(req.query.kind);
       if (req.query.courtId) filters.courtId = String(req.query.courtId);
-      if (req.query.coachId) filters.coachId = String(req.query.coachId);
+      if (req.query.coachId) filters.AND = [...(filters.AND||[]), {coachId:String(req.query.coachId)}];
 
       const referenceDate = String(req.query.referenceDate || today());
       const preset = String(req.query.datePreset || "");
@@ -170,6 +170,14 @@ export function registerBookingQueryRoutes({
       if (specificDate) where.date = specificDate;
       if (from || to) where.date = { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) };
 
+      if(req.query.group){
+        const group=z.enum(['upcoming','past','cancelled']).parse(req.query.group);
+        const cancelled={status:{in:['CANCELLED','cancelled','EXPIRED','COACH_DECLINED']}};
+        const active={status:{notIn:['CANCELLED','cancelled','EXPIRED','COACH_DECLINED']}};
+        const completed={status:{in:['COMPLETED','completed']}};
+        const condition=group==='cancelled'?cancelled:group==='past'?{AND:[active,{OR:[{date:{lt:today()}},completed]}]}:{AND:[active,{date:{gte:today()}},{status:{notIn:['COMPLETED','completed']}}]};
+        where.AND=[...(where.AND||[]),condition,...(req.user!.role==='member'?[{kind:{in:['court','private_course']}}]:[])];
+      }
       const include = {
         privateCoursePayment: { select: { paymentSource: true, paymentMethod: true, status: true } },
         court: true,
@@ -197,6 +205,7 @@ export function registerBookingQueryRoutes({
       ]);
       res.json({
         data,
+        appliedGroup:req.query.group||null,
         pagination: paginationMetadata(page, limit, total),
         dateCounts: { all, today: todayCount, yesterday: yesterdayCount, upcoming: upcomingCount }
       });

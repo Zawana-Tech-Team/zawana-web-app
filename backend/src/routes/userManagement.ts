@@ -1,3 +1,4 @@
+import { userActivity } from '../services/userActivity.js';
 import { adminPhonePattern, adminPhoneMessage } from '../domain/customerPhone.js';
 import { prepareManagedEmailChange } from '../services/managedEmail.js';
 import type { Express } from 'express';
@@ -15,7 +16,7 @@ import { asyncRoute } from "../utils/asyncRoute.js";
 import { firebaseAdminAuth } from "../services/firebaseAdmin.js";
 
 /** Retain app-level registration order, authorization and identity transaction contracts. */
-export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' | 'patch' | 'delete'>, prisma: PrismaClient) {
+export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' | 'patch' | 'delete'>, prisma: PrismaClient, identityProvider = firebaseAdminAuth) {
   // Users / members
   async function syncManagedFirebaseIdentity(input: {
     userId: string;
@@ -25,7 +26,7 @@ export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' |
     firebaseUid?: string | null;
     disabled?: boolean
   }) {
-    const auth = firebaseAdminAuth();
+    const auth = identityProvider();
     const changes = {
       displayName: input.name,
       emailVerified: true,
@@ -153,7 +154,7 @@ export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' |
         null;
       if (firebaseMode) {
         try {
-          identity = await firebaseAdminAuth().createUser({
+          identity = await identityProvider().createUser({
             email,
             password: b.password,
             displayName: b.name,
@@ -202,7 +203,7 @@ export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' |
         });
       } catch (error) {
         if (identity)
-          await firebaseAdminAuth()
+          await identityProvider()
             .deleteUser(identity.uid)
             .catch(() => undefined);
         throw error;
@@ -248,49 +249,50 @@ export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' |
       if (emailChanged || body.password || typeof body.active === "boolean") requireRecentSession((req as AuthRequest).authSession);
       let linkedFirebaseUid = current.firebaseUid;
       let newlyCreatedFirebaseUid: string | undefined;
-      if (!env.databaseAuthEnabled && (body.password || typeof body.active === "boolean")) {
-        const auth = firebaseAdminAuth();
-        if (linkedFirebaseUid) {
-          await auth.updateUser(linkedFirebaseUid, {
-            ...(body.password ? { password: body.password } : {}),
-            ...(typeof body.active === "boolean" ? { disabled: !body.active } : {})
-          });
-        } else if (body.password) {
-          const { identity, created } = await syncManagedFirebaseIdentity({
-            userId: current.id,
-            email: current.email,
-            password: body.password,
-            name: body.name || current.name,
-            disabled: body.active === undefined ? !current.active : !body.active
-          });
-          linkedFirebaseUid = identity.uid;
-          if (created) newlyCreatedFirebaseUid = identity.uid;
-        }
-      }
       const data: any = { ...body };
       delete data.coachDepartment;
       if (body.password) {
         data.passwordHash = env.databaseAuthEnabled ? await bcrypt.hash(body.password, 12) : null;
         delete data.password;
       }
-      if (linkedFirebaseUid) data.firebaseUid = linkedFirebaseUid;
-      if (linkedFirebaseUid && !env.databaseAuthEnabled) data.emailVerified = true;
       let updated;
       let rollbackEmail: (()=>Promise<void>) | undefined;
       try {
         updated = await prisma.$transaction(async tx => {
+          await tx.$executeRaw`UPDATE "User" SET "id"="id" WHERE "id"=${current.id}`;
+          const latest=await tx.user.findUniqueOrThrow({where:{id:current.id}});
+          if(latest.deletedAt || emailChanged && latest.email!==current.email)throw Object.assign(new Error('The account changed. Refresh and try again.'),{statusCode:409});
+          linkedFirebaseUid = latest.firebaseUid;
+          if (!env.databaseAuthEnabled && (body.password || typeof body.active === "boolean")) {
+            const auth = identityProvider();
+            if (linkedFirebaseUid) {
+              await auth.updateUser(linkedFirebaseUid, {
+                ...(body.password ? { password: body.password } : {}),
+                ...(typeof body.active === "boolean" ? { disabled: !body.active } : {})
+              });
+            } else if (body.password) {
+              const { identity, created } = await syncManagedFirebaseIdentity({
+                userId: latest.id,
+                email: latest.email,
+                password: body.password,
+                name: body.name || latest.name,
+                disabled: body.active === undefined ? !latest.active : !body.active
+              });
+              linkedFirebaseUid = identity.uid;
+              if (created) newlyCreatedFirebaseUid = identity.uid;
+            }
+          }
+          if (linkedFirebaseUid) data.firebaseUid = linkedFirebaseUid;
+          if (linkedFirebaseUid && !env.databaseAuthEnabled) data.emailVerified = true;
           if(emailChanged){
-            await tx.$executeRaw`UPDATE "User" SET "email"="email" WHERE "id"=${current.id}`;
-            const latest=await tx.user.findUniqueOrThrow({where:{id:current.id}});
-            if(latest.email!==current.email||latest.deletedAt)throw Object.assign(new Error('The account changed. Refresh and try again.'),{statusCode:409});
-            const change=await prepareManagedEmailChange(tx,{...latest,firebaseUid:linkedFirebaseUid},body.email!,env.databaseAuthEnabled?undefined:firebaseAdminAuth());
+            const change=await prepareManagedEmailChange(tx,{...latest,firebaseUid:linkedFirebaseUid},body.email!,env.databaseAuthEnabled?undefined:identityProvider());
             rollbackEmail=change.rollback;
             if(change.uid)data.firebaseUid=change.uid;
             data.emailVerified=false;
             await change.record();
           }
           const user = await tx.user.update({
-            where: { id: req.params.id },
+            where: { id: req.params.id, deletedAt: null },
             data,
             select: {
               id: true,
@@ -370,7 +372,7 @@ export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' |
       } catch (error) {
         if(rollbackEmail)await rollbackEmail().catch(()=>console.error('Could not restore the previous Firebase email after a failed account update',{userId:current.id}));
         if (newlyCreatedFirebaseUid)
-          await firebaseAdminAuth()
+          await identityProvider()
             .deleteUser(newlyCreatedFirebaseUid)
             .catch(() => undefined);
         throw error;
@@ -410,7 +412,7 @@ export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' |
       let firebaseStateChanged = false;
       if (user.firebaseUid && !env.databaseAuthEnabled) {
         try {
-          const firebaseAuth = firebaseAdminAuth();
+          const firebaseAuth = identityProvider();
           const identity = await firebaseAuth.getUser(user.firebaseUid);
           if (!identity.disabled) {
             await firebaseAuth.updateUser(user.firebaseUid, { disabled: true });
@@ -450,7 +452,7 @@ export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' |
             .findUnique({ where: { id }, select: { deletedAt: true } })
             .catch(() => null);
           if (current && !current.deletedAt)
-            await firebaseAdminAuth()
+            await identityProvider()
               .updateUser(user.firebaseUid, { disabled: false })
               .catch(rollbackError =>
                 console.error("Failed to restore Firebase identity after user deletion rollback", {
@@ -464,6 +466,11 @@ export function registerUserManagementRoutes(app: Pick<Express, 'get' | 'post' |
       res.status(204).end();
     })
   );
+  app.get('/api/users/:id/activity/history', auth, roles('admin'), asyncRoute(async (req, res) => {
+    if (!await prisma.user.findUnique({ where: { id: String(req.params.id) }, select: { id: true } })) return res.status(404).json({ message: 'User not found' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await userActivity(prisma, String(req.params.id), req.query));
+  }));
   app.get(
     "/api/users/:id/activity",
     auth,

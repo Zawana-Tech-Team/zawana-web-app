@@ -45,6 +45,12 @@ export async function revokeNativeDevice(db: PrismaClient, raw: unknown) {
 type Ticket = { status: 'ok' | 'error'; id?: string; details?: { error?: string } };
 export type NativePushMessage = { to: string; title: string; body: string; data: { notificationId: string; userId: string }; sound: 'default' | null; channelId: string; ttl: number; collapseId: string; tag: string };
 export type NativePushTransport = { send: (message: NativePushMessage) => Promise<Ticket>; receipts: (ids: string[]) => Promise<Record<string, Ticket>> };
+const knownPushErrors=new Set(['DeviceNotRegistered','InvalidCredentials','SenderIdMismatch','MessageTooBig','MessageRateExceeded','InvalidPushToken','UNAUTHORIZED']);
+export function pushFailureCode(value:unknown){return typeof value==='string'&&knownPushErrors.has(value)?value:'PROVIDER_REJECTED'};
+function reportPushFailure(stage:'ticket'|'receipt'|'transport',deliveryId:string,error:unknown){
+ const value=error as {details?:{error?:string};status?:number};
+ console.warn(JSON.stringify({event:'native_push_failure',stage,deliveryId,code:pushFailureCode(value?.details?.error),...(typeof value?.status==='number'?{httpStatus:value.status}:{})}));
+}
 export function expoPushTransport(accessToken: string): NativePushTransport {
  const post = async (path: string, body: unknown) => {
   const response = await fetch(`https://exp.host/--/api/v2/push/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
@@ -87,10 +93,12 @@ export async function dispatchNativePush(db: PrismaClient, transport?: NativePus
    const ticket = await sender.send({ to: d.token, title: 'ZAWANA', body: d.language === 'my' ? 'အသိပေးချက်အသစ်ရှိပါသည်။ ကြည့်ရှုရန် ZAWANA ကိုဖွင့်ပါ။' : 'You have a new update. Open ZAWANA to view it.', data: { notificationId: n.id, userId: d.userId }, sound: d.sound ? 'default' : null, channelId: d.sound ? 'zawana-alerts' : 'zawana-silent', ttl: 3600, collapseId: tag, tag });
    if (ticket.status === 'ok' && typeof ticket.id === 'string') { await db.nativePushDelivery.update({ where: { id: item.id }, data: { status: 'ACCEPTED', ticketId: ticket.id, leaseUntil: null, availableAt: new Date(Date.now() + 15 * 60000) } }); accepted++; }
    else {
+    reportPushFailure('ticket',item.id,ticket);
     if (ticket.details?.error === 'DeviceNotRegistered') await db.nativePushDevice.updateMany({ where: { id: d.id, userId: d.userId, token: d.token }, data: { enabled: false } });
     await db.nativePushDelivery.update({ where: { id: item.id }, data: { status: ticket.details?.error === 'MessageRateExceeded' && delivery.attempts < 6 ? 'PENDING' : 'FAILED', leaseUntil: null, availableAt: new Date(Date.now() + 60000) } });
    }
   } catch (error) {
+   reportPushFailure('transport',item.id,error);
    await db.nativePushDelivery.update({ where: { id: item.id }, data: { status: (error as { status?: number }).status === 429 && delivery.attempts < 6 ? 'PENDING' : 'UNCERTAIN', leaseUntil: null, availableAt: new Date(Date.now() + 60000) } });
   }
  }
@@ -100,7 +108,7 @@ export async function dispatchNativePush(db: PrismaClient, transport?: NativePus
   for (const ticket of tickets) {
    const receipt = ticket.ticketId ? receipts[ticket.ticketId] : undefined;
    if (receipt?.details?.error === 'DeviceNotRegistered') { const device = await db.nativePushDevice.findUnique({ where: { id: ticket.deviceId } }); if (device?.userId === ticket.userId && device.sessionId === ticket.sessionId && digest(device.token) === ticket.tokenHash) await db.nativePushDevice.updateMany({ where: { id: device.id, userId: ticket.userId, sessionId: ticket.sessionId }, data: { enabled: false } }); }
-   if (receipt) { const ok = receipt.status === 'ok'; await db.nativePushDelivery.update({ where: { id: ticket.id }, data: { status: ok ? 'DELIVERED' : 'FAILED', ...(ok ? { deliveredAt: new Date() } : {}) } }); if (ok) delivered++; }
+   if (receipt) { const ok = receipt.status === 'ok'; if(!ok)reportPushFailure('receipt',ticket.id,receipt); await db.nativePushDelivery.update({ where: { id: ticket.id }, data: { status: ok ? 'DELIVERED' : 'FAILED', ...(ok ? { deliveredAt: new Date() } : {}) } }); if (ok) delivered++; }
    else await db.nativePushDelivery.update({ where: { id: ticket.id }, data: { status: ticket.createdAt.getTime() < Date.now() - 24 * 3600000 ? 'UNCERTAIN' : 'ACCEPTED', availableAt: new Date(Date.now() + 15 * 60000) } });
   }
  }
